@@ -13,6 +13,15 @@ pub enum BinType {
     Solid,
 }
 
+/// Where a new bin goes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Placement {
+    /// The free grid spot nearest the origin, clear of the other bins.
+    FreeSpot,
+    /// Its footprint centred on the origin.
+    CenterOnOrigin,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct BinInput {
     pub base_width: f64,
@@ -28,6 +37,10 @@ pub struct BinInput {
     pub is_half_grid: bool,
     pub generate_base: bool,
     pub generate_body: bool,
+    /// Where the bin goes: the free grid spot nearest the origin, or centred on the origin.
+    pub placement: Placement,
+    /// Not an input: the XY extents of the bins already in the design, which a new bin avoids.
+    pub occupied: Vec<[f64; 4]>,
     /// Not an input: set when the dialog previews the bin, which then leaves out the wall junction
     /// pockets, small and slow detail under the bin.
     pub is_preview: bool,
@@ -102,6 +115,8 @@ impl Default for BinInput {
             is_half_grid: false,
             generate_base: true,
             generate_body: true,
+            placement: Placement::FreeSpot,
+            occupied: vec![],
             is_preview: false,
             bin_type: BinType::Hollow,
             has_lip: true,
@@ -232,6 +247,8 @@ impl BinInput {
             is_half_grid: r.boolean("isHalfGrid", d.is_half_grid)?,
             generate_base: r.boolean("generateBase", d.generate_base)?,
             generate_body: r.boolean("generateBody", d.generate_body)?,
+            placement: r.choice("placement", d.placement, &[("Snap to free spot", Placement::FreeSpot), ("Center on origin", Placement::CenterOnOrigin)])?,
+            occupied: vec![],
             is_preview: false,
             bin_type: r.choice("binType", d.bin_type, &[("Hollow", BinType::Hollow), ("Shelled", BinType::Shelled), ("Solid", BinType::Solid)])?,
             has_lip: r.boolean("hasLip", d.has_lip)?,
@@ -414,6 +431,7 @@ pub(crate) mod schema_tests {
                 Value::String(s) if s == "None" => json!("Hex nut"),
                 Value::String(s) if s == "Outline" => json!("Engraved"),
                 Value::String(s) if s == "Arial" => json!("Helvetica"),
+                Value::String(s) if s == "Snap to free spot" => json!("Center on origin"),
                 other => panic!("no change for {key}: {other}"),
             };
             assert_ne!(BinInput::parse(&Value::Object(changed)).ok(), Some(BinInput::default()), "{key} is not read");

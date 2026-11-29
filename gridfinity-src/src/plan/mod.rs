@@ -16,6 +16,7 @@ pub mod layout;
 pub mod input;
 pub mod lip;
 pub mod params;
+pub mod placement;
 pub mod pockets;
 pub mod shell;
 pub mod tab;

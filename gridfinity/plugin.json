@@ -35,7 +35,8 @@
       "sketch.edit_text",
       "solid.split_face",
       "plugin.preview",
-      "inspect.measure"
+      "inspect.measure",
+      "view.fit"
     ],
     "entries": [
       {
@@ -70,6 +71,23 @@
               "description": "In height units, without the base",
               "default": 5,
               "minimum": 1
+            },
+            "placement": {
+              "type": "string",
+              "title": "Placement",
+              "default": "Snap to free spot",
+              "oneOf": [
+                {
+                  "const": "Snap to free spot",
+                  "title": "Snap to free spot",
+                  "description": "The free grid spot nearest the origin, clear of the other bins"
+                },
+                {
+                  "const": "Center on origin",
+                  "title": "Center on origin",
+                  "description": "The bin's footprint centred on the origin"
+                }
+              ]
             },
             "isHalfGrid": {
               "type": "boolean",

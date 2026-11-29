@@ -6,7 +6,7 @@ mod component {
     wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
 
     use crate::exec::{Runner, execute};
-    use crate::plan::{Plan, PlanError, baseplate::{BaseplateInput, plan_baseplate}, bin::plan_bin, input::BinInput, params::names_from_list};
+    use crate::plan::{Plan, PlanError, baseplate::{BaseplateInput, plan_baseplate}, bin::plan_bin, input::BinInput, params::names_from_list, placement::{Kind, extents, owned_names}};
     use craft::plugin::commands;
     use craft::plugin::types::{CommandFailure, FieldFailure, PluginError};
     use exports::craft::plugin::entry::Guest;
@@ -39,6 +39,17 @@ mod component {
         Ok(names_from_list(&reply))
     }
 
+    /// The XY extents of the design's bodies of `kind`, and the number of commands that took.
+    fn occupied(kind: Kind) -> Result<(Vec<[f64; 4]>, usize), PluginError> {
+        let reply: Value = serde_json::from_str(&commands::run("inspect.measure", r#"{"names_only":true}"#)?).unwrap_or(Value::Null);
+        let names = owned_names(&reply, kind);
+        if names.is_empty() {
+            return Ok((vec![], 1));
+        }
+        let reply: Value = serde_json::from_str(&commands::run("inspect.measure", &json!({"bodies": names}).to_string())?).unwrap_or(Value::Null);
+        Ok((extents(&reply), 2))
+    }
+
     /// Whether the dialog runs the entry as a preview, whose result is thrown away.
     fn is_preview() -> Result<bool, PluginError> {
         let reply: Value = serde_json::from_str(&commands::run("plugin.preview", "{}")?).unwrap_or(Value::Null);
@@ -59,15 +70,17 @@ mod component {
             let params: Value = serde_json::from_str(&params).map_err(|e| to_error(PlanError::invalid("params", e.to_string())))?;
             match entry.as_str() {
                 "bin" => {
-                    let input = BinInput { is_preview: is_preview()?, ..BinInput::parse(&params).map_err(to_error)? };
+                    let (occupied, queries) = occupied(Kind::Bin)?;
+                    let input = BinInput { is_preview: is_preview()?, occupied, ..BinInput::parse(&params).map_err(to_error)? };
                     let bin = plan_bin(&input, &parameter_names()?);
-                    let commands = run_plan(&bin.plan, 2)?;
+                    let commands = run_plan(&bin.plan, 2 + queries)?;
                     Ok(json!({"prefix": bin.prefix, "commands": commands}).to_string())
                 }
                 "baseplate" => {
-                    let input = BaseplateInput { is_preview: is_preview()?, ..BaseplateInput::parse(&params).map_err(to_error)? };
+                    let (occupied, queries) = occupied(Kind::Baseplate)?;
+                    let input = BaseplateInput { is_preview: is_preview()?, occupied, ..BaseplateInput::parse(&params).map_err(to_error)? };
                     let plate = plan_baseplate(&input, &parameter_names()?);
-                    let commands = run_plan(&plate.plan, 2)?;
+                    let commands = run_plan(&plate.plan, 2 + queries)?;
                     Ok(json!({"prefix": plate.prefix, "commands": commands}).to_string())
                 }
                 _ => Err(to_error(PlanError::invalid("entry", format!("no entry `{entry}`")))),

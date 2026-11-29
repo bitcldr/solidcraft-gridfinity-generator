@@ -14,12 +14,11 @@ use super::shell::{ShellInput, shell};
 use super::dim::Dim;
 use super::foot::{FootGrid, cut_outside_rounded_rectangle, flatten_targets, foot_grid};
 use super::grid::feet_per_unit;
-use super::input::BinInput;
+use super::input::{BinInput, Placement};
+use super::placement::find_placement;
 use super::params::{BIN_BASE_NAME, BIN_OWN_NAMES, bin_parameters, next_free_prefix};
-use super::Plan;
+use super::{Plan, reply_ref};
 use serde_json::json;
-#[cfg(test)]
-use super::reply_ref;
 
 pub struct BinPlan {
     pub prefix: String,
@@ -363,7 +362,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             plan.push(
                 "body and feet join",
                 "solid.combine",
-                json!({"target": body, "tools": flatten_targets(feet), "operation": "join", "name": format!("{prefix} Bin body and feet join")}),
+                json!({"target": body, "tools": flatten_targets(feet.clone()), "operation": "join", "name": format!("{prefix} Bin body and feet join")}),
             );
         }
         bin_body = Some(body);
@@ -411,12 +410,30 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             plan.push("shell and lip join", "solid.combine", json!({"target": body, "tools": tools, "operation": "join", "name": format!("{prefix} Shell and lip join")}));
         }
     }
-    if let (true, Some(body)) = (input.generate_base, bin_body) {
-        // An extrude whose body name is taken calls the body "Body1"; a rename gives "name (2)".
-        // The list form gives a taken name a number; the single form refuses it.
-        plan.push("body rename", "body.rename", json!({"bodies": [body], "name": bin_name(input)}));
+    let moved = match bin_body {
+        Some(body) if input.generate_base => {
+            // An extrude whose body name is taken calls the body "Body1"; a rename gives "name (2)".
+            // The list form gives a taken name a number; the single form refuses it.
+            plan.push("body rename", "body.rename", json!({"bodies": [body], "name": bin_name(input)}));
+            vec![reply_ref("body rename", "/name")]
+        }
+        Some(body) => vec![body],
+        None => feet,
+    };
+    // Last, so the bin is built where its parameters put it and only then moved as a whole.
+    let translate = match input.placement {
+        Placement::CenterOnOrigin => Some([&size_x * -0.5, &size_y * -0.5]),
+        Placement::FreeSpot => {
+            let extent = [0.0, 0.0, size_x.value, size_y.value];
+            let (x, y) = find_placement(extent, &input.occupied, input.base_width, input.base_length);
+            ((x, y) != (0, 0)).then(|| [&dims.base_width * x as f64, &dims.base_length * y as f64])
+        }
+    };
+    if let Some([x, y]) = translate {
+        plan.push("placement", "solid.move", json!({"bodies": flatten_targets(moved), "translate": [x.length_expr(), y.length_expr(), "0 mm"], "name": format!("{prefix} Bin placement")}));
     }
     plan.push("activate root", "component.activate", json!({"component": 0}));
+    plan.push("view fit", "view.fit", json!({}));
     BinPlan { prefix, plan }
 }
 
@@ -458,7 +475,7 @@ mod tests {
         let trim = bin.plan.steps.iter().find(|s| s.name == "Outer clearance trim outline").unwrap();
         assert_eq!(trim.args["p1"], json!(["(gfBin1_baseWidth * 2) - 0.5 mm", "(gfBin1_baseLength * 1) - 0.5 mm"]));
         assert_eq!(trim.args["radius"], "3.75 mm");
-        assert_eq!(bin.plan.steps.last().unwrap().command, "component.activate");
+        assert_eq!(bin.plan.commands()[bin.plan.steps.len() - 2..], ["component.activate", "view.fit"]);
         assert_eq!(bin.plan.steps[2].args["parent"], 0);
     }
 
@@ -472,7 +489,29 @@ mod tests {
         let trim = &bin.plan.steps[position("Outer clearance trim")];
         assert_eq!(trim.args["targets"], join.args["tools"]);
         assert!(position("Outer clearance trim") < position("body and feet join"));
-        assert_eq!(bin.plan.commands()[bin.plan.steps.len() - 2..], ["body.rename", "component.activate"]);
+        assert_eq!(bin.plan.commands()[bin.plan.steps.len() - 3..], ["body.rename", "component.activate", "view.fit"]);
+    }
+
+    #[test]
+    fn a_bin_goes_to_the_free_spot_nearest_the_origin() {
+        let place = |occupied: Vec<[f64; 4]>, extra: serde_json::Value| {
+            let mut params = json!({"binWidth": 2, "binLength": 3});
+            params.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            let input = BinInput { occupied, ..BinInput::parse(&params).unwrap() };
+            plan_bin(&input, &[]).plan.steps.into_iter().find(|s| s.name == "placement")
+        };
+        // The first bin stays where it is built.
+        assert!(place(vec![], json!({})).is_none());
+        // A second one goes beside the first, the renamed bin moved as a whole.
+        let step = place(vec![[0.0, 0.0, 83.5, 125.5]], json!({})).unwrap();
+        assert_eq!(step.args["translate"], json!(["gfBin1_baseWidth * 2", "gfBin1_baseLength * 0", "0 mm"]));
+        assert_eq!(step.args["bodies"], json!([reply_ref("body rename", "/name")]));
+        // Centred on the origin, wherever the other bins are.
+        let step = place(vec![[0.0, 0.0, 83.5, 125.5]], json!({"placement": "Center on origin"})).unwrap();
+        assert_eq!(step.args["translate"], json!(["((gfBin1_baseWidth * 2) - 0.5 mm) * -0.5", "((gfBin1_baseLength * 3) - 0.5 mm) * -0.5", "0 mm"]));
+        // Feet alone move as they are.
+        let step = place(vec![[0.0, 0.0, 83.5, 125.5]], json!({"generateBody": false})).unwrap();
+        assert_eq!(step.args["bodies"][0], reply_ref("Foot top section", "/created_bodies/0"));
     }
 
     #[test]

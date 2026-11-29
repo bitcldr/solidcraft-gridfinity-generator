@@ -19,6 +19,7 @@ use super::foot::{FootShape, cut_outside_rounded_rectangle_at, flatten_targets, 
 use super::holes::cylinder;
 use super::input::{Reader, at_least, parse_object, positive};
 use super::layout::{Align, FillInput, FillLayout, compute_fill_layout};
+use super::placement::find_placement;
 use super::params::{BASEPLATE_BASE_NAME, BASEPLATE_OWN_NAMES, Paddings, baseplate_parameters, next_free_prefix};
 use super::{Plan, PlanError, reply_ref};
 use serde_json::{Value, json};
@@ -123,6 +124,8 @@ pub struct BaseplateInput {
     pub bed_length: f64,
     /// Kept free on every side of the bed.
     pub bed_margin: f64,
+    /// Not an input: the XY extents of the baseplates already in the design, which a new one avoids.
+    pub occupied: Vec<[f64; 4]>,
     /// Not an input: set when the dialog previews the plate, which then spreads the pieces apart.
     pub is_preview: bool,
 }
@@ -159,6 +162,7 @@ impl Default for BaseplateInput {
             bed_width: 256.0,
             bed_length: 256.0,
             bed_margin: 5.0,
+            occupied: vec![],
             is_preview: false,
         }
     }
@@ -214,6 +218,7 @@ impl BaseplateInput {
             bed_width: positive("bedWidth", r.number("bedWidth", d.bed_width)?)?,
             bed_length: positive("bedLength", r.number("bedLength", d.bed_length)?)?,
             bed_margin: at_least("bedMargin", r.number("bedMargin", d.bed_margin)?, 0.0)?,
+            occupied: vec![],
             is_preview: false,
         };
         if input.xy_clearance * 2.0 >= input.base_width.min(input.base_length) {
@@ -848,7 +853,7 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
             );
         }
         plan.push("body rename", "body.rename", json!({"bodies": [plate], "name": name}));
-        plan.push("activate root", "component.activate", json!({"component": 0}));
+        place(&mut plan, scope, input, [min_x.value, min_y.value, max_x.value, max_y.value], w, l, vec![reply_ref("body rename", "/name")]);
         return BaseplatePlan { prefix, plan };
     };
 
@@ -881,10 +886,12 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
         plan.push("Plate bottom chamfer", "solid.chamfer", json!({"edges": picks, "distance": format!("{} mm", format_number(BOTTOM_CHAMFER)), "name": format!("{scope} Plate bottom chamfer")}));
     }
     plan.push("pieces measure", "inspect.measure", json!({"bodies": reply_ref("Plate pieces cut", "/bodies")}));
+    let mut renamed = vec![];
     for (piece, [x0, y0, x1, y1]) in pieces.iter().zip(&outlines) {
         let at = [(x0.value + x1.value) / 2.0, (y0.value + y1.value) / 2.0];
         let step = format!("piece {}-{} rename", piece.column + 1, piece.row + 1);
         plan.push_computed(step.clone(), "body.rename", json!({"bodies": reply_ref("pieces measure", "/bodies"), "at": at, "name": piece.name}), rename_piece_at);
+        renamed.push(reply_ref(&step, "/name"));
         // A preview spreads the pieces apart, so they can be told apart.
         if input.is_preview && (piece.column > 0 || piece.row > 0) {
             let gap = |n: usize| format!("{} mm", format_number(PREVIEW_PIECE_GAP * n as f64));
@@ -895,8 +902,23 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
             );
         }
     }
-    plan.push("activate root", "component.activate", json!({"component": 0}));
+    place(&mut plan, scope, input, [min_x.value, min_y.value, max_x.value, max_y.value], w, l, renamed);
     BaseplatePlan { prefix, plan }
+}
+
+/// Moves the plate's bodies to the free grid spot nearest the origin, clear of the other
+/// baseplates, then ends the plan.
+fn place(plan: &mut Plan, scope: &str, input: &BaseplateInput, extent: [f64; 4], w: &Dim, l: &Dim, bodies: Vec<Value>) {
+    let (x, y) = find_placement(extent, &input.occupied, input.base_width, input.base_length);
+    if (x, y) != (0, 0) {
+        plan.push(
+            "placement",
+            "solid.move",
+            json!({"bodies": bodies, "translate": [(w * x as f64).length_expr(), (l * y as f64).length_expr(), "0 mm"], "name": format!("{scope} Baseplate placement")}),
+        );
+    }
+    plan.push("activate root", "component.activate", json!({"component": 0}));
+    plan.push("view fit", "view.fit", json!({}));
 }
 
 #[cfg(test)]
@@ -1159,5 +1181,20 @@ mod tests {
         let out = rename_piece_at(&json!({"bodies": bodies, "at": [15, 5], "name": "Piece"})).unwrap();
         assert_eq!(out, json!({"bodies": ["A (1)"], "name": "Piece"}));
         assert!(rename_piece_at(&json!({"bodies": bodies, "at": [10.5, 5], "name": "Piece"})).unwrap_err().contains("found 0"));
+    }
+
+    #[test]
+    fn a_baseplate_goes_to_the_free_spot_nearest_the_origin_clear_of_other_plates() {
+        let place = |params: Value, occupied: Vec<[f64; 4]>| {
+            let input = BaseplateInput { occupied, ..BaseplateInput::parse(&params).unwrap() };
+            plan_baseplate(&input, &[]).plan.steps.into_iter().find(|s| s.name == "placement")
+        };
+        assert!(place(json!({"plateLength": 2}), vec![]).is_none());
+        let step = place(json!({"plateLength": 2}), vec![[-0.2, -0.2, 83.7, 83.7]]).unwrap();
+        assert_eq!(step.args["translate"], json!(["gfPlate1_baseWidth * 3", "gfPlate1_baseLength * 0", "0 mm"]));
+        assert_eq!(step.args["bodies"], json!([reply_ref("body rename", "/name")]));
+        // A fill moves all its pieces.
+        let step = place(fill(json!({})), vec![[-0.2, -0.2, 83.7, 83.7]]).unwrap();
+        assert_eq!(step.args["bodies"].as_array().unwrap().len(), 4);
     }
 }

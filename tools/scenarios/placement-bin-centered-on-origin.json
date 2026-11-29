@@ -1,0 +1,64 @@
+{
+  "description": "A bin centred on the origin, next to another bin",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 1,
+        "binLength": 1,
+        "binHeight": 3
+      }
+    },
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 2,
+        "binLength": 3,
+        "binHeight": 3,
+        "placement": "Center on origin"
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 2,
+      "pointer": "/bodies/1/bbox/min/0",
+      "approx": -41.75,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 2,
+      "pointer": "/bodies/1/bbox/min/1",
+      "approx": -62.75,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 2,
+      "pointer": "/bodies/1/bbox/min/2",
+      "approx": -5,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 2,
+      "pointer": "/bodies/1/bbox/max/0",
+      "approx": 41.75,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 2,
+      "pointer": "/bodies/1/bbox/max/1",
+      "approx": 62.75,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 2,
+      "pointer": "/bodies/1/bbox/max/2",
+      "approx": 19.8,
+      "tolerance": 1e-06
+    }
+  ]
+}

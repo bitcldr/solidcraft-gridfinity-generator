@@ -1,0 +1,105 @@
+{
+  "description": "A second baseplate goes on the free spot nearest the origin; bins do not count as obstacles for it. As in Fusion, a plate's outline starts 0.2 mm before its cells, so it counts as covering the cells before it too, and the second plate keeps a cell free beside the first",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 1,
+        "binLength": 1,
+        "binHeight": 3
+      }
+    },
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 2,
+        "plateLength": 2
+      }
+    },
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 1,
+        "plateLength": 1
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 3,
+      "pointer": "/bodies/1/bbox/min/0",
+      "approx": -0.2,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/1/bbox/min/1",
+      "approx": -0.2,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/1/bbox/min/2",
+      "approx": -5,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/1/bbox/max/0",
+      "approx": 83.7,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/1/bbox/max/1",
+      "approx": 83.7,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/1/bbox/max/2",
+      "approx": -0.5,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/2/bbox/min/0",
+      "approx": 125.8,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/2/bbox/min/1",
+      "approx": -0.2,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/2/bbox/min/2",
+      "approx": -5,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/2/bbox/max/0",
+      "approx": 167.7,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/2/bbox/max/1",
+      "approx": 41.7,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/2/bbox/max/2",
+      "approx": -0.5,
+      "tolerance": 1e-06
+    }
+  ]
+}
