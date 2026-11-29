@@ -1,0 +1,38 @@
+{
+  "description": "2x1x3 bin with 10 mm by 4 mm magnet holes and 6 mm screw holes, wider than the printability groove. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x1x3_holes_large.",
+  "entry": "bin",
+  "params": {
+    "binLength": 1,
+    "binHeight": 3,
+    "hasScrewHoles": true,
+    "screwHoleDiameter": 6.0,
+    "hasMagnetCutouts": true,
+    "magnetCutoutDiameter": 10.0,
+    "magnetCutoutDepth": 4.0
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x2x3",
+          "volume_mm3": 21284.450707,
+          "area_mm2": 18009.292437,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              83.5,
+              41.5,
+              19.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

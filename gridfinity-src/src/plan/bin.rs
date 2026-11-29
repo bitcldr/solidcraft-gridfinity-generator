@@ -57,6 +57,8 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         xy_clearance: input.xy_clearance,
         columns: input.bin_width * per_unit,
         rows: input.bin_length * per_unit,
+        // Half feet have no room for holes, and a shelled bin has none.
+        holes: (!input.is_half_grid && input.bin_type != BinType::Shelled && input.holes.any()).then(|| input.holes.clone()),
     };
 
     let clearance = Dim::length(input.xy_clearance * 2.0);

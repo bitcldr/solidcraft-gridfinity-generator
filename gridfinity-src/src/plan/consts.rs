@@ -11,6 +11,11 @@ pub const BIN_BASE_TOP_SECTION_HEIGHT: f64 = 2.4;
 pub const BIN_BASE_MID_SECTION_HEIGHT: f64 = 1.8;
 pub const BIN_BASE_BOTTOM_SECTION_HEIGHT: f64 = 0.8;
 pub const BIN_BASE_HEIGHT: f64 = BIN_BASE_TOP_SECTION_HEIGHT + BIN_BASE_MID_SECTION_HEIGHT + BIN_BASE_BOTTOM_SECTION_HEIGHT;
+pub const BIN_MAGNET_HOLE_GROOVE_DEPTH: f64 = 0.6;
+/// Widens the mouth of magnet sockets, so magnets go in easier.
+pub const BIN_MAGNET_SOCKET_CHAMFER: f64 = 0.5;
+pub const DIMENSION_SCREW_HOLES_OFFSET: f64 = 8.0;
+
 /// The clearance the lip wall thickness is defined with; the bin's own clearance does not change it.
 pub const BIN_XY_CLEARANCE: f64 = 0.25;
 pub const BIN_LIP_EXTRA_HEIGHT: f64 = 4.4;

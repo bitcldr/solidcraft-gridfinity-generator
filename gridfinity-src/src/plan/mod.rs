@@ -7,6 +7,7 @@ pub mod consts;
 pub mod dim;
 pub mod foot;
 pub mod grid;
+pub mod holes;
 pub mod input;
 pub mod lip;
 pub mod params;

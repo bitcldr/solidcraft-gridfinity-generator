@@ -26,7 +26,9 @@
       "solid.fillet",
       "solid.move",
       "component.copy_bodies",
-      "solid.shell"
+      "solid.shell",
+      "solid.chamfer",
+      "solid.mirror"
     ],
     "entries": [
       {
@@ -188,6 +190,60 @@
               "title": "Body",
               "description": "Make the body above the feet",
               "default": true
+            },
+            "hasMagnetCutouts": {
+              "type": "boolean",
+              "title": "Magnet sockets",
+              "default": false,
+              "x-solidcraft-section": "Feet"
+            },
+            "magnetCutoutDiameter": {
+              "type": "number",
+              "title": "Magnet diameter",
+              "default": 6.5,
+              "minimum": 0.1,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "hasMagnetCutouts",
+                "eq": true
+              }
+            },
+            "magnetCutoutDepth": {
+              "type": "number",
+              "title": "Magnet depth",
+              "default": 2.4,
+              "minimum": 0.1,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "hasMagnetCutouts",
+                "eq": true
+              }
+            },
+            "hasMagnetCutoutsTabs": {
+              "type": "boolean",
+              "title": "Magnet pull tabs",
+              "description": "A notch beside each magnet socket to lever the magnet out",
+              "default": false,
+              "x-solidcraft-enabled-when": {
+                "field": "hasMagnetCutouts",
+                "eq": true
+              }
+            },
+            "hasScrewHoles": {
+              "type": "boolean",
+              "title": "Screw holes",
+              "default": false
+            },
+            "screwHoleDiameter": {
+              "type": "number",
+              "title": "Screw hole diameter",
+              "default": 3.0,
+              "minimum": 0.1,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "hasScrewHoles",
+                "eq": true
+              }
             }
           }
         },

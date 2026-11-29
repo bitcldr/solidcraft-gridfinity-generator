@@ -23,6 +23,8 @@ pub struct FootGrid {
     /// Grid cells along X and Y, whole or ending in a half.
     pub columns: f64,
     pub rows: f64,
+    /// Holes in every whole foot; half feet have no room for them.
+    pub holes: Option<super::holes::Holes>,
 }
 
 /// One foot-shaped body: a rounded rectangle at `z_top`, 2.4 mm tapered 45° inward going down,
@@ -126,7 +128,13 @@ fn pattern(plan: &mut Plan, scope: &str, name: &str, body: Value, counts: (u32, 
 /// Adds the feet of a bin `grid.columns` by `grid.rows` cells big. Returns references to the foot
 /// bodies; a reference may stand for a list of bodies (a pattern's), see [`flatten_targets`].
 pub fn foot_grid(plan: &mut Plan, grid: &FootGrid) -> Vec<Value> {
-    foot_grid_with(plan, grid, "Foot", &mut |plan, name, x, y, width, length| single_foot(plan, &grid.scope, name, x, y, width, length))
+    foot_grid_with(plan, grid, "Foot", &mut |plan, name, x, y, width, length| {
+        let foot = single_foot(plan, &grid.scope, name, x, y, width, length);
+        if let (true, Some(holes)) = (name == "Foot", &grid.holes) {
+            super::holes::foot_holes(plan, &grid.scope, &foot, holes, &grid.cell_width, &grid.cell_length, grid.xy_clearance);
+        }
+        foot
+    })
 }
 
 /// One body per foot of the grid, made by `make(plan, name, x, y, width, length)` for the
@@ -213,6 +221,7 @@ mod tests {
             xy_clearance: 0.25,
             columns,
             rows,
+            holes: None,
         }
     }
 

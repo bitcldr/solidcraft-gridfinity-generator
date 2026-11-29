@@ -35,6 +35,7 @@ pub struct BinInput {
     pub is_lip_top_trimmed: bool,
     pub has_lip_notches: bool,
     pub is_shell_rounded: bool,
+    pub holes: super::holes::Holes,
 }
 
 impl Default for BinInput {
@@ -57,6 +58,7 @@ impl Default for BinInput {
             is_lip_top_trimmed: true,
             has_lip_notches: false,
             is_shell_rounded: true,
+            holes: super::holes::Holes { screws: false, screw_diameter: 3.0, magnets: false, magnet_tabs: false, magnet_diameter: 6.5, magnet_depth: 2.4 },
         }
     }
 }
@@ -104,6 +106,13 @@ fn at_least(field: &str, value: f64, min: f64) -> Result<f64, PlanError> {
     Ok(value)
 }
 
+fn positive(field: &str, value: f64) -> Result<f64, PlanError> {
+    if value <= 0.0 {
+        return Err(PlanError::invalid(field, format!("must be more than 0, got {value}")));
+    }
+    Ok(value)
+}
+
 /// A size in bases: more than 0, in steps of a half.
 fn half_steps(field: &str, value: f64) -> Result<f64, PlanError> {
     if value <= 0.0 || (value * 2.0).fract() != 0.0 {
@@ -138,6 +147,14 @@ impl BinInput {
             is_lip_top_trimmed: r.boolean("isLipTopTrimmed", d.is_lip_top_trimmed)?,
             has_lip_notches: r.boolean("hasLipNotches", d.has_lip_notches)?,
             is_shell_rounded: r.boolean("isShellRounded", d.is_shell_rounded)?,
+            holes: super::holes::Holes {
+                screws: r.boolean("hasScrewHoles", d.holes.screws)?,
+                screw_diameter: positive("screwHoleDiameter", r.number("screwHoleDiameter", d.holes.screw_diameter)?)?,
+                magnets: r.boolean("hasMagnetCutouts", d.holes.magnets)?,
+                magnet_tabs: r.boolean("hasMagnetCutoutsTabs", d.holes.magnet_tabs)?,
+                magnet_diameter: positive("magnetCutoutDiameter", r.number("magnetCutoutDiameter", d.holes.magnet_diameter)?)?,
+                magnet_depth: positive("magnetCutoutDepth", r.number("magnetCutoutDepth", d.holes.magnet_depth)?)?,
+            },
         };
         if input.bin_type == BinType::Shelled && input.generate_base && input.wall_thickness >= super::shell::MAX_SHELL_WALL {
             return Err(PlanError::invalid("wallThickness", format!("a shelled bin with feet takes walls thinner than {} mm", super::shell::MAX_SHELL_WALL)));
