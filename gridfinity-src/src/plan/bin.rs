@@ -16,6 +16,7 @@ use super::foot::{FootGrid, cut_outside_rounded_rectangle, flatten_targets, foot
 use super::grid::feet_per_unit;
 use super::input::{BinInput, Placement};
 use super::placement::find_placement;
+use super::creases::{FoldInput, crease_walls};
 use super::params::{BIN_BASE_NAME, BIN_OWN_NAMES, bin_parameters, next_free_prefix};
 use super::{Plan, reply_ref};
 use serde_json::json;
@@ -208,6 +209,9 @@ fn label_parameters(input: &BinInput) -> Vec<(String, String)> {
 
 /// `existing` is the names of the design's parameters, from `parameters.list`.
 pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
+    let built = input.as_built();
+    let input = &built;
+    let creases = input.crease_sides();
     let prefix = next_free_prefix(BIN_BASE_NAME, &BIN_OWN_NAMES, existing);
     let height = input.generate_body.then_some((input.bin_height, input.height_unit));
     let labels = label_parameters(input);
@@ -248,6 +252,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         cut_outside_rounded_rectangle(&mut plan, &prefix, "Outer clearance trim", &size_x, &size_y, corner_radius, feet.clone());
     }
     let mut bin_body = None;
+    let mut body_top: Option<Dim> = None;
     // For a shelled bin: its lip, to join after the shell, and its body top.
     let mut shell_after: Option<(Option<serde_json::Value>, Dim)> = None;
     if let (true, Some(height_u), Some(height_unit)) = (input.generate_body, &dims.height_u, &dims.height_unit) {
@@ -262,6 +267,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             corner_radius,
         });
         let top = body_top_height(height_u, height_unit);
+        body_top = Some(top.clone());
         let is_solid = input.bin_type == BinType::Solid;
         let is_shelled = input.bin_type == BinType::Shelled;
         let grid_width = &grid.cell_width * grid.columns;
@@ -383,6 +389,20 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             grow: 0.0,
         }, body);
     }
+    let fold_input = body_top.as_ref().map(|top| FoldInput {
+        scope: &prefix,
+        unit_width: &grid.cell_width,
+        unit_length: &grid.cell_length,
+        xy_clearance: input.xy_clearance,
+        wall_thickness: input.wall_thickness,
+        depth: input.crease_depth,
+        top,
+    });
+    // Folded before a shell, as in Fusion, so the shell follows the dents. The plugin's shell is
+    // built from pieces and cannot follow them, so a shelled bin is folded after it instead.
+    if let (false, Some(folds), Some(body), false) = (creases.is_empty(), &fold_input, &bin_body, input.bin_type == BinType::Shelled) {
+        crease_walls(&mut plan, folds, &creases, body);
+    }
     if let (Some((lip_body, top)), Some(body)) = (shell_after, &bin_body) {
         // Open at the top; the shell keeps the outer size.
         shell(&mut plan, &ShellInput {
@@ -408,6 +428,9 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
                 tools.extend(lip_support(&mut plan, &lip_input, input.wall_thickness));
             }
             plan.push("shell and lip join", "solid.combine", json!({"target": body, "tools": tools, "operation": "join", "name": format!("{prefix} Shell and lip join")}));
+        }
+        if let (false, Some(folds)) = (creases.is_empty(), &fold_input) {
+            crease_walls(&mut plan, folds, &creases, body);
         }
     }
     let moved = match bin_body {

@@ -44,16 +44,6 @@ class PluginSettings(unittest.TestCase):
         self.assertEqual(sc.plugin_settings({"sizingMode": "Grid units"}, "baseplate"), {"sizingMode": "Grid units"})
 
 
-class Creases(unittest.TestCase):
-    def test_tall_hollow_bins_crease(self):
-        self.assertTrue(sc.makes_creases({"binHeight": 10}))
-
-    def test_low_or_solid_bins_do_not(self):
-        self.assertFalse(sc.makes_creases({"binHeight": 5}))
-        self.assertFalse(sc.makes_creases({"binHeight": 10, "binType": "Solid"}))
-        self.assertFalse(sc.makes_creases({"binHeight": 10, "hasCreases": False}))
-
-
 class ExpectedBodies(unittest.TestCase):
     def test_unique_names_are_kept(self):
         [body] = sc.expected_bodies({"bodies": [BODY]})
@@ -86,7 +76,7 @@ class MakeCase(unittest.TestCase):
 
     def test_out_of_scope_case_fails(self):
         with self.assertRaises(sc.CaseError):
-            sc.make_case("bin_1x4x10_creases", pathlib.Path("/nonexistent"))
+            sc.make_case("bin_3x3x4_l_shape", pathlib.Path("/nonexistent"))
 
     def test_unlisted_case_fails(self):
         with self.assertRaises(sc.CaseError):

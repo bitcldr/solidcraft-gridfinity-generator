@@ -217,6 +217,57 @@
               "description": "Make the body above the feet",
               "default": true
             },
+            "hasCreases": {
+              "type": "boolean",
+              "title": "Fold long walls",
+              "description": "Creases on the long walls of tall hollow and shelled bins stiffen them. A creased bin has one compartment and a solid tab",
+              "default": true,
+              "x-solidcraft-section": "Wall creases"
+            },
+            "creaseDepth": {
+              "type": "number",
+              "title": "Crease depth",
+              "default": 2,
+              "minimum": 0.1,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "hasCreases",
+                "eq": true
+              }
+            },
+            "creaseMinLength": {
+              "type": "number",
+              "title": "Creased wall min length",
+              "description": "In bases",
+              "default": 2.85,
+              "minimum": 0.5,
+              "x-solidcraft-enabled-when": {
+                "field": "hasCreases",
+                "eq": true
+              }
+            },
+            "creaseMaxPanelLength": {
+              "type": "number",
+              "title": "Crease panel max length",
+              "description": "In bases",
+              "default": 4.75,
+              "minimum": 0.5,
+              "x-solidcraft-enabled-when": {
+                "field": "hasCreases",
+                "eq": true
+              }
+            },
+            "creaseMinHeight": {
+              "type": "number",
+              "title": "Creased bin min height",
+              "description": "In height units",
+              "default": 10,
+              "minimum": 0,
+              "x-solidcraft-enabled-when": {
+                "field": "hasCreases",
+                "eq": true
+              }
+            },
             "hasMagnetCutouts": {
               "type": "boolean",
               "title": "Magnet sockets",

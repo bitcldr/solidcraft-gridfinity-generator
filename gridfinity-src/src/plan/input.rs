@@ -37,6 +37,16 @@ pub struct BinInput {
     pub is_half_grid: bool,
     pub generate_base: bool,
     pub generate_body: bool,
+    /// Folds long walls in along creases, to stiffen them.
+    pub has_creases: bool,
+    /// How far the creases fold in, mm.
+    pub crease_depth: f64,
+    /// The shortest wall that gets creases, in base units.
+    pub crease_min_length: f64,
+    /// The longest panel between creases, in base units.
+    pub crease_max_panel_length: f64,
+    /// The lowest bin that gets creases, in height units.
+    pub crease_min_height: f64,
     /// Where the bin goes: the free grid spot nearest the origin, or centred on the origin.
     pub placement: Placement,
     /// Not an input: the XY extents of the bins already in the design, which a new bin avoids.
@@ -89,6 +99,33 @@ impl BinInput {
     /// How far the tab top is below the body top. Embossed labels stand on a tab lowered by their
     /// depth, so they keep the tab's offset (`tabTopClearance`).
     /// Hollow tabs take the wall thickness, thick enough for an engraved label not to cut through.
+    /// The creased walls with their panel count, none when the bin gets no creases.
+    pub fn crease_sides(&self) -> Vec<(super::creases::WallSide, u32)> {
+        if !self.generate_body || !self.has_creases || self.bin_type == BinType::Solid || self.bin_height < self.crease_min_height {
+            return vec![];
+        }
+        // The scoop braces the front wall already.
+        let skip_front = self.has_scoop && self.bin_type == BinType::Hollow;
+        // In outline cells: half cells when the grid or a size has halves.
+        let whole = |v: f64| v.fract() == 0.0;
+        let div = if self.is_half_grid || !(whole(self.bin_width) && whole(self.bin_length)) { 2.0 } else { 1.0 };
+        let sides = super::creases::rectangle_sides((self.bin_width * div) as i64, (self.bin_length * div) as i64);
+        super::creases::crease_layout(&sides, self.base_width / div, self.base_length / div, self.crease_min_length * div, self.crease_max_panel_length * div, skip_front)
+    }
+
+    /// A creased bin has one compartment and a solid tab: the folds would run into dividers and
+    /// tab hollows. The input as the bin is built.
+    pub fn as_built(&self) -> BinInput {
+        let mut input = self.clone();
+        if !self.crease_sides().is_empty() {
+            input.compartments_x = 1;
+            input.compartments_y = 1;
+            input.compartment_pockets = vec![];
+            input.is_tab_hollow = false;
+        }
+        input
+    }
+
     pub fn hollow_tab_skin(&self) -> f64 {
         if self.label_style == LabelStyle::Engraved {
             self.wall_thickness.max(super::consts::BIN_LABEL_DEPTH + super::consts::BIN_TAB_HOLLOW_MIN_SKIN)
@@ -115,6 +152,11 @@ impl Default for BinInput {
             is_half_grid: false,
             generate_base: true,
             generate_body: true,
+            has_creases: true,
+            crease_depth: 2.0,
+            crease_min_length: 2.85,
+            crease_max_panel_length: 4.75,
+            crease_min_height: 10.0,
             placement: Placement::FreeSpot,
             occupied: vec![],
             is_preview: false,
@@ -247,6 +289,11 @@ impl BinInput {
             is_half_grid: r.boolean("isHalfGrid", d.is_half_grid)?,
             generate_base: r.boolean("generateBase", d.generate_base)?,
             generate_body: r.boolean("generateBody", d.generate_body)?,
+            has_creases: r.boolean("hasCreases", d.has_creases)?,
+            crease_depth: positive("creaseDepth", r.number("creaseDepth", d.crease_depth)?)?,
+            crease_min_length: positive("creaseMinLength", r.number("creaseMinLength", d.crease_min_length)?)?,
+            crease_max_panel_length: positive("creaseMaxPanelLength", r.number("creaseMaxPanelLength", d.crease_max_panel_length)?)?,
+            crease_min_height: at_least("creaseMinHeight", r.number("creaseMinHeight", d.crease_min_height)?, 0.0)?,
             placement: r.choice("placement", d.placement, &[("Snap to free spot", Placement::FreeSpot), ("Center on origin", Placement::CenterOnOrigin)])?,
             occupied: vec![],
             is_preview: false,
@@ -379,6 +426,20 @@ mod tests {
         let err = BinInput::parse(&json!({"binWidth": 0.5, "wallThickness": 9})).unwrap_err();
         assert_eq!(field_of(err), "wallThickness");
         assert!(BinInput::parse(&json!({"binWidth": 0.5, "wallThickness": 9, "binType": "Solid"})).is_ok());
+    }
+
+    #[test]
+    fn a_creased_bin_has_one_compartment_and_a_solid_tab() {
+        let tall = BinInput::parse(&json!({"binWidth": 1, "binLength": 4, "binHeight": 10, "compartmentsX": 2, "isTabHollow": true})).unwrap();
+        assert_eq!(tall.crease_sides().len(), 2);
+        let built = tall.as_built();
+        assert_eq!((built.compartments_x, built.compartments_y, built.is_tab_hollow), (1, 1, false));
+        // Too low, solid, or turned off: no creases, and the input stays as it is.
+        for params in [json!({"binLength": 4, "binHeight": 9}), json!({"binLength": 4, "binHeight": 10, "binType": "Solid"}), json!({"binLength": 4, "binHeight": 10, "hasCreases": false})] {
+            let input = BinInput::parse(&params).unwrap();
+            assert!(input.crease_sides().is_empty(), "{params}");
+            assert_eq!(input.as_built(), input);
+        }
     }
 
     #[test]

@@ -24,6 +24,8 @@ DEFAULT_TOLERANCE = 1e-5
 
 # Fusion cases the plugin covers. Every Fusion case is in exactly one of the two lists.
 IN_SCOPE = {
+    "bin_1x4x10_creases",
+    "bin_1x4x10_creases_tuned",
     "baseplate_fill_area_pieces",
     "baseplate_2x2_light",
     "baseplate_2x2_light_params_base_40x50",
@@ -81,8 +83,6 @@ IN_SCOPE = {
 # Fusion cases v1 leaves out, with the reason.
 OUT_OF_SCOPE = {
     "bin_1_5x2x6_shape_half_grid_shelled_lip_full": "custom shape",
-    "bin_1x4x10_creases": "wall creases",
-    "bin_1x4x10_creases_tuned": "wall creases",
     "bin_2_5x2_5x3_l_shape_half_size": "custom shape",
     "bin_2x1x3_centered_joint_origins": "joint origins",
     "bin_2x1_base_only": "hand-written: the Fusion fingerprint lists one foot twice",
@@ -135,9 +135,6 @@ PARAMETER_FIELDS = {
     "paddingBottom": "paddingBottom",
 }
 
-# Defaults that matter for the crease check, from lib/defaultSettings.py.
-CREASE_DEFAULTS = {"hasCreases": True, "creaseMinHeight": 10, "binType": "Hollow", "generateBody": True}
-
 
 class CaseError(Exception):
     pass
@@ -177,13 +174,6 @@ def fold_parameters(settings, parameters):
     return params
 
 
-def makes_creases(params):
-    """Whether Fusion would fold the walls of this bin, which v1 does not do."""
-    s = dict(CREASE_DEFAULTS, **params)
-    hollow = s["binType"] in ("Hollow", "Shelled")
-    return bool(s["hasCreases"] and hollow and s["generateBody"] and s.get("binHeight", 5) >= s["creaseMinHeight"])
-
-
 OUTLINE_REASON = (
     "Fusion cuts outline labels as walls 1 µm thin; the plugin splits the tab face along the label instead, "
     "the same regions without the walls, so the area is left out and the volume still checked"
@@ -218,8 +208,6 @@ def make_case(name, fusion):
     source = json.loads((fusion / "tests" / "e2e" / "cases" / f"{name}.json").read_text())
     fingerprint = json.loads((fusion / "tests" / "e2e" / "snapshots" / name / "fingerprint.json").read_text())
     params = fold_parameters(plugin_settings(source["settings"], source["generator"]), source.get("parameters", {}))
-    if source["generator"] == "bin" and makes_creases(params):
-        raise CaseError(f"{name} would make creases, which v1 leaves out")
     outline = has_outline_label(params)
     bodies = expected_bodies(fingerprint, with_area=not outline)
     if name in BODY_ORDER:

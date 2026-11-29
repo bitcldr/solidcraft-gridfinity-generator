@@ -1,0 +1,37 @@
+{
+  "description": "1x4x10 bin with 3.5 mm deep creases folding its long walls in panels of at most 2 units. From FusionGridfinityGenerator tests/e2e/snapshots/bin_1x4x10_creases_tuned.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 1,
+    "binLength": 4,
+    "binHeight": 10,
+    "creaseDepth": 3.5,
+    "creaseMinLength": 2.0,
+    "creaseMaxPanelLength": 2.0
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 4x1x10",
+          "volume_mm3": 70468.687725,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              41.5,
+              167.5,
+              68.8
+            ]
+          },
+          "area_mm2": 71497.630104
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}
