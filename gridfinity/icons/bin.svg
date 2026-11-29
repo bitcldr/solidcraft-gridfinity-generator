@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Gridfinity bin</title>
+  <path d="M10.28 32.44L23.17 39.88L23.17 36.52L10.28 29.08Z" fill="#328bd3"/>
+  <path d="M37.09 31.84L23.17 39.88L23.17 36.52L37.09 28.48Z" fill="#236ead"/>
+  <path d="M24.21 21.04L37.09 28.48L23.17 36.52L10.28 29.08Z" fill="#b9ddf8"/>
+  <path d="M24.21 21.04L37.09 28.48L37.09 31.84L23.17 39.88L10.28 32.44L10.28 29.08Z" fill="none" stroke="#34465b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M26.91 42.04L39.79 49.48L39.79 46.12L26.91 38.68Z" fill="#328bd3"/>
+  <path d="M53.72 41.44L39.79 49.48L39.79 46.12L53.72 38.08Z" fill="#236ead"/>
+  <path d="M40.83 30.64L53.72 38.08L39.79 46.12L26.91 38.68Z" fill="#b9ddf8"/>
+  <path d="M40.83 30.64L53.72 38.08L53.72 41.44L39.79 49.48L26.91 42.04L26.91 38.68Z" fill="none" stroke="#34465b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24.21 16.72L52.89 33.28L39.79 40.84L11.11 24.28Z" fill="#b9ddf8"/>
+  <path d="M24.21 16.72L52.89 33.28L52.89 23.20L24.21 6.64Z" fill="#328bd3"/>
+  <path d="M24.21 16.72L11.11 24.28L11.11 14.20L24.21 6.64Z" fill="#236ead"/>
+  <path d="M6.54 29.08L39.79 48.28L39.79 33.40L6.54 14.20Z" fill="#328bd3"/>
+  <path d="M57.46 38.08L39.79 48.28L39.79 33.40L57.46 23.20Z" fill="#236ead"/>
+  <path d="M24.21 4.00L57.46 23.20L52.89 23.20L24.21 6.64Z" fill="#b9ddf8"/>
+  <path d="M57.46 23.20L39.79 33.40L39.79 30.76L52.89 23.20Z" fill="#b9ddf8"/>
+  <path d="M39.79 33.40L6.54 14.20L11.11 14.20L39.79 30.76Z" fill="#b9ddf8"/>
+  <path d="M6.54 14.20L24.21 4.00L24.21 6.64L11.11 14.20Z" fill="#b9ddf8"/>
+  <path d="M24.21 4.00L57.46 23.20L57.46 38.08L39.79 48.28L6.54 29.08L6.54 14.20Z" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M6.54 14.20L39.79 33.40L57.46 23.20" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M39.79 33.40L39.79 48.28" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M24.21 6.64L52.89 23.20L39.79 30.76L11.11 14.20Z" fill="none" stroke="#34465b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

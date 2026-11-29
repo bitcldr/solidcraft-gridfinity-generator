@@ -42,6 +42,7 @@
         "effect": "edit",
         "input_schema": {
           "type": "object",
+          "x-solidcraft-icon": "icons/bin.svg",
           "x-solidcraft-field-order": "declared",
           "x-solidcraft-sections": "collapsible",
           "properties": {
@@ -541,7 +542,12 @@
         "slots": [
           {
             "kind": "ribbon",
-            "name": "Model"
+            "name": "Model",
+            "label": "Bin"
+          },
+          {
+            "kind": "menu",
+            "name": "Gridfinity bin"
           }
         ]
       },
@@ -551,11 +557,17 @@
         "slots": [
           {
             "kind": "ribbon",
-            "name": "Model"
+            "name": "Model",
+            "label": "Baseplate"
+          },
+          {
+            "kind": "menu",
+            "name": "Gridfinity baseplate"
           }
         ],
         "input_schema": {
           "type": "object",
+          "x-solidcraft-icon": "icons/baseplate.svg",
           "x-solidcraft-field-order": "declared",
           "x-solidcraft-sections": "collapsible",
           "properties": {

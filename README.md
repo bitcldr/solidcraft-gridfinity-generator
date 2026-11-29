@@ -14,3 +14,19 @@ tools/build.sh
 solidcraft-cli plugin check gridfinity
 solidcraft-cli plugin test gridfinity
 ```
+
+## Install
+
+Build the package, then install it in SolidCraft.
+
+```sh
+tools/package.sh
+```
+
+1. In SolidCraft, open Preferences › Plugins and choose Install plugin….
+2. Pick `gridfinity.zip`.
+3. Click Install.
+
+The Model tab then has a Gridfinity Generator group with two buttons, Bin and Baseplate. To update the plugin, run `tools/package.sh` again and install the new zip.
+
+The entry icons in `gridfinity/icons/` come from `tools/make_icons.py`. After you change the script, run `python3 tools/make_icons.py`.

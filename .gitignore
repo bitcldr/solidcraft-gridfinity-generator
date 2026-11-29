@@ -3,3 +3,4 @@ gridfinity/gridfinity.wasm
 *.zip
 .DS_Store
 __pycache__/
+gridfinity.zip

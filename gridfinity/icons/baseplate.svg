@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Gridfinity baseplate</title>
+  <path d="M3.42 34.48L32.00 50.98L32.00 46.02L3.42 29.53Z" fill="#328bd3"/>
+  <path d="M60.58 34.48L32.00 50.98L32.00 46.02L60.58 29.53Z" fill="#236ead"/>
+  <path d="M32.00 13.03L60.58 29.53L32.00 46.02L3.42 29.53Z" fill="#b9ddf8"/>
+  <path d="M32.00 18.30L43.43 24.91L43.43 21.28L32.00 14.68Z" fill="#236ead"/>
+  <path d="M32.00 18.30L20.57 24.91L20.57 21.28L32.00 14.68Z" fill="#236ead"/>
+  <path d="M32.00 18.30L43.43 24.91L32.00 31.51L20.57 24.91Z" fill="#328bd3"/>
+  <path d="M32.00 14.68L43.43 21.28L32.00 27.88L20.57 21.28Z" fill="none" stroke="#34465b" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M17.71 26.56L29.14 33.16L29.14 29.53L17.71 22.93Z" fill="#236ead"/>
+  <path d="M17.71 26.56L6.28 33.16L6.28 29.53L17.71 22.93Z" fill="#236ead"/>
+  <path d="M17.71 26.56L29.14 33.16L17.71 39.76L6.28 33.16Z" fill="#328bd3"/>
+  <path d="M17.71 22.93L29.14 29.53L17.71 36.12L6.28 29.53Z" fill="none" stroke="#34465b" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M46.29 26.56L57.72 33.16L57.72 29.53L46.29 22.93Z" fill="#236ead"/>
+  <path d="M46.29 26.56L34.86 33.16L34.86 29.53L46.29 22.93Z" fill="#236ead"/>
+  <path d="M46.29 26.56L57.72 33.16L46.29 39.76L34.86 33.16Z" fill="#328bd3"/>
+  <path d="M46.29 22.93L57.72 29.53L46.29 36.12L34.86 29.53Z" fill="none" stroke="#34465b" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32.00 34.80L43.43 41.41L43.43 37.77L32.00 31.18Z" fill="#236ead"/>
+  <path d="M32.00 34.80L20.57 41.41L20.57 37.77L32.00 31.18Z" fill="#236ead"/>
+  <path d="M32.00 34.80L43.43 41.41L32.00 48.01L20.57 41.41Z" fill="#328bd3"/>
+  <path d="M32.00 31.18L43.43 37.77L32.00 44.38L20.57 37.77Z" fill="none" stroke="#34465b" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32.00 13.03L60.58 29.53L60.58 34.48L32.00 50.98L3.42 34.48L3.42 29.53Z" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M3.42 29.53L32.00 46.02L60.58 29.53" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+  <path d="M32.00 46.02L32.00 50.98" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>
