@@ -1,0 +1,19 @@
+{
+  "id": "gridfinity",
+  "name": "Gridfinity Generator",
+  "version": "0.1.0",
+  "description": "Generates parametric Gridfinity bins and baseplates.",
+  "min_host_version": "0.51.0",
+  "capabilities": ["commands@0.2"],
+  "runtime": {
+    "module": "gridfinity.wasm",
+    "commands": ["solid.box"],
+    "entries": [{
+      "name": "bin",
+      "effect": "edit",
+      "input_schema": {"type": "object", "properties": {}},
+      "slots": [{"kind": "ribbon", "name": "Model"}]
+    }],
+    "limits": {"fuel": 10000000000, "memory_mib": 64, "deadline_ms": 20000}
+  }
+}
