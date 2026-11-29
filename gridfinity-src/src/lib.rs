@@ -65,9 +65,9 @@ mod component {
                     Ok(json!({"prefix": bin.prefix, "commands": commands}).to_string())
                 }
                 "baseplate" => {
-                    let input = BaseplateInput::parse(&params).map_err(to_error)?;
+                    let input = BaseplateInput { is_preview: is_preview()?, ..BaseplateInput::parse(&params).map_err(to_error)? };
                     let plate = plan_baseplate(&input, &parameter_names()?);
-                    let commands = run_plan(&plate.plan, 1)?;
+                    let commands = run_plan(&plate.plan, 2)?;
                     Ok(json!({"prefix": plate.prefix, "commands": commands}).to_string())
                 }
                 _ => Err(to_error(PlanError::invalid("entry", format!("no entry `{entry}`")))),

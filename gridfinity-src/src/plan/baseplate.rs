@@ -1,5 +1,8 @@
-//! Baseplates (port of `baseplateGenerator.createBaseplateBodies` and `baseplateBuilder.py`, grid
-//! units sizing).
+//! Baseplates (port of `baseplateGenerator.createBaseplateBodies` and `baseplateBuilder.py`).
+//!
+//! A plate is sized in grid units, or fills an area such as a drawer: then the layout
+//! (`layout.rs`) finds the cells, the padding and half cells for the rest of the area, and the
+//! pieces that fit the print bed. The plate is built whole and cut into its pieces in place.
 //!
 //! One cell is a box cut by a socket, the shape of a bin foot grown by the clearance. The cell is
 //! patterned over the grid and the copies joined, which is cheaper than cutting a plate with a
@@ -15,6 +18,7 @@ use super::dim::{Dim, format_number, pick};
 use super::foot::{FootShape, cut_outside_rounded_rectangle_at, flatten_targets, foot_body};
 use super::holes::cylinder;
 use super::input::{Reader, at_least, parse_object, positive};
+use super::layout::{Align, FillInput, FillLayout, compute_fill_layout};
 use super::params::{BASEPLATE_BASE_NAME, BASEPLATE_OWN_NAMES, Paddings, baseplate_parameters, next_free_prefix};
 use super::{Plan, PlanError, reply_ref};
 use serde_json::{Value, json};
@@ -27,6 +31,8 @@ const BOTTOM_CHAMFER: f64 = 0.5;
 const SKELETON_PAD_MARGIN: f64 = 1.0;
 /// Padding strips thinner than this are left out, as in Fusion.
 const MIN_STRIP: f64 = 1e-4;
+/// How far a preview spreads the pieces of a fill apart, so they can be told apart.
+const PREVIEW_PIECE_GAP: f64 = 5.0;
 /// Fusion chamfers the bottom outline edges no further than this from the plate's length along Y.
 const BOTTOM_CHAMFER_LENGTH_TOLERANCE: f64 = BIN_CORNER_FILLET_RADIUS * 3.0;
 
@@ -40,8 +46,44 @@ pub enum PlateType {
     Skeletonized,
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum Sizing {
+    /// Cells along X and Y, as given.
+    GridUnits,
+    /// As many cells as fit an area, cut into pieces that fit the print bed.
+    FillArea,
+}
+
+/// Print beds by usable size in mm, from the Fusion add-in's `printBeds.py`.
+pub const PRINT_BEDS: [(&str, f64, f64); 21] = [
+    ("Bambu Lab A1 mini", 180.0, 180.0),
+    ("Bambu Lab A1", 256.0, 256.0),
+    ("Bambu Lab A2L", 330.0, 320.0),
+    ("Bambu Lab P1P, P1S, X1, X1C, X1E", 256.0, 256.0),
+    ("Bambu Lab P2S, X2D", 256.0, 256.0),
+    ("Bambu Lab H2C", 330.0, 320.0),
+    ("Bambu Lab H2D, H2D Pro", 350.0, 320.0),
+    ("Bambu Lab H2S", 340.0, 320.0),
+    ("Bambu Lab H3C", 330.0, 320.0),
+    ("Prusa MINI", 180.0, 180.0),
+    ("Prusa MK3, MK4", 250.0, 210.0),
+    ("Prusa CORE One", 250.0, 220.0),
+    ("Prusa XL", 360.0, 360.0),
+    ("Creality Ender-3", 220.0, 220.0),
+    ("Creality K1, K1C", 220.0, 220.0),
+    ("Creality K1 Max", 300.0, 300.0),
+    ("Elegoo Neptune 4", 225.0, 225.0),
+    ("Voron 0", 120.0, 120.0),
+    ("Voron 250", 250.0, 250.0),
+    ("Voron 300", 300.0, 300.0),
+    ("Voron 350", 350.0, 350.0),
+];
+/// The print bed choice that takes the bed width and length fields.
+pub const CUSTOM_BED: &str = "Custom";
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct BaseplateInput {
+    pub sizing: Sizing,
     pub base_width: f64,
     pub base_length: f64,
     pub xy_clearance: f64,
@@ -67,11 +109,28 @@ pub struct BaseplateInput {
     pub has_padding: bool,
     /// Extra plate past the cells on each side.
     pub padding: Paddings,
+    /// The area a fill covers.
+    pub area_width: f64,
+    pub area_length: f64,
+    /// Where the grid goes in the area; the padding takes the rest.
+    pub align_x: Align,
+    pub align_y: Align,
+    /// Fills a gap wide enough with a row of half cells instead of padding.
+    pub use_half_cells: bool,
+    /// A printer from [`PRINT_BEDS`], or [`CUSTOM_BED`] for the bed size fields.
+    pub print_bed: String,
+    pub bed_width: f64,
+    pub bed_length: f64,
+    /// Kept free on every side of the bed.
+    pub bed_margin: f64,
+    /// Not an input: set when the dialog previews the plate, which then spreads the pieces apart.
+    pub is_preview: bool,
 }
 
 impl Default for BaseplateInput {
     fn default() -> Self {
         BaseplateInput {
+            sizing: Sizing::GridUnits,
             base_width: 42.0,
             base_length: 42.0,
             xy_clearance: 0.25,
@@ -91,6 +150,16 @@ impl Default for BaseplateInput {
             connection_hole_size: 3.2,
             has_padding: false,
             padding: Paddings { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 },
+            area_width: 400.0,
+            area_length: 300.0,
+            align_x: Align::Center,
+            align_y: Align::Center,
+            use_half_cells: true,
+            print_bed: CUSTOM_BED.into(),
+            bed_width: 256.0,
+            bed_length: 256.0,
+            bed_margin: 5.0,
+            is_preview: false,
         }
     }
 }
@@ -108,7 +177,10 @@ impl BaseplateInput {
         use super::consts::BASE_UNIT_MIN;
         let r = Reader { params: parse_object(params)? };
         let d = BaseplateInput::default();
+        let mut beds: Vec<(&str, &str)> = PRINT_BEDS.iter().map(|(n, _, _)| (*n, *n)).collect();
+        beds.insert(0, (CUSTOM_BED, CUSTOM_BED));
         let input = BaseplateInput {
+            sizing: r.choice("sizingMode", d.sizing, &[("Grid units", Sizing::GridUnits), ("Fill area", Sizing::FillArea)])?,
             base_width: at_least("baseWidth", r.number("baseWidth", d.base_width)?, BASE_UNIT_MIN)?,
             base_length: at_least("baseLength", r.number("baseLength", d.base_length)?, BASE_UNIT_MIN)?,
             xy_clearance: at_least("xyClearance", r.number("xyClearance", d.xy_clearance)?, 0.0)?,
@@ -133,6 +205,16 @@ impl BaseplateInput {
                 right: at_least("paddingRight", r.number("paddingRight", d.padding.right)?, 0.0)?,
                 bottom: at_least("paddingBottom", r.number("paddingBottom", d.padding.bottom)?, 0.0)?,
             },
+            area_width: positive("areaWidth", r.number("areaWidth", d.area_width)?)?,
+            area_length: positive("areaLength", r.number("areaLength", d.area_length)?)?,
+            align_x: r.choice("alignmentX", d.align_x, &[("Left", Align::Start), ("Center", Align::Center), ("Right", Align::End)])?,
+            align_y: r.choice("alignmentY", d.align_y, &[("Front", Align::Start), ("Center", Align::Center), ("Back", Align::End)])?,
+            use_half_cells: r.boolean("useHalfCells", d.use_half_cells)?,
+            print_bed: r.choice("printBed", d.print_bed.as_str(), &beds)?.to_string(),
+            bed_width: positive("bedWidth", r.number("bedWidth", d.bed_width)?)?,
+            bed_length: positive("bedLength", r.number("bedLength", d.bed_length)?)?,
+            bed_margin: at_least("bedMargin", r.number("bedMargin", d.bed_margin)?, 0.0)?,
+            is_preview: false,
         };
         if input.xy_clearance * 2.0 >= input.base_width.min(input.base_length) {
             return Err(PlanError::invalid("xyClearance", "leaves no room for the sockets"));
@@ -149,12 +231,77 @@ impl BaseplateInput {
         if input.plate_type == PlateType::Skeletonized && input.skeleton_pad_reach() >= input.base_width.min(input.base_length) / 2.0 - input.xy_clearance {
             return Err(PlanError::invalid("baseWidth", "the cells are too small for the pads around the holes of a skeletonized plate"));
         }
+        input.shape()?;
         Ok(input)
     }
 
-    /// The paddings that apply: none without padding.
-    pub fn paddings(&self) -> Option<&Paddings> {
-        self.has_padding.then_some(&self.padding)
+    /// The usable bed size: the printer's, or the bed fields for a custom bed.
+    pub fn bed_size(&self) -> (f64, f64) {
+        PRINT_BEDS.iter().find(|(n, _, _)| *n == self.print_bed).map_or((self.bed_width, self.bed_length), |(_, w, l)| (*w, *l))
+    }
+
+    fn fill_input(&self) -> FillInput {
+        let (bed_width, bed_length) = self.bed_size();
+        FillInput {
+            area_width: self.area_width,
+            area_length: self.area_length,
+            bed_width,
+            bed_length,
+            bed_margin: self.bed_margin,
+            base_width: self.base_width,
+            base_length: self.base_length,
+            xy_clearance: self.xy_clearance,
+            seam_clearance: self.plate_edge_clearance,
+            align_x: self.align_x,
+            align_y: self.align_y,
+            use_half_cells: self.use_half_cells,
+        }
+    }
+
+    /// The fill layout of a fill area plate.
+    pub fn fill_layout(&self) -> Result<FillLayout, PlanError> {
+        compute_fill_layout(&self.fill_input()).map_err(|e| PlanError::invalid(if e.contains("print bed") { "bedWidth" } else { "areaWidth" }, e))
+    }
+
+    /// What the plate is made of, in either sizing mode.
+    pub fn shape(&self) -> Result<PlateShape, PlanError> {
+        let grid_name = |columns: u32, rows: u32| format!("Gridfinity baseplate {rows}x{columns}");
+        if self.sizing == Sizing::GridUnits {
+            return Ok(PlateShape {
+                name: grid_name(self.plate_width, self.plate_length),
+                columns: self.plate_width,
+                rows: self.plate_length,
+                padding: self.has_padding.then(|| self.padding.clone()),
+                half_cells: HalfCells::default(),
+                edge_clearance: self.plate_edge_clearance,
+                pieces: None,
+            });
+        }
+        let fill = self.fill_layout()?;
+        let pieces = fill
+            .pieces
+            .iter()
+            .map(|p| Piece {
+                column: p.column,
+                row: p.row,
+                first_column: p.cell_offset_x,
+                columns: p.cells_x,
+                first_row: p.cell_offset_y,
+                rows: p.cells_y,
+                name: format!("{} ({}-{})", grid_name(p.cells_x, p.cells_y), p.column + 1, p.row + 1),
+            })
+            .collect();
+        let mm = |v: f64| format_number((v * 10.0).round() / 10.0);
+        Ok(PlateShape {
+            name: format!("Gridfinity baseplate fill {}x{} mm", mm(self.area_length), mm(self.area_width)),
+            columns: fill.x.cells,
+            rows: fill.y.cells,
+            padding: Some(Paddings { left: fill.x.padding_start, top: fill.y.padding_end, right: fill.x.padding_end, bottom: fill.y.padding_start }),
+            half_cells: HalfCells { left: fill.x.half_cells_start, right: fill.x.half_cells_end, bottom: fill.y.half_cells_start, top: fill.y.half_cells_end },
+            // A fill keeps the bin clearance on its outer edges, which face the area's walls.
+            edge_clearance: self.xy_clearance,
+            pieces: Some(pieces),
+        })
     }
 
     /// Whether the connection holes are cut: on a skeletonized plate only, as in Fusion.
@@ -188,9 +335,48 @@ impl BaseplateInput {
     }
 }
 
-/// The body and component name, as Fusion names it: rows first, then columns.
+/// The body and component name, as Fusion names it: rows first, then columns, or the area of a
+/// fill, length first.
 pub fn baseplate_name(input: &BaseplateInput) -> String {
-    format!("Gridfinity baseplate {}x{}", input.plate_length, input.plate_width)
+    input.shape().map(|s| s.name).unwrap_or_default()
+}
+
+/// Sides with a row of half cells past the whole ones.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct HalfCells {
+    pub left: bool,
+    pub right: bool,
+    pub bottom: bool,
+    pub top: bool,
+}
+
+/// One piece of a fill, in whole cells.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Piece {
+    pub column: usize,
+    pub row: usize,
+    pub first_column: u32,
+    pub columns: u32,
+    pub first_row: u32,
+    pub rows: u32,
+    pub name: String,
+}
+
+/// What a plate is made of, whichever way it is sized.
+#[derive(Debug, Clone, PartialEq)]
+pub struct PlateShape {
+    /// The component's name, and the body's when the plate is one piece.
+    pub name: String,
+    /// Whole cells along X and Y.
+    pub columns: u32,
+    pub rows: u32,
+    /// Padding per side, when the plate has any.
+    pub padding: Option<Paddings>,
+    pub half_cells: HalfCells,
+    /// How far the plate edge stops short of the outer cells, before the padding.
+    pub edge_clearance: f64,
+    /// The pieces of a fill, row by row.
+    pub pieces: Option<Vec<Piece>>,
 }
 
 pub struct BaseplatePlan {
@@ -313,74 +499,222 @@ fn skeleton_cutout(plan: &mut Plan, scope: &str, input: &BaseplateInput, center:
     cutout
 }
 
-/// One plate side, for the padding strips and the connection holes.
-#[derive(Debug, Clone, Copy, PartialEq)]
-enum Side {
-    Left,
-    Right,
-    Bottom,
-    Top,
+/// A row of connection holes: a hole half a cell long at mid height, from a skeleton cutout's
+/// straight edge outwards, under every cell along the row.
+struct HoleRow<'a> {
+    name: String,
+    /// `YZ` for holes along X, `XZ` for holes along Y.
+    plane: &'static str,
+    /// Where the holes start, along their own axis.
+    offset: Dim,
+    /// The first hole's centre along the row.
+    along: &'a Dim,
+    count: u32,
+    spacing: &'a Dim,
+    length: Dim,
+    /// Towards the plate's start (left or front) instead of its end.
+    towards_start: bool,
 }
 
-/// The connection holes along one side: a hole from the skeleton cutout out through the plate
-/// edge, half a cell long, at mid height under every cell along the side.
-#[allow(clippy::too_many_arguments)]
-fn connection_holes(plan: &mut Plan, scope: &str, input: &BaseplateInput, side: Side, w: &Dim, l: &Dim, center: [&Dim; 2]) -> Vec<Value> {
-    let c = input.xy_clearance;
-    let edge = Dim::length(BIN_BASE_TOP_SECTION_HEIGHT + BIN_BASE_BOTTOM_SECTION_HEIGHT - c * 2.0);
-    let z = Dim::length(-(BIN_BASE_HEIGHT + input.grid_height()) / 2.0);
-    let r = format!("{} mm", format_number(input.connection_hole_size / 2.0));
-    let two_c = Dim::length(c * 2.0);
-    // Holes along X start at the left cutout or at its mirror on the right, along Y at the front
-    // cutout or at the back one; each runs outwards.
-    let (plane, offset, along, count, spacing, cell_length, direction) = match side {
-        Side::Left => ("YZ", edge.clone(), center[1], input.plate_length, l, w, "negative"),
-        Side::Right => ("YZ", &(&(w * input.plate_width as f64) - &two_c) - &edge, center[1], input.plate_length, l, w, "positive"),
-        Side::Bottom => ("XZ", edge.clone(), center[0], input.plate_width, w, l, "negative"),
-        Side::Top => ("XZ", &(&(l * input.plate_length as f64) - &two_c) - &edge, center[0], input.plate_width, w, l, "positive"),
-    };
-    let name = match side {
-        Side::Left => "Connection hole left",
-        Side::Right => "Connection hole right",
-        Side::Bottom => "Connection hole bottom",
-        Side::Top => "Connection hole top",
-    };
+fn hole_row(plan: &mut Plan, scope: &str, input: &BaseplateInput, row: &HoleRow) -> Vec<Value> {
+    let name = row.name.as_str();
+    let z = -(BIN_BASE_HEIGHT + input.grid_height()) / 2.0;
     let sketch = format!("{scope} {name} sketch");
-    plan.push(format!("{name} sketch"), "sketch.create", json!({"plane": plane, "offset": offset.length_expr(), "name": sketch}));
+    plan.push(format!("{name} sketch"), "sketch.create", json!({"plane": row.plane, "offset": row.offset.length_expr(), "name": sketch}));
     // On the YZ plane the sketch x runs along world Y, its y along world Z and its normal along
     // +X. On the XZ plane the sketch x runs along world X, its y along world -Z and its normal
     // along +Y.
-    let sketch_y = if plane == "XZ" { Dim::length(-z.value) } else { z.clone() };
-    plan.push(format!("{name} circle"), "sketch.circle.center", json!({"center": [along.length_expr(), sketch_y.length_expr()], "radius": r}));
+    let sketch_y = Dim::length(if row.plane == "XZ" { -z } else { z });
+    plan.push(
+        format!("{name} circle"),
+        "sketch.circle.center",
+        json!({"center": [row.along.length_expr(), sketch_y.length_expr()], "radius": format!("{} mm", format_number(input.connection_hole_size / 2.0))}),
+    );
     plan.push(format!("{name} sketch finish"), "sketch.finish", json!({}));
-    let mut args = json!({"sketch": sketch, "distance": (cell_length / 2.0).length_expr(), "operation": "new", "name": format!("{scope} {name}"), "body_name": name});
-    if direction == "negative" {
+    let mut args = json!({"sketch": sketch, "distance": row.length.length_expr(), "operation": "new", "name": format!("{scope} {name}"), "body_name": name});
+    if row.towards_start {
         args["direction"] = json!("negative");
     }
     plan.push(name, "solid.extrude", args);
     let hole = reply_ref(name, "/created_bodies/0");
     let mut holes = vec![hole.clone()];
-    if count > 1 {
+    if row.count > 1 {
         let pattern = format!("{name}s pattern");
-        let dir = if plane == "YZ" { [0, 1, 0] } else { [1, 0, 0] };
+        let dir = if row.plane == "YZ" { [0, 1, 0] } else { [1, 0, 0] };
         plan.push(
             pattern.clone(),
             "solid.pattern.rectangular",
-            json!({"bodies": [hole], "dir1": dir, "count1": count, "spacing1": spacing.length_expr(), "name": format!("{scope} {pattern}")}),
+            json!({"bodies": [hole], "dir1": dir, "count1": row.count, "spacing1": row.spacing.length_expr(), "name": format!("{scope} {pattern}")}),
         );
         holes.push(reply_ref(&pattern, "/created_bodies"));
     }
     holes
 }
 
+/// The connection holes: along each outer side another plate can meet (one without padding or
+/// half cells), and across every seam between pieces, reaching into the cells on both sides.
+fn connection_holes(plan: &mut Plan, scope: &str, input: &BaseplateInput, shape: &PlateShape, w: &Dim, l: &Dim, center: [&Dim; 2]) -> Vec<Value> {
+    let c = input.xy_clearance;
+    let edge = BIN_BASE_TOP_SECTION_HEIGHT + BIN_BASE_BOTTOM_SECTION_HEIGHT - c * 2.0;
+    let edge_dim = Dim::length(edge);
+    let far = Dim::length(c * 2.0 + edge);
+    let pad = shape.padding.clone().unwrap_or(Paddings { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 });
+    let half = shape.half_cells;
+    let (half_w, half_l) = (w / 2.0, l / 2.0);
+    let along_x = |name: &str, offset: Dim, towards_start: bool| HoleRow { name: name.into(), plane: "YZ", offset, along: center[1], count: shape.rows, spacing: l, length: half_w.clone(), towards_start };
+    let along_y = |name: &str, offset: Dim, towards_start: bool| HoleRow { name: name.into(), plane: "XZ", offset, along: center[0], count: shape.columns, spacing: w, length: half_l.clone(), towards_start };
+    let mut rows = vec![];
+    if !(half.left || pad.left > 0.0) {
+        rows.push(along_x("Connection hole left", edge_dim.clone(), true));
+    }
+    if !(half.right || pad.right > 0.0) {
+        rows.push(along_x("Connection hole right", &(w * shape.columns as f64) - &far, false));
+    }
+    if !(half.bottom || pad.bottom > 0.0) {
+        rows.push(along_y("Connection hole bottom", edge_dim.clone(), true));
+    }
+    if !(half.top || pad.top > 0.0) {
+        rows.push(along_y("Connection hole top", &(l * shape.rows as f64) - &far, false));
+    }
+    if let Some(pieces) = &shape.pieces {
+        let mut columns: Vec<u32> = pieces.iter().map(|p| p.first_column).filter(|&f| f > 0).collect();
+        let mut seam_rows: Vec<u32> = pieces.iter().map(|p| p.first_row).filter(|&f| f > 0).collect();
+        columns.sort_unstable();
+        columns.dedup();
+        seam_rows.sort_unstable();
+        seam_rows.dedup();
+        for seam in columns {
+            rows.push(along_x(&format!("Connection hole seam X{seam}"), &(w * seam as f64) + &edge_dim, true));
+        }
+        for seam in seam_rows {
+            rows.push(along_y(&format!("Connection hole seam Y{seam}"), &(l * seam as f64) + &edge_dim, true));
+        }
+    }
+    rows.iter().flat_map(|row| hole_row(plan, scope, input, row)).collect()
+}
+
+/// A plain socket cell, a box less a socket, `size` big, its cell starting the clearance before
+/// `origin`: the half cells, which have no holes.
+fn socket_cell(plan: &mut Plan, scope: &str, name: &str, input: &BaseplateInput, origin: [&Dim; 2], size: [&Dim; 2]) -> Value {
+    let c = input.xy_clearance;
+    let (clearance, grow) = (Dim::length(c), Dim::length(c * 2.0));
+    let socket = foot_body(plan, &FootShape {
+        scope,
+        name: &format!("{name} socket"),
+        x: &(origin[0] - &grow),
+        y: &(origin[1] - &grow),
+        width: &(size[0] + &grow),
+        length: &(size[1] + &grow),
+        z_top: None,
+        radius: BIN_CORNER_FILLET_RADIUS + c,
+        bottom_chamfer: true,
+    });
+    let (x0, y0) = (origin[0] - &clearance, origin[1] - &clearance);
+    let grid_top = -input.vertical_clearance.max(0.0);
+    let cell = block(plan, scope, &format!("{name} cell"), [&x0, &y0], [&(&x0 + size[0]), &(&y0 + size[1])], grid_top, input.grid_height() + grid_top);
+    plan.push(format!("{name} cell cut"), "solid.combine", json!({"target": cell, "tools": [socket], "operation": "cut", "name": format!("{scope} {name} cell cut")}));
+    cell
+}
+
+/// Rows of half cells along the sides that have them (`createHalfCellStrips`). Cells are halved
+/// across the row only, so they line up with the whole cells; only the corners are halved both
+/// ways.
+fn half_cell_strips(plan: &mut Plan, scope: &str, input: &BaseplateInput, shape: &PlateShape, w: &Dim, l: &Dim) -> Vec<Value> {
+    let h = shape.half_cells;
+    let (half_w, half_l) = (w / 2.0, l / 2.0);
+    let zero = Dim::length(0.0);
+    let (left, right) = (Dim::length(0.0) - half_w.clone(), w * shape.columns as f64);
+    let (bottom, top) = (Dim::length(0.0) - half_l.clone(), l * shape.rows as f64);
+    let strips: [(bool, &str, [&Dim; 2], [&Dim; 2], u32, u32); 8] = [
+        (h.left, "Half cells left", [&left, &zero], [&half_w, l], 1, shape.rows),
+        (h.right, "Half cells right", [&right, &zero], [&half_w, l], 1, shape.rows),
+        (h.bottom, "Half cells bottom", [&zero, &bottom], [w, &half_l], shape.columns, 1),
+        (h.top, "Half cells top", [&zero, &top], [w, &half_l], shape.columns, 1),
+        (h.left && h.bottom, "Half cell bottom left", [&left, &bottom], [&half_w, &half_l], 1, 1),
+        (h.right && h.bottom, "Half cell bottom right", [&right, &bottom], [&half_w, &half_l], 1, 1),
+        (h.left && h.top, "Half cell top left", [&left, &top], [&half_w, &half_l], 1, 1),
+        (h.right && h.top, "Half cell top right", [&right, &top], [&half_w, &half_l], 1, 1),
+    ];
+    let mut bodies = vec![];
+    for (on, name, origin, size, count_x, count_y) in strips {
+        if !on {
+            continue;
+        }
+        let cell = socket_cell(plan, scope, name, input, origin, size);
+        bodies.push(cell.clone());
+        if count_x * count_y > 1 {
+            let pattern = format!("{name} pattern");
+            plan.push(
+                pattern.clone(),
+                "solid.pattern.rectangular",
+                json!({"bodies": [cell], "dir1": [1, 0, 0], "count1": count_x, "spacing1": size[0].length_expr(), "dir2": [0, 1, 0], "count2": count_y, "spacing2": size[1].length_expr(), "name": format!("{scope} {pattern}")}),
+            );
+            bodies.push(reply_ref(&pattern, "/created_bodies"));
+        }
+    }
+    bodies
+}
+
+/// Cuts everything outside the rounded rectangles (min x, min y, max x, max y) off the plate in
+/// one cut, which splits it into a body per rectangle.
+fn cut_into_pieces(plan: &mut Plan, scope: &str, name: &str, outlines: &[[Dim; 4]], radius: f64, plate: &Value) {
+    let sketch = format!("{scope} {name} sketch");
+    plan.push(format!("{name} sketch"), "sketch.create", json!({"plane": "XY", "name": sketch}));
+    for (i, [x0, y0, x1, y1]) in outlines.iter().enumerate() {
+        plan.push(
+            format!("{name} outline {}", i + 1),
+            "sketch.rectangle.rounded",
+            json!({"p0": [x0.length_expr(), y0.length_expr()], "p1": [x1.length_expr(), y1.length_expr()], "radius": format!("{} mm", format_number(radius))}),
+        );
+    }
+    let min = |i: usize| outlines.iter().map(|o| o[i].value).fold(f64::INFINITY, f64::min);
+    let max = |i: usize| outlines.iter().map(|o| o[i].value).fold(f64::NEG_INFINITY, f64::max);
+    let (x0, y0, x1, y1) = (min(0), min(1), max(2), max(3));
+    let margin = (x1 - x0).max(y1 - y0);
+    plan.push(
+        format!("{name} frame"),
+        "sketch.rectangle.two_point",
+        json!({"p0": [Dim::length(x0 - margin).length_expr(), Dim::length(y0 - margin).length_expr()], "p1": [Dim::length(x1 + margin).length_expr(), Dim::length(y1 + margin).length_expr()]}),
+    );
+    plan.push(format!("{name} sketch finish"), "sketch.finish", json!({}));
+    plan.push(
+        name,
+        "solid.extrude",
+        json!({
+            "sketch": sketch, "profiles": [{"point": [x0 - margin / 2.0, (y0 + y1) / 2.0]}],
+            "distance": "1000 mm", "direction": "symmetric", "operation": "cut", "targets": [plate], "name": format!("{scope} {name}"),
+        }),
+    );
+}
+
+/// The rename of the piece around `at` (`args`: `bodies`, the bodies `inspect.measure` lists,
+/// `at` and `name`): the cut leaves its bodies in any order, so each piece is the body whose
+/// bounding box holds its outline's centre.
+pub fn rename_piece_at(args: &Value) -> Result<Value, String> {
+    let at = args["at"].as_array().ok_or("no point")?;
+    let (x, y) = (at[0].as_f64().ok_or("no x")?, at[1].as_f64().ok_or("no y")?);
+    let bodies = args["bodies"].as_array().ok_or("no bodies")?;
+    let inside = |b: &&Value| {
+        let (min, max) = (&b["bbox"]["min"], &b["bbox"]["max"]);
+        let between = |v: f64, i: usize| min[i].as_f64().is_some_and(|lo| lo < v) && max[i].as_f64().is_some_and(|hi| v < hi);
+        between(x, 0) && between(y, 1)
+    };
+    let found: Vec<&Value> = bodies.iter().filter(inside).collect();
+    match found.as_slice() {
+        [body] => Ok(json!({"bodies": [body["name"].clone()], "name": args["name"].clone()})),
+        _ => Err(format!("expected one piece around ({x:.2}, {y:.2}), found {}", found.len())),
+    }
+}
+
 pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplatePlan {
+    let shape = input.shape().expect("the input was checked when parsed");
     let prefix = next_free_prefix(BASEPLATE_BASE_NAME, &BASEPLATE_OWN_NAMES, existing);
     let scope = prefix.as_str();
-    let (parameters, dims) = baseplate_parameters(&prefix, input.base_width, input.base_length, input.paddings());
+    let (parameters, dims) = baseplate_parameters(&prefix, input.base_width, input.base_length, shape.padding.as_ref());
     let mut plan = Plan::default();
     parameters.add_to(&mut plan);
     plan.anchor = Some(dims.base_width.expression.clone());
-    let name = baseplate_name(input);
+    let name = shape.name.clone();
     plan.push("component", "component.create", json!({"name": name, "parent": 0}));
 
     let (w, l) = (&dims.base_width, &dims.base_length);
@@ -438,13 +772,13 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
     let cell_start = Dim::length(-c);
     let plate = block(&mut plan, scope, "Socket cell", [&cell_start, &cell_start], [&(w - &clearance), &(l - &clearance)], grid_top, grid_height + grid_top);
     plan.push("Socket cell cut", "solid.combine", json!({"target": plate, "tools": [socket], "operation": "cut", "name": format!("{scope} Socket cell cut")}));
-    if input.plate_width * input.plate_length > 1 {
+    if shape.columns * shape.rows > 1 {
         plan.push(
             "Socket cell grid",
             "solid.pattern.rectangular",
             json!({
-                "bodies": [plate], "dir1": [1, 0, 0], "count1": input.plate_width, "spacing1": w.length_expr(),
-                "dir2": [0, 1, 0], "count2": input.plate_length, "spacing2": l.length_expr(), "name": format!("{scope} Socket cell grid"),
+                "bodies": [plate], "dir1": [1, 0, 0], "count1": shape.columns, "spacing1": w.length_expr(),
+                "dir2": [0, 1, 0], "count2": shape.rows, "spacing2": l.length_expr(), "name": format!("{scope} Socket cell grid"),
             }),
         );
         plan.push(
@@ -453,27 +787,35 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
             json!({"target": plate, "tools": flatten_targets(vec![reply_ref("Socket cell grid", "/created_bodies")]), "operation": "join", "name": format!("{scope} Socket cells join")}),
         );
     }
+    let halves = half_cell_strips(&mut plan, scope, input, &shape, w, l);
+    if !halves.is_empty() {
+        plan.push("Half cells join", "solid.combine", json!({"target": plate, "tools": flatten_targets(halves), "operation": "join", "name": format!("{scope} Half cells join")}));
+    }
 
     // Padding past the cells; the plate edge is the edge clearance short of the outer cell borders
-    // before it.
-    let edge = Dim::length(input.plate_edge_clearance);
-    let cells_min = Dim::length(-c);
-    let cells_max_x = &(w * input.plate_width as f64) - &clearance;
-    let cells_max_y = &(l * input.plate_length as f64) - &clearance;
+    // (half cells included) before it.
+    let h = shape.half_cells;
+    let edge = Dim::length(shape.edge_clearance);
+    let cells_min_x = if h.left { &Dim::length(-c) - &(w / 2.0) } else { Dim::length(-c) };
+    let cells_min_y = if h.bottom { &Dim::length(-c) - &(l / 2.0) } else { Dim::length(-c) };
+    let cells_max_x = &(w * shape.columns as f64) - &clearance;
+    let cells_max_x = if h.right { &cells_max_x + &(w / 2.0) } else { cells_max_x };
+    let cells_max_y = &(l * shape.rows as f64) - &clearance;
+    let cells_max_y = if h.top { &cells_max_y + &(l / 2.0) } else { cells_max_y };
     // A side without padding has a plain 0, never a parameter, and is left out of the expression.
-    let low = |padding: &Dim| {
-        let at = Dim::length(input.plate_edge_clearance - c);
+    let low = |at: &Dim, padding: &Dim| {
+        let at = if at.value == -c { Dim::length(shape.edge_clearance - c) } else { at + &edge };
         if padding.value == 0.0 { at } else { &at - padding }
     };
     let high = |at: Dim, padding: &Dim| if padding.value == 0.0 { at } else { &at + padding };
-    let (min_x, min_y) = (low(&dims.padding_left), low(&dims.padding_bottom));
+    let (min_x, min_y) = (low(&cells_min_x, &dims.padding_left), low(&cells_min_y, &dims.padding_bottom));
     let max_x = high(&cells_max_x - &edge, &dims.padding_right);
     let max_y = high(&cells_max_y - &edge, &dims.padding_top);
     let strips = [
-        ("Padding left", [&min_x, &min_y], [&cells_min, &max_y]),
+        ("Padding left", [&min_x, &min_y], [&cells_min_x, &max_y]),
         ("Padding right", [&cells_max_x, &min_y], [&max_x, &max_y]),
-        ("Padding bottom", [&cells_min, &min_y], [&cells_max_x, &cells_min]),
-        ("Padding top", [&cells_min, &cells_max_y], [&cells_max_x, &max_y]),
+        ("Padding bottom", [&cells_min_x, &min_y], [&cells_max_x, &cells_min_y]),
+        ("Padding top", [&cells_min_x, &cells_max_y], [&cells_max_x, &max_y]),
     ];
     let mut padding = vec![];
     for (strip, p0, p1) in strips {
@@ -485,34 +827,74 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
         plan.push("Padding join", "solid.combine", json!({"target": plate, "tools": padding, "operation": "join", "name": format!("{scope} Padding join")}));
     }
 
-    // Connection holes on the sides another plate can meet: not on a padded one.
+    // Holes go in before the plate is cut into pieces: a combine cuts one body only.
     if input.has_cut_connection_holes() {
-        let padded = |p: f64| input.has_padding && p > 0.0;
-        let sides = [(Side::Left, input.padding.left), (Side::Right, input.padding.right), (Side::Bottom, input.padding.bottom), (Side::Top, input.padding.top)];
-        let mut holes = vec![];
-        for (side, pad) in sides {
-            if !padded(pad) {
-                holes.extend(connection_holes(&mut plan, scope, input, side, w, l, [&center_x, &center_y]));
-            }
-        }
+        let holes = connection_holes(&mut plan, scope, input, &shape, w, l, [&center_x, &center_y]);
         if !holes.is_empty() {
             plan.push("Connection holes cut", "solid.combine", json!({"target": plate, "tools": flatten_targets(holes), "operation": "cut", "name": format!("{scope} Connection holes cut")}));
         }
     }
 
     let radius = BIN_CORNER_FILLET_RADIUS - c;
-    cut_outside_rounded_rectangle_at(&mut plan, scope, "Plate outline trim", [&min_x, &min_y, &max_x, &max_y], radius, vec![plate.clone()]);
+    let Some(pieces) = &shape.pieces else {
+        cut_outside_rounded_rectangle_at(&mut plan, scope, "Plate outline trim", [&min_x, &min_y, &max_x, &max_y], radius, vec![plate.clone()]);
+        let edges = bottom_chamfer_edges([min_x.value, min_y.value], [max_x.value, max_y.value], radius, -grid_height);
+        if !edges.is_empty() {
+            let picks: Vec<Value> = edges.into_iter().map(pick).collect();
+            plan.push(
+                "Plate bottom chamfer",
+                "solid.chamfer",
+                json!({"edges": picks, "body": plate, "distance": format!("{} mm", format_number(BOTTOM_CHAMFER)), "name": format!("{scope} Plate bottom chamfer")}),
+            );
+        }
+        plan.push("body rename", "body.rename", json!({"bodies": [plate], "name": name}));
+        plan.push("activate root", "component.activate", json!({"component": 0}));
+        return BaseplatePlan { prefix, plan };
+    };
 
-    let edges = bottom_chamfer_edges([min_x.value, min_y.value], [max_x.value, max_y.value], radius, -grid_height);
-    if !edges.is_empty() {
-        let picks: Vec<Value> = edges.into_iter().map(pick).collect();
-        plan.push(
-            "Plate bottom chamfer",
-            "solid.chamfer",
-            json!({"edges": picks, "body": plate, "distance": format!("{} mm", format_number(BOTTOM_CHAMFER)), "name": format!("{scope} Plate bottom chamfer")}),
-        );
+    // A fill: cut into its pieces in place, each the seam clearance short of the cell borders on
+    // the seams between them.
+    let seam = Dim::length(input.plate_edge_clearance);
+    let range = |first: u32, count: u32, total: u32, unit: &Dim, low: &Dim, high: &Dim| -> (Dim, Dim) {
+        let start = if first == 0 { low.clone() } else { &(&(unit * first as f64) - &clearance) + &seam };
+        let end = if first + count == total { high.clone() } else { &(&(unit * (first + count) as f64) - &clearance) - &seam };
+        (start, end)
+    };
+    let outlines: Vec<[Dim; 4]> = pieces
+        .iter()
+        .map(|p| {
+            let (x0, x1) = range(p.first_column, p.columns, shape.columns, w, &min_x, &max_x);
+            let (y0, y1) = range(p.first_row, p.rows, shape.rows, l, &min_y, &max_y);
+            [x0, y0, x1, y1]
+        })
+        .collect();
+    // The cut names its new bodies after the plate. Named "Socket cell", they would take the names
+    // of the cells the join used up, and renaming them would rename those references too.
+    plan.push("plate rename", "body.rename", json!({"bodies": [plate], "name": name}));
+    cut_into_pieces(&mut plan, scope, "Plate pieces cut", &outlines, radius, &reply_ref("plate rename", "/name"));
+    let picks: Vec<Value> = outlines
+        .iter()
+        .flat_map(|[x0, y0, x1, y1]| bottom_chamfer_edges([x0.value, y0.value], [x1.value, y1.value], radius, -grid_height))
+        .map(pick)
+        .collect();
+    if !picks.is_empty() {
+        plan.push("Plate bottom chamfer", "solid.chamfer", json!({"edges": picks, "distance": format!("{} mm", format_number(BOTTOM_CHAMFER)), "name": format!("{scope} Plate bottom chamfer")}));
     }
-    plan.push("body rename", "body.rename", json!({"bodies": [plate], "name": name}));
+    plan.push("pieces measure", "inspect.measure", json!({"bodies": reply_ref("Plate pieces cut", "/bodies")}));
+    for (piece, [x0, y0, x1, y1]) in pieces.iter().zip(&outlines) {
+        let at = [(x0.value + x1.value) / 2.0, (y0.value + y1.value) / 2.0];
+        let step = format!("piece {}-{} rename", piece.column + 1, piece.row + 1);
+        plan.push_computed(step.clone(), "body.rename", json!({"bodies": reply_ref("pieces measure", "/bodies"), "at": at, "name": piece.name}), rename_piece_at);
+        // A preview spreads the pieces apart, so they can be told apart.
+        if input.is_preview && (piece.column > 0 || piece.row > 0) {
+            let gap = |n: usize| format!("{} mm", format_number(PREVIEW_PIECE_GAP * n as f64));
+            plan.push(
+                format!("piece {}-{} spread", piece.column + 1, piece.row + 1),
+                "solid.move",
+                json!({"bodies": [reply_ref(&step, "/name")], "translate": [gap(piece.column), gap(piece.row), "0 mm"], "name": format!("{scope} Piece {}-{} spread", piece.column + 1, piece.row + 1)}),
+            );
+        }
+    }
     plan.push("activate root", "component.activate", json!({"component": 0}));
     BaseplatePlan { prefix, plan }
 }
@@ -547,6 +929,10 @@ mod tests {
                 Value::Bool(b) => json!(!b),
                 Value::Number(n) => json!(n.as_f64().unwrap() + 1.0),
                 Value::String(s) if s == "Light" => json!("Full"),
+                Value::String(s) if s == "Grid units" => json!("Fill area"),
+                Value::String(s) if s == "Custom" => json!("Prusa XL"),
+                Value::String(s) if s == "Center" && key == "alignmentX" => json!("Left"),
+                Value::String(s) if s == "Center" => json!("Back"),
                 other => panic!("no change for {key}: {other}"),
             };
             assert_ne!(BaseplateInput::parse(&Value::Object(changed)).unwrap(), BaseplateInput::default(), "{key} is ignored");
@@ -665,7 +1051,7 @@ mod tests {
         // Holes along Y start at the far cutout's straight edge and run outwards.
         let right = step(&plan, "Connection hole right sketch");
         assert_eq!(right.args["plane"], "YZ");
-        assert_eq!(right.args["offset"], "((gfPlate1_baseWidth * 3) - 0.5 mm) - 2.7 mm");
+        assert_eq!(right.args["offset"], "(gfPlate1_baseWidth * 3) - 3.2 mm");
         assert_eq!(step(&plan, "Connection hole right circle").args["center"], json!(["(gfPlate1_baseLength / 2) - 0.25 mm", "-8.2 mm + 0 * gfPlate1_baseWidth"]));
         assert_eq!(step(&plan, "Connection hole right").args.get("direction"), None);
         // On the XZ plane the sketch y is world -Z.
@@ -696,5 +1082,82 @@ mod tests {
         let err = BaseplateInput::parse(&json!({"plateType": "Skeletonized", "baseWidth": 20, "baseLength": 20})).unwrap_err();
         assert_eq!(field_of(err), "baseWidth");
         assert!(BaseplateInput::parse(&json!({"plateType": "Light", "baseWidth": 20, "baseLength": 20})).is_ok());
+    }
+
+    fn fill(extra: Value) -> Value {
+        let mut params = json!({"sizingMode": "Fill area", "areaWidth": 300, "areaLength": 200, "bedWidth": 180, "bedLength": 180, "alignmentX": "Left", "alignmentY": "Back", "hasMagnetSockets": false, "hasScrewHoles": false});
+        params.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+        params
+    }
+
+    #[test]
+    fn a_fill_is_named_for_its_area_and_its_pieces_for_their_cells() {
+        let input = BaseplateInput::parse(&fill(json!({}))).unwrap();
+        let shape = input.shape().unwrap();
+        assert_eq!(shape.name, "Gridfinity baseplate fill 200x300 mm");
+        assert_eq!((shape.columns, shape.rows), (7, 4));
+        let names: Vec<&str> = shape.pieces.as_ref().unwrap().iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(names, ["Gridfinity baseplate 2x4 (1-1)", "Gridfinity baseplate 2x3 (2-1)", "Gridfinity baseplate 2x4 (1-2)", "Gridfinity baseplate 2x3 (2-2)"]);
+        // Pushed back, the half cells go to the front, and the fill keeps the bin clearance at its edges.
+        assert!(shape.half_cells.bottom && !shape.half_cells.top);
+        assert_eq!(shape.edge_clearance, 0.25);
+    }
+
+    #[test]
+    fn a_printer_sets_the_bed_size_and_custom_takes_the_fields() {
+        let input = BaseplateInput::parse(&json!({"printBed": "Prusa MK3, MK4", "bedWidth": 100})).unwrap();
+        assert_eq!(input.bed_size(), (250.0, 210.0));
+        let input = BaseplateInput::parse(&json!({"bedWidth": 100, "bedLength": 120})).unwrap();
+        assert_eq!(input.bed_size(), (100.0, 120.0));
+        assert_eq!(field_of(BaseplateInput::parse(&json!({"printBed": "Unknown"})).unwrap_err()), "printBed");
+    }
+
+    #[test]
+    fn a_fill_that_does_not_fit_names_the_field() {
+        assert_eq!(field_of(BaseplateInput::parse(&fill(json!({"areaWidth": 30}))).unwrap_err()), "areaWidth");
+        assert_eq!(field_of(BaseplateInput::parse(&fill(json!({"bedWidth": 30, "bedLength": 30}))).unwrap_err()), "bedWidth");
+    }
+
+    #[test]
+    fn a_fill_is_cut_into_its_pieces_and_each_renamed_by_where_it_is() {
+        let plan = plan_for(fill(json!({})));
+        let n = names(&plan);
+        assert!(n.contains(&"Half cells bottom") || n.iter().any(|s| s.starts_with("Half cells bottom")));
+        assert_eq!(plan.steps.iter().filter(|s| s.name.starts_with("Plate pieces cut outline")).count(), 4);
+        assert_eq!(step(&plan, "Plate pieces cut").args["targets"], json!([reply_ref("plate rename", "/name")]));
+        let rename = step(&plan, "piece 2-1 rename");
+        assert!(rename.compute.is_some());
+        assert_eq!(rename.args["name"], "Gridfinity baseplate 2x3 (2-1)");
+        assert!(!n.iter().any(|s| s.ends_with("spread")));
+    }
+
+    #[test]
+    fn a_fill_preview_spreads_the_pieces_apart() {
+        let input = BaseplateInput { is_preview: true, ..BaseplateInput::parse(&fill(json!({}))).unwrap() };
+        let plan = plan_baseplate(&input, &[]).plan;
+        assert!(plan.steps.iter().all(|s| s.name != "piece 1-1 spread"));
+        assert_eq!(step(&plan, "piece 2-2 spread").args["translate"], json!(["5 mm", "5 mm", "0 mm"]));
+        assert_eq!(step(&plan, "piece 2-2 spread").args["bodies"], json!([reply_ref("piece 2-2 rename", "/name")]));
+    }
+
+    #[test]
+    fn connection_holes_cross_every_seam_of_a_fill() {
+        let plan = plan_for(fill(json!({"plateType": "Skeletonized", "hasConnectionHoles": true})));
+        let n = names(&plan);
+        assert!(n.contains(&"Connection hole seam X4") && n.contains(&"Connection hole seam Y2"), "{n:?}");
+        // The half cells at the front and the padding on the right have none.
+        assert!(!n.contains(&"Connection hole bottom") && !n.contains(&"Connection hole right"));
+        assert_eq!(step(&plan, "Connection hole seam X4 sketch").args["offset"], "(gfPlate1_baseWidth * 4) + 2.7 mm");
+    }
+
+    #[test]
+    fn a_piece_is_the_body_around_its_centre() {
+        let bodies = json!([
+            {"name": "A", "bbox": {"min": [0, 0, 0], "max": [10, 10, 1]}},
+            {"name": "A (1)", "bbox": {"min": [11, 0, 0], "max": [20, 10, 1]}},
+        ]);
+        let out = rename_piece_at(&json!({"bodies": bodies, "at": [15, 5], "name": "Piece"})).unwrap();
+        assert_eq!(out, json!({"bodies": ["A (1)"], "name": "Piece"}));
+        assert!(rename_piece_at(&json!({"bodies": bodies, "at": [10.5, 5], "name": "Piece"})).unwrap_err().contains("found 0"));
     }
 }

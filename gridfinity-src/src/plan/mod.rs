@@ -12,6 +12,7 @@ pub mod grid;
 pub mod holes;
 pub mod icons;
 pub mod label;
+pub mod layout;
 pub mod input;
 pub mod lip;
 pub mod params;

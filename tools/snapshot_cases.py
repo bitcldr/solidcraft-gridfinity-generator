@@ -24,6 +24,7 @@ DEFAULT_TOLERANCE = 1e-5
 
 # Fusion cases the plugin covers. Every Fusion case is in exactly one of the two lists.
 IN_SCOPE = {
+    "baseplate_fill_area_pieces",
     "baseplate_2x2_light",
     "baseplate_2x2_light_params_base_40x50",
     "baseplate_2x2_skeletonized_padding",
@@ -79,7 +80,6 @@ IN_SCOPE = {
 
 # Fusion cases v1 leaves out, with the reason.
 OUT_OF_SCOPE = {
-    "baseplate_fill_area_pieces": "fill-area bed splitting",
     "bin_1_5x2x6_shape_half_grid_shelled_lip_full": "custom shape",
     "bin_1x4x10_creases": "wall creases",
     "bin_1x4x10_creases_tuned": "wall creases",
@@ -111,6 +111,17 @@ TOLERANCE = {
     "bin_2x1x3_lip_full_untrimmed_shelled_notches": (5e-3, SHELL_REASON),
 }
 
+# Bodies a test lists in another order than Fusion: `plugin test` compares the list in order, and
+# SolidCraft lists the pieces of a cut in the order the cut made them.
+BODY_ORDER = {
+    "baseplate_fill_area_pieces": [
+        "Gridfinity baseplate 2x4 (1-1)",
+        "Gridfinity baseplate 2x4 (1-2)",
+        "Gridfinity baseplate 2x3 (2-2)",
+        "Gridfinity baseplate 2x3 (2-1)",
+    ],
+}
+
 # The user parameters a case may change after the build, by the setting each stands for.
 PARAMETER_FIELDS = {
     "baseWidth": "baseWidth",
@@ -132,19 +143,16 @@ class CaseError(Exception):
     pass
 
 
-# Baseplate settings of the fill area sizing, which v1 leaves out, and their grid units value.
-FILL_AREA_SETTINGS = ("areaWidth", "areaLength", "bedWidth", "bedLength", "bedMargin", "alignmentX", "alignmentY", "useHalfCells")
+# Fusion settings whose default differs from the plugin's, by generator: Fusion sizes a baseplate
+# to fill an area by default, the plugin in grid units.
+FUSION_DEFAULTS = {"baseplate": {"sizingMode": "Fill area"}}
 
 
-def plugin_settings(settings):
+def plugin_settings(settings, generator="bin"):
     """Fusion settings as the plugin takes them: a custom compartment layout is text, used only
-    when Fusion shows it, and a baseplate is always sized in grid units."""
-    params = dict(settings)
-    sizing = params.pop("sizingMode", "Grid units")
-    if sizing != "Grid units":
-        raise CaseError(f"sizing mode {sizing} is out of scope")
-    for key in FILL_AREA_SETTINGS:
-        params.pop(key, None)
+    when Fusion shows it, and a setting left at a Fusion default the plugin does not share is
+    written out."""
+    params = dict(FUSION_DEFAULTS.get(generator, {}), **settings)
     pockets = params.pop("compartmentPockets", None)
     show = params.pop("showCompartmentsLayout", False)
     if pockets and show:
@@ -209,11 +217,13 @@ def make_case(name, fusion):
         raise CaseError(f"{name} is in neither list; add it to IN_SCOPE or OUT_OF_SCOPE")
     source = json.loads((fusion / "tests" / "e2e" / "cases" / f"{name}.json").read_text())
     fingerprint = json.loads((fusion / "tests" / "e2e" / "snapshots" / name / "fingerprint.json").read_text())
-    params = fold_parameters(plugin_settings(source["settings"]), source.get("parameters", {}))
+    params = fold_parameters(plugin_settings(source["settings"], source["generator"]), source.get("parameters", {}))
     if source["generator"] == "bin" and makes_creases(params):
         raise CaseError(f"{name} would make creases, which v1 leaves out")
     outline = has_outline_label(params)
     bodies = expected_bodies(fingerprint, with_area=not outline)
+    if name in BODY_ORDER:
+        bodies.sort(key=lambda b: BODY_ORDER[name].index(b["name"]))
     tolerance, reason = TOLERANCE.get(name, (DEFAULT_TOLERANCE, None))
     description = f"{source.get('description', name)}. From FusionGridfinityGenerator tests/e2e/snapshots/{name}."
     if reason:
@@ -237,14 +247,14 @@ def make_scenario(name, fusion):
         raise CaseError(f"{name} changes no parameters")
     fingerprint = json.loads((fusion / "tests" / "e2e" / "snapshots" / name / "fingerprint.json").read_text())
     tolerance = TOLERANCE.get(name, (DEFAULT_TOLERANCE, None))[0]
-    steps = [{"plugin": source["generator"], "params": plugin_settings(source["settings"])}]
+    steps = [{"plugin": source["generator"], "params": plugin_settings(source["settings"], source["generator"])}]
     for parameter, value in parameters.items():
         unit = "" if parameter.endswith("_heightU") else " mm"
         steps.append({"command": "parameters.change", "params": {"name": parameter, "expression": f"{value:g}{unit}"}})
     steps.append({"command": "inspect.measure", "params": {}})
     measure = len(steps) - 1
     expect = [{"step": measure, "pointer": "/body_count", "equals": len(fingerprint["bodies"])}]
-    outline = has_outline_label(fold_parameters(plugin_settings(source["settings"]), parameters))
+    outline = has_outline_label(fold_parameters(plugin_settings(source["settings"], source["generator"]), parameters))
     for i, body in enumerate(expected_bodies(fingerprint, with_area=not outline)):
         expect.append({"step": measure, "pointer": f"/bodies/{i}/volume_mm3", "approx": body["volume_mm3"], "tolerance": tolerance})
         if "area_mm2" in body:
