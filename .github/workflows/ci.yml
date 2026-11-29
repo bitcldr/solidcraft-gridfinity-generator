@@ -26,12 +26,17 @@ jobs:
 
       - name: Arial, for the label cases
         run: |
-          echo "ttf-mscorefonts-installer msttcorefonts/accept-mscorefonts-eula boolean true" | sudo debconf-set-selections
+          # The core fonts package needs its license accepted in a dialog the runner cannot show, so
+          # fetch Arial the way that package does: Microsoft's arial32.exe, unpacked with cabextract.
           sudo apt-get update
-          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ttf-mscorefonts-installer fontconfig
+          sudo apt-get install -y cabextract fontconfig
+          curl -fsSL --retry 3 -o "$RUNNER_TEMP/arial32.exe" https://downloads.sourceforge.net/corefonts/arial32.exe
+          mkdir -p "$HOME/.local/share/fonts"
+          cabextract -q -L -F '*.ttf' -d "$HOME/.local/share/fonts" "$RUNNER_TEMP/arial32.exe"
           fc-cache -f
           # Stop here when Arial is missing: fontconfig falls back to another family quietly.
           fc-match Arial | tee /dev/stderr | grep -q '"Arial"'
+          fc-match "Arial:bold" | tee /dev/stderr | grep -q '"Arial"'
 
       - name: solidcraft-cli
         env:
