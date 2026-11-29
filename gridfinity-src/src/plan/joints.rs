@@ -6,7 +6,7 @@
 use super::consts::BIN_BASE_HEIGHT;
 use super::dim::{Dim, format_number};
 use super::{Plan, reply_ref};
-use serde_json::json;
+use serde_json::{Value, json};
 
 /// A cell (column, row) and its centre.
 pub type Center = (usize, usize, Dim, Dim);
@@ -43,17 +43,21 @@ pub fn joint_origins(plan: &mut Plan, scope: &str, name: &str, centers: &[Center
         "sketch.create",
         json!({"plane": "XY", "offset": format!("{} mm", format_number(-BIN_BASE_HEIGHT)), "name": sketch}),
     );
-    for (column, row, x, y) in centers {
-        plan.push(format!("{name} {}-{} point", column + 1, row + 1), "sketch.point", json!({"point": [x.length_expr(), y.length_expr()]}));
-    }
+    // All the points in one call: a construction line through them, its segments named, so each
+    // point is a segment's start (the last one the last segment's end). One alone is a point.
+    let points: Vec<Value> = centers.iter().map(|(_, _, x, y)| json!([x.length_expr(), y.length_expr()])).collect();
+    let refs: Vec<Value> = if centers.len() == 1 {
+        plan.push(format!("{name} point"), "sketch.point", json!({"point": points[0]}));
+        vec![reply_ref(&format!("{name} point"), "/created/points/0")]
+    } else {
+        let ids: Vec<String> = (1..centers.len()).map(|i| format!("j{i}")).collect();
+        plan.push(format!("{name} points"), "sketch.line", json!({"points": points, "construction": true, "infer": false, "ids": ids}));
+        (0..centers.len()).map(|i| if i + 1 < centers.len() { json!(format!("j{}.start", i + 1)) } else { json!(format!("j{i}.end")) }).collect()
+    };
     plan.push(format!("{name} sketch finish"), "sketch.finish", json!({}));
-    for (column, row, _, _) in centers {
+    for ((column, row, _, _), point) in centers.iter().zip(refs) {
         let cell = format!("{}-{}", column + 1, row + 1);
-        plan.push(
-            format!("{name} {cell}"),
-            "joint.origin",
-            json!({"sketch": sketch, "point": reply_ref(&format!("{name} {cell} point"), "/created/points/0"), "name": format!("{scope} {name} {cell}")}),
-        );
+        plan.push(format!("{name} {cell}"), "joint.origin", json!({"sketch": sketch, "point": point, "name": format!("{scope} {name} {cell}")}));
     }
 }
 
@@ -79,7 +83,10 @@ mod tests {
         joint_origins(&mut plan, "gfBin1", "Foot joint origin", &centers(&[(0.0, 1.0), (1.0, 1.0)], &[(0.0, 1.0)], &w, &l, 0.25, None));
         assert_eq!(plan.steps[0].args["offset"], "-5 mm");
         let origin = plan.steps.iter().find(|s| s.name == "Foot joint origin 2-1").unwrap();
-        assert_eq!(origin.args["point"], reply_ref("Foot joint origin 2-1 point", "/created/points/0"));
+        assert_eq!(origin.args["point"], "j1.end");
+        assert_eq!(plan.steps.iter().find(|s| s.name == "Foot joint origin 1-1").unwrap().args["point"], "j1.start");
+        // Every point in one call, then one origin each.
+        assert_eq!(plan.steps.len(), 3 + 2);
         assert_eq!(origin.args["name"], "gfBin1 Foot joint origin 2-1");
     }
 }

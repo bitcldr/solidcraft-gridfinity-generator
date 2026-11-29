@@ -237,22 +237,18 @@ pub fn place_at_shape_junctions(
         let source = make(plan, &origin, &origin, None, name);
         let last = sides.len() - 1;
         for (i, &(x, y)) in sides.iter().enumerate() {
-            let body = if i == last {
-                source.clone()
+            let translate = json!([grid_line(&shape.unit_width, x, 0.0).length_expr(), grid_line(&shape.unit_length, y, 0.0).length_expr(), "0 mm"]);
+            // One call each: a moved copy of the source, and the source itself to the last one.
+            let step = format!("{name} at {x}, {y}");
+            if i == last {
+                if (x, y) != (0, 0) {
+                    plan.push(step.clone(), "solid.move", json!({"bodies": [source.clone()], "translate": translate, "name": format!("{scope} {step}")}));
+                }
+                bodies.push(source.clone());
             } else {
-                let copy = format!("{name} copy {}", i + 1);
-                plan.push(copy.clone(), "component.copy_bodies", json!({"bodies": [source.clone()]}));
-                reply_ref(&copy, "/bodies/0")
-            };
-            if (x, y) != (0, 0) {
-                let step = format!("{name} move to {x}, {y}");
-                plan.push(
-                    step.clone(),
-                    "solid.move",
-                    json!({"bodies": [body.clone()], "translate": [grid_line(&shape.unit_width, x, 0.0).length_expr(), grid_line(&shape.unit_length, y, 0.0).length_expr(), "0 mm"], "name": format!("{scope} {step}")}),
-                );
+                plan.push(step.clone(), "solid.move", json!({"bodies": [source.clone()], "translate": translate, "copy": true, "name": format!("{scope} {step}")}));
+                bodies.push(reply_ref(&step, "/created_bodies/0"));
             }
-            bodies.push(body);
         }
     }
     for ((x, y), open) in inner {
