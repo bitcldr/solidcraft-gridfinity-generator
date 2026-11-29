@@ -1,0 +1,36 @@
+{
+  "description": "Plain 1x1x3 bin, base units changed to 40 by 50 mm. From FusionGridfinityGenerator tests/e2e/snapshots/bin_1x1x3_params_base_40x50.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 1,
+    "binLength": 1,
+    "binHeight": 3,
+    "baseWidth": 40.0,
+    "baseLength": 50.0
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x1x3",
+          "volume_mm3": 14564.719811,
+          "area_mm2": 10735.853031,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              39.5,
+              49.5,
+              19.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

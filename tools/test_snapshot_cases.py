@@ -68,6 +68,21 @@ class MakeCase(unittest.TestCase):
             sc.make_case("bin_new_case", pathlib.Path("/nonexistent"))
 
 
+class MakeScenario(unittest.TestCase):
+    def test_builds_then_changes_parameters_then_measures(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            case = {"description": "P", "generator": "bin", "settings": {"binWidth": 1}, "parameters": {"gfBin1_baseWidth": 40.0, "gfBin1_heightU": 4}}
+            fusion_tree(root, "bin_1x1x3_plain", case, {"bodies": [BODY]})
+            scenario = sc.make_scenario("bin_1x1x3_plain", root)
+        steps = scenario["steps"]
+        self.assertEqual(steps[0], {"plugin": "bin", "params": {"binWidth": 1}})
+        self.assertEqual(steps[1]["params"], {"name": "gfBin1_baseWidth", "expression": "40 mm"})
+        self.assertEqual(steps[2]["params"], {"name": "gfBin1_heightU", "expression": "4"})
+        self.assertEqual(steps[3]["command"], "inspect.measure")
+        self.assertIn({"step": 3, "pointer": "/bodies/0/volume_mm3", "approx": 100.5, "tolerance": 1e-5}, scenario["expect"])
+
+
 class Lists(unittest.TestCase):
     def test_lists_do_not_overlap(self):
         self.assertFalse(sc.IN_SCOPE & set(sc.OUT_OF_SCOPE))

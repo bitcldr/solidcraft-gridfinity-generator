@@ -1,0 +1,35 @@
+{
+  "description": "Plain 1x1x3 bin, height unit raised to 10 mm. From FusionGridfinityGenerator tests/e2e/snapshots/bin_1x1x3_params_height_unit_10.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 1,
+    "binLength": 1,
+    "binHeight": 3,
+    "heightUnit": 10.0
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x1x3",
+          "volume_mm3": 14641.623394,
+          "area_mm2": 12582.038985,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              41.5,
+              41.5,
+              28.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

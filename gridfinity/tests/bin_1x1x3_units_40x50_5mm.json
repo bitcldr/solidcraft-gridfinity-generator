@@ -1,0 +1,37 @@
+{
+  "description": "1x1x3 bin on a 40 by 50 mm grid of 5 mm height units, base units of different sides. From FusionGridfinityGenerator tests/e2e/snapshots/bin_1x1x3_units_40x50_5mm.",
+  "entry": "bin",
+  "params": {
+    "baseWidth": 40.0,
+    "baseLength": 50.0,
+    "heightUnit": 5.0,
+    "binWidth": 1,
+    "binLength": 1,
+    "binHeight": 3
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x1x3",
+          "volume_mm3": 13356.617169,
+          "area_mm2": 8722.348627,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              39.5,
+              49.5,
+              13.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

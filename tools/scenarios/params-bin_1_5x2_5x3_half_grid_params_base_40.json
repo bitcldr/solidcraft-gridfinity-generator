@@ -1,0 +1,87 @@
+{
+  "description": "Half grid bin, base units lowered to 40 mm: built, then its parameters changed. From FusionGridfinityGenerator tests/e2e/snapshots/bin_1_5x2_5x3_half_grid_params_base_40.",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 1.5,
+        "binLength": 2.5,
+        "binHeight": 3,
+        "isHalfGrid": true
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfBin1_baseWidth",
+        "expression": "40 mm"
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfBin1_baseLength",
+        "expression": "40 mm"
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 3,
+      "pointer": "/body_count",
+      "equals": 1
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/volume_mm3",
+      "approx": 33325.77119,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/area_mm2",
+      "approx": 26264.451658,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/min/0",
+      "approx": 0.0,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/min/1",
+      "approx": 0.0,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/min/2",
+      "approx": -5.0,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/0",
+      "approx": 59.5,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/1",
+      "approx": 99.5,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/2",
+      "approx": 19.8,
+      "tolerance": 1e-05
+    }
+  ]
+}

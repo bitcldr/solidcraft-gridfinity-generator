@@ -98,7 +98,7 @@ def main(argv):
             if show:
                 print(f"{i:3} {step['name']} [{step['command']}]")
                 print(f"    args:  {json.dumps(args)[:300]}")
-                print(f"    reply: {json.dumps(reply)[:300]}")
+                print(f"    reply: {json.dumps(reply)[-int(os.environ.get("TAIL","300")):]}")
         if "--measure" in argv:
             m = session.execute("inspect.measure", {})
             for b in m.get("bodies", []):

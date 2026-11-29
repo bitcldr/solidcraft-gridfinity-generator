@@ -21,9 +21,16 @@ pub struct BinPlan {
     pub plan: Plan,
 }
 
-/// "Gridfinity bin 1x2x3": length, width and height, as the Fusion add-in names it.
+/// "Gridfinity bin 1x2x3": length, width and height, as the Fusion add-in names it, with
+/// " half grid" for a bin on half size feet.
 pub fn bin_name(input: &BinInput) -> String {
-    format!("Gridfinity bin {}x{}x{}", format_size(input.bin_length), format_size(input.bin_width), format_size(input.bin_height))
+    format!(
+        "Gridfinity bin {}x{}x{}{}",
+        format_size(input.bin_length),
+        format_size(input.bin_width),
+        input.bin_height.trunc(),
+        if input.is_half_grid { " half grid" } else { "" }
+    )
 }
 
 /// `existing` is the names of the design's parameters, from `parameters.list`.
@@ -33,6 +40,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     let (parameters, dims) = bin_parameters(&prefix, input.base_width, input.base_length, height);
     let mut plan = Plan::default();
     parameters.add_to(&mut plan);
+    plan.anchor = Some(dims.base_width.expression.clone());
     // Under the design root, not under whatever component is active.
     plan.push("component", "component.create", json!({"name": format!("Gridfinity bin {prefix}"), "parent": 0}));
 
@@ -251,6 +259,8 @@ mod tests {
     fn bins_are_named_length_first() {
         let input = BinInput::parse(&json!({"binWidth": 2, "binLength": 1, "binHeight": 3})).unwrap();
         assert_eq!(bin_name(&input), "Gridfinity bin 1x2x3");
+        let half = BinInput::parse(&json!({"binWidth": 1.5, "binLength": 2.5, "binHeight": 3, "isHalfGrid": true})).unwrap();
+        assert_eq!(bin_name(&half), "Gridfinity bin 2.5x1.5x3 half grid");
     }
 
     #[test]

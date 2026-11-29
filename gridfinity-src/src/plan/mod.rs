@@ -57,10 +57,36 @@ pub fn reply_ref(step: &str, pointer: &str) -> Value {
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct Plan {
     pub steps: Vec<Step>,
+    /// A user parameter sketch coordinates are tied to (see [`Plan::push`]).
+    pub anchor: Option<String>,
+}
+
+/// A sketch coordinate that names no parameter is not fixed: SolidCraft's solver may move it when
+/// the parameters change. Tied to the anchor parameter with "+ 0 * anchor", it stays put.
+fn fix_coordinate(value: &Value, anchor: &str) -> Value {
+    match value {
+        Value::String(s) if !s.chars().any(|c| c.is_ascii_alphabetic() && c != 'm') => json!(format!("{s} + 0 * {anchor}")),
+        Value::Number(n) => json!(format!("{n} mm + 0 * {anchor}")),
+        other => other.clone(),
+    }
 }
 
 impl Plan {
+    /// Adds a step. With an anchor, the corner and centre coordinates of sketch rectangles and
+    /// circles that name no parameter are tied to it (see `fix_coordinate`).
     pub fn push(&mut self, name: impl Into<String>, command: impl Into<String>, args: Value) {
+        let command = command.into();
+        let mut args = args;
+        if let Some(anchor) = &self.anchor {
+            if command.starts_with("sketch.rectangle") || command.starts_with("sketch.circle") {
+                for key in ["p0", "p1", "center"] {
+                    if let Some(Value::Array(coords)) = args.get(key) {
+                        let fixed: Vec<Value> = coords.iter().map(|c| fix_coordinate(c, anchor)).collect();
+                        args[key] = Value::Array(fixed);
+                    }
+                }
+            }
+        }
         self.steps.push(Step::new(name, command, args));
     }
 
@@ -88,6 +114,17 @@ mod tests {
         plan.push("box", "solid.box", json!({"length": "42 mm", "width": "42 mm", "height": "7 mm"}));
         assert_eq!(plan.commands(), ["component.create", "solid.box"]);
         assert_eq!(plan.steps[1].args["height"], "7 mm");
+    }
+
+    #[test]
+    fn plain_sketch_coordinates_are_tied_to_the_anchor() {
+        let mut plan = Plan { anchor: Some("W".into()), ..Plan::default() };
+        plan.push("r", "sketch.rectangle.rounded", json!({"p0": ["1.2 mm", "W - 1 mm"], "p1": [3, "2 mm"], "radius": "2 mm"}));
+        assert_eq!(plan.steps[0].args["p0"], json!(["1.2 mm + 0 * W", "W - 1 mm"]));
+        assert_eq!(plan.steps[0].args["p1"], json!(["3 mm + 0 * W", "2 mm + 0 * W"]));
+        assert_eq!(plan.steps[0].args["radius"], "2 mm");
+        plan.push("e", "solid.extrude", json!({"p0": ["1 mm"]}));
+        assert_eq!(plan.steps[1].args["p0"], json!(["1 mm"]));
     }
 
     #[test]

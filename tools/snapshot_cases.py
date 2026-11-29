@@ -181,6 +181,31 @@ def make_case(name, fusion):
     }
 
 
+def make_scenario(name, fusion):
+    """A scenario for a case whose user parameters change after the build: build with the
+    settings, change the parameters, and expect the Fusion fingerprint."""
+    source = json.loads((fusion / "tests" / "e2e" / "cases" / f"{name}.json").read_text())
+    parameters = source.get("parameters", {})
+    if not parameters:
+        raise CaseError(f"{name} changes no parameters")
+    fingerprint = json.loads((fusion / "tests" / "e2e" / "snapshots" / name / "fingerprint.json").read_text())
+    tolerance = TOLERANCE.get(name, (DEFAULT_TOLERANCE, None))[0]
+    steps = [{"plugin": source["generator"], "params": source["settings"]}]
+    for parameter, value in parameters.items():
+        unit = "" if parameter.endswith("_heightU") else " mm"
+        steps.append({"command": "parameters.change", "params": {"name": parameter, "expression": f"{value:g}{unit}"}})
+    steps.append({"command": "inspect.measure", "params": {}})
+    measure = len(steps) - 1
+    expect = [{"step": measure, "pointer": "/body_count", "equals": len(fingerprint["bodies"])}]
+    for i, body in enumerate(expected_bodies(fingerprint)):
+        expect.append({"step": measure, "pointer": f"/bodies/{i}/volume_mm3", "approx": body["volume_mm3"], "tolerance": tolerance})
+        expect.append({"step": measure, "pointer": f"/bodies/{i}/area_mm2", "approx": body["area_mm2"], "tolerance": tolerance})
+        for corner in ("min", "max"):
+            for axis in range(3):
+                expect.append({"step": measure, "pointer": f"/bodies/{i}/bbox/{corner}/{axis}", "approx": body["bbox"][corner][axis], "tolerance": tolerance})
+    return {"description": f"{source.get('description', name)}: built, then its parameters changed. From FusionGridfinityGenerator tests/e2e/snapshots/{name}.", "steps": steps, "expect": expect}
+
+
 def check_lists(fusion):
     """Every Fusion case is in exactly one list."""
     cases = {p.stem for p in (fusion / "tests" / "e2e" / "cases").glob("*.json")}
@@ -203,10 +228,17 @@ def main(argv):
     parser.add_argument("--fusion", type=pathlib.Path, default=DEFAULT_FUSION)
     parser.add_argument("--out", type=pathlib.Path, default=ROOT / "gridfinity" / "tests")
     parser.add_argument("--all", action="store_true")
+    parser.add_argument("--scenarios", action="store_true", help="write tools/scenarios/params-<case>.json for the named cases")
     parser.add_argument("cases", nargs="*")
     args = parser.parse_args(argv)
     try:
         check_lists(args.fusion)
+        if args.scenarios:
+            for name in args.cases:
+                scenario = make_scenario(name, args.fusion)
+                (ROOT / "tools" / "scenarios" / f"params-{name}.json").write_text(json.dumps(scenario, indent=2) + "\n")
+                print(f"wrote params-{name}")
+            return 0
         for name in sorted(IN_SCOPE) if args.all else args.cases:
             case = make_case(name, args.fusion)
             (args.out / f"{name}.json").write_text(json.dumps(case, indent=2) + "\n")
