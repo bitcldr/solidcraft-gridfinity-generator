@@ -33,6 +33,8 @@ pub struct BinInput {
     pub wall_thickness: f64,
     pub lip_type: LipType,
     pub is_lip_top_trimmed: bool,
+    pub has_lip_notches: bool,
+    pub is_shell_rounded: bool,
 }
 
 impl Default for BinInput {
@@ -53,6 +55,8 @@ impl Default for BinInput {
             wall_thickness: 1.2,
             lip_type: LipType::Light,
             is_lip_top_trimmed: true,
+            has_lip_notches: false,
+            is_shell_rounded: true,
         }
     }
 }
@@ -132,7 +136,12 @@ impl BinInput {
             wall_thickness: r.number("wallThickness", d.wall_thickness)?,
             lip_type: r.choice("lipType", d.lip_type, &[("Light", LipType::Light), ("Full", LipType::Full)])?,
             is_lip_top_trimmed: r.boolean("isLipTopTrimmed", d.is_lip_top_trimmed)?,
+            has_lip_notches: r.boolean("hasLipNotches", d.has_lip_notches)?,
+            is_shell_rounded: r.boolean("isShellRounded", d.is_shell_rounded)?,
         };
+        if input.bin_type == BinType::Shelled && input.generate_base && input.wall_thickness >= super::shell::MAX_SHELL_WALL {
+            return Err(PlanError::invalid("wallThickness", format!("a shelled bin with feet takes walls thinner than {} mm", super::shell::MAX_SHELL_WALL)));
+        }
         if input.wall_thickness <= 0.0 {
             return Err(PlanError::invalid("wallThickness", format!("must be more than 0, got {}", input.wall_thickness)));
         }

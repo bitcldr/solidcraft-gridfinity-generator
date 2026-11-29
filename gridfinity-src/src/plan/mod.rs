@@ -11,6 +11,7 @@ pub mod input;
 pub mod lip;
 pub mod params;
 pub mod pockets;
+pub mod shell;
 
 use serde_json::{Value, json};
 

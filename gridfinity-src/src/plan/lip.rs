@@ -4,10 +4,12 @@
 //! the lip.
 
 use super::consts::{
-    BIN_BASE_HEIGHT, BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS, BIN_LIP_EXTRA_HEIGHT, BIN_LIP_TOP_RECESS_HEIGHT, BIN_LIP_WALL_THICKNESS, LIP_SHARP_TOP_STEP,
+    BIN_BASE_BOTTOM_SECTION_HEIGHT, BIN_BASE_HEIGHT, BIN_BASE_MID_SECTION_HEIGHT, BIN_BASE_TOP_SECTION_HEIGHT, BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS, BIN_CORNER_FILLET_RADIUS,
+    BIN_LIP_EXTRA_HEIGHT, BIN_LIP_SUPPORT_WALL_HEIGHT, BIN_LIP_TOP_RECESS_HEIGHT, BIN_LIP_WALL_THICKNESS, LIP_SHARP_TOP_STEP,
 };
 use super::dim::{Dim, format_number};
-use super::foot::{FootShape, foot_body};
+use super::foot::{FootShape, flatten_targets, foot_body};
+use super::pockets::{Junctions, place_at_wall_junctions};
 use super::{Plan, reply_ref};
 use serde_json::{Value, json};
 
@@ -35,8 +37,25 @@ pub fn lip_top_trim_height(is_trimmed: bool) -> f64 {
     if is_trimmed { BIN_LIP_TOP_RECESS_HEIGHT } else { 0.0 }
 }
 
+/// How far the inside of the lip bottom is in from the bin outline (`lipInnerInset`). A full
+/// lip's socket narrows on through its bottom section to the inner tip, a light one stops at the
+/// mid section.
+pub fn lip_inner_inset(lip_type: LipType, xy_clearance: f64) -> Dim {
+    match lip_type {
+        LipType::Full => lip_socket_top(xy_clearance) - Dim::length(BIN_BASE_MID_SECTION_HEIGHT) - Dim::length(xy_clearance * 2.0),
+        LipType::Light => Dim::length(BIN_LIP_WALL_THICKNESS - xy_clearance),
+    }
+}
+
 pub struct LipInput<'a> {
     pub scope: &'a str,
+    pub lip_type: LipType,
+    pub has_notches: bool,
+    /// The grid: cell size and cells, for the notches.
+    pub cell_width: &'a Dim,
+    pub cell_length: &'a Dim,
+    pub columns: f64,
+    pub rows: f64,
     /// The bin's grid size along X and Y (cell size times cells).
     pub grid_width: &'a Dim,
     pub grid_length: &'a Dim,
@@ -72,7 +91,7 @@ pub fn rounded_sketch(plan: &mut Plan, step: &str, sketch: &str, z: &Dim, p0: [&
 }
 
 /// Adds the lip. Returns a reference to the lip body, to join to the bin body.
-pub fn light_lip(plan: &mut Plan, input: &LipInput) -> Value {
+pub fn lip(plan: &mut Plan, input: &LipInput) -> Value {
     let scope = input.scope;
     let zero = Dim::length(0.0);
     let height = Dim::length(BIN_LIP_EXTRA_HEIGHT);
@@ -91,7 +110,7 @@ pub fn light_lip(plan: &mut Plan, input: &LipInput) -> Value {
     let socket_width = input.grid_width + &Dim::length(input.xy_clearance * 2.0);
     let socket_length = input.grid_length + &Dim::length(input.xy_clearance * 2.0);
     let socket_top = input.top + &lip_socket_top(input.xy_clearance);
-    tools.push(foot_body(plan, &FootShape {
+    let socket = foot_body(plan, &FootShape {
         scope,
         name: "Lip cutout",
         x: &socket_x,
@@ -100,8 +119,39 @@ pub fn light_lip(plan: &mut Plan, input: &LipInput) -> Value {
         length: &socket_length,
         z_top: Some(&socket_top),
         radius: input.corner_radius + input.xy_clearance * 2.0,
-        bottom_chamfer: false,
-    }));
+        bottom_chamfer: input.lip_type == LipType::Full,
+    });
+    tools.push(socket.clone());
+
+    if input.has_notches {
+        // The lip is left a wall, standing up to its full width where feet of a bin stacked on top meet.
+        let at = Junctions {
+            scope,
+            name: "Lip notch",
+            cell_width: input.cell_width,
+            cell_length: input.cell_length,
+            columns: input.columns,
+            rows: input.rows,
+            xy_clearance: input.xy_clearance,
+        };
+        let notches = place_at_wall_junctions(plan, &at, |plan, jx, jy| lip_notch(plan, input, jx, jy));
+        if !notches.is_empty() {
+            plan.push("lip notches cut", "solid.combine", json!({"target": socket, "tools": flatten_targets(notches), "operation": "cut", "name": format!("{scope} Lip notches cut")}));
+        }
+        // The inside of the lip wall between the notches. Fusion leaves the lip its own wall
+        // thickness here, whatever the bin's walls.
+        let inset = Dim::length(BIN_LIP_WALL_THICKNESS - input.xy_clearance);
+        let x1 = input.width - &inset;
+        let y1 = input.length - &inset;
+        let radius = input.corner_radius - BIN_LIP_WALL_THICKNESS + input.xy_clearance;
+        rounded_sketch(plan, "lip middle cutout", &format!("{scope} Lip middle cutout sketch"), input.top, [&inset, &inset], [&x1, &y1], radius);
+        plan.push(
+            "lip middle cutout",
+            "solid.extrude",
+            json!({"sketch": format!("{scope} Lip middle cutout sketch"), "distance": height.length_expr(), "operation": "new", "name": format!("{scope} Lip middle cutout"), "body_name": "Lip middle cutout"}),
+        );
+        tools.push(reply_ref("lip middle cutout", "/created_bodies/0"));
+    }
 
     let trim = lip_top_trim_height(input.is_trimmed);
     if trim > 0.0 {
@@ -135,6 +185,128 @@ pub fn light_lip(plan: &mut Plan, input: &LipInput) -> Value {
     lip
 }
 
+/// The part of the lip socket where two feet of a bin stacked on top meet (`createLipNotch`): a
+/// box around the junction less the socket corners of the feet around it. Cut from the socket, it
+/// leaves the lip standing between the feet.
+fn lip_notch(plan: &mut Plan, input: &LipInput, jx: &Dim, jy: &Dim) -> Value {
+    let scope = input.scope;
+    let clearance = Dim::length(input.xy_clearance).as_expression();
+    // The bin corners are the bin corner radius in from the outline, a clearance in from the grid lines.
+    let corner_offset = Dim::length(input.corner_radius).as_expression() + clearance.clone();
+    let top_section = Dim::length(BIN_BASE_TOP_SECTION_HEIGHT);
+    let lower = Dim::length(BIN_BASE_MID_SECTION_HEIGHT + BIN_BASE_BOTTOM_SECTION_HEIGHT);
+    // The socket starts a clearance outside the grid lines, its corners narrow by the top section height.
+    let cone_radius = &(&corner_offset + &clearance) - &top_section;
+    let cx = jx - &corner_offset;
+    let cy = jy - &corner_offset;
+    // Where the socket's top section ends; box and cones start there.
+    let z = &(input.top + &lip_socket_top(input.xy_clearance)) - &top_section;
+    let side = &corner_offset * 2.0;
+
+    let box_sketch = format!("{scope} Lip notch sketch");
+    plan.push("notch box sketch", "sketch.create", json!({"plane": "XY", "offset": z.length_expr(), "name": box_sketch}));
+    plan.push(
+        "notch box outline",
+        "sketch.rectangle.two_point",
+        json!({"p0": [cx.length_expr(), cy.length_expr()], "p1": [(&cx + &side).length_expr(), (&cy + &side).length_expr()]}),
+    );
+    plan.push("notch box sketch finish", "sketch.finish", json!({}));
+    // Down to the socket bottom and past the socket top.
+    plan.push(
+        "notch box",
+        "solid.extrude",
+        json!({"sketch": box_sketch, "distance": (&top_section * 1.5).length_expr(), "distance2": lower.length_expr(), "operation": "new", "name": format!("{scope} Lip notch box"), "body_name": "Lip notch"}),
+    );
+    let notch = reply_ref("notch box", "/created_bodies/0");
+
+    let cone_sketch = format!("{scope} Lip notch cone sketch");
+    plan.push("notch cone sketch", "sketch.create", json!({"plane": "XY", "offset": z.length_expr(), "name": cone_sketch}));
+    plan.push("notch cone circle", "sketch.circle.center", json!({"center": [cx.length_expr(), cy.length_expr()], "radius": cone_radius.length_expr()}));
+    plan.push("notch cone sketch finish", "sketch.finish", json!({}));
+    // Widening upwards like the socket corner, and straight below like the socket, past the box bottom.
+    // (A taper takes one side only, so the straight part is a second extrude from the cone's base.)
+    plan.push(
+        "notch cone",
+        "solid.extrude",
+        json!({"sketch": cone_sketch, "distance": (&top_section * 2.0).length_expr(), "taper": "45 deg", "operation": "new", "name": format!("{scope} Lip notch cone"), "body_name": "Lip notch cone"}),
+    );
+    let cone = reply_ref("notch cone", "/created_bodies/0");
+    plan.push(
+        "notch cone bottom",
+        "solid.extrude",
+        json!({"face": super::dim::pick([cx.value, cy.value, z.value]), "face_body": cone, "distance": (&lower + &top_section).length_expr(), "operation": "join", "targets": [cone], "name": format!("{scope} Lip notch cone bottom")}),
+    );
+    plan.push(
+        "notch cones pattern",
+        "solid.pattern.rectangular",
+        json!({"bodies": [cone.clone()], "dir1": [1, 0, 0], "count1": 2, "spacing1": side.length_expr(), "dir2": [0, 1, 0], "count2": 2, "spacing2": side.length_expr(), "name": format!("{scope} Lip notch cones pattern")}),
+    );
+    plan.push(
+        "notch shape",
+        "solid.combine",
+        json!({"target": notch, "tools": flatten_targets(vec![cone, reply_ref("notch cones pattern", "/created_bodies")]), "operation": "cut", "name": format!("{scope} Lip notch shape")}),
+    );
+    notch
+}
+
+/// Support under the inner tip of a full lip (`createLipSupport` for a plain bin), so it does not
+/// overhang the cavity: straight down from the tip, then out at 45° into the wall. It starts half
+/// the wall in from the outline, so it ends inside the wall, and stops at the floor of a low bin.
+/// Returns a reference to the support body, or `None` when there is no room for it.
+pub fn lip_support(plan: &mut Plan, input: &LipInput, floor_z: f64) -> Option<Value> {
+    let scope = input.scope;
+    let c = input.xy_clearance;
+    let tip = (lip_inner_inset(input.lip_type, c) + Dim::length(c)).value;
+    let outer = c + input.wall_thickness / 2.0;
+    let slope = tip - outer;
+    let full_depth = BIN_LIP_SUPPORT_WALL_HEIGHT + slope;
+    let depth = if full_depth < input.top.value - floor_z { Dim::length(full_depth) } else { input.top - &Dim::length(floor_z) };
+    if slope <= 0.0 || depth.value <= 1e-5 {
+        return None;
+    }
+    // Outlines a clearance before the origin, moved in by the offset; corners stay concentric
+    // with the bin's.
+    let outline = |plan: &mut Plan, step: &str, sketch: &str, z: &Dim, offset: f64| {
+        let start = Dim::length(-c + offset);
+        let x1 = &(input.grid_width - &Dim::length(c)) - &Dim::length(offset);
+        let y1 = &(input.grid_length - &Dim::length(c)) - &Dim::length(offset);
+        rounded_sketch(plan, step, sketch, z, [&start, &start], [&x1, &y1], BIN_CORNER_FILLET_RADIUS - offset);
+    };
+    let sketch = format!("{scope} Lip support sketch");
+    outline(plan, "lip support", &sketch, input.top, outer);
+    plan.push(
+        "lip support",
+        "solid.extrude",
+        json!({"sketch": sketch, "distance": depth.length_expr(), "direction": "negative", "operation": "new", "name": format!("{scope} Lip support"), "body_name": "Lip support"}),
+    );
+    let support = reply_ref("lip support", "/created_bodies/0");
+    // The inside, narrowing at 45° up to the tip and straight above. It starts a bit further out
+    // and lower, so it meets the outside of the support in an edge.
+    let margin = BIN_LIP_SUPPORT_WALL_HEIGHT / 10.0;
+    let inside_z = input.top - &Dim::length(full_depth + margin);
+    let inside_sketch = format!("{scope} Lip support inside sketch");
+    outline(plan, "lip support inside", &inside_sketch, &inside_z, outer - margin);
+    plan.push(
+        "lip support inside",
+        "solid.extrude",
+        json!({"sketch": inside_sketch, "distance": format!("{} mm", format_number(slope + margin)), "taper": "-45 deg", "operation": "new", "name": format!("{scope} Lip support inside slope"), "body_name": "Lip support inside"}),
+    );
+    let inside = reply_ref("lip support inside", "/created_bodies/0");
+    let wall_top = inside_z.value + slope + margin;
+    let center = pick_center(input, wall_top);
+    plan.push(
+        "lip support inside wall",
+        "solid.extrude",
+        json!({"face": center, "face_body": inside, "distance": format!("{} mm", format_number(BIN_LIP_SUPPORT_WALL_HEIGHT)), "operation": "join", "targets": [inside], "name": format!("{scope} Lip support inside wall")}),
+    );
+    plan.push("lip support shape", "solid.combine", json!({"target": support, "tools": [inside], "operation": "cut", "name": format!("{scope} Lip support shape")}));
+    Some(support)
+}
+
+fn pick_center(input: &LipInput, z: f64) -> Value {
+    super::dim::pick([input.width.value / 2.0, input.length.value / 2.0, z])
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -151,6 +323,60 @@ mod tests {
         let d = lip_socket_top(0.25);
         assert!((d.value - 4.9).abs() < 1e-9);
         assert_eq!(d.expression, "4.4 mm + (0.25 mm * 2)");
+    }
+
+    #[test]
+    fn a_full_lip_reaches_further_in() {
+        assert!((lip_inner_inset(LipType::Full, 0.25).value - 2.6).abs() < 1e-9);
+        assert!((lip_inner_inset(LipType::Light, 0.25).value - 1.9).abs() < 1e-9);
+    }
+
+    fn full_input<'a>(gw: &'a Dim, gl: &'a Dim, w: &'a Dim, l: &'a Dim, top: &'a Dim, notches: bool) -> LipInput<'a> {
+        LipInput {
+            scope: "gfBin1", lip_type: LipType::Full, has_notches: notches, cell_width: gw, cell_length: gl, columns: 2.0, rows: 1.0,
+            grid_width: gw, grid_length: gl, width: w, length: l, top, xy_clearance: 0.25, corner_radius: 3.75, wall_thickness: 1.2,
+            is_trimmed: true, bottom_chamfer: false,
+        }
+    }
+
+    #[test]
+    fn a_full_lip_socket_has_its_bottom_chamfer_and_notches_cut() {
+        let (gw, gl) = (Dim::parameter("W", 84.0), Dim::parameter("L", 42.0));
+        let (w, l) = (&gw - &Dim::length(0.5), &gl - &Dim::length(0.5));
+        let top = Dim::parameter("top", 16.0);
+        let mut plan = Plan::default();
+        lip(&mut plan, &full_input(&gw, &gl, &w, &l, &top, true));
+        assert!(plan.steps.iter().any(|s| s.name == "Lip cutout bottom section"));
+        let cone = plan.steps.iter().find(|s| s.name == "notch cone circle").unwrap();
+        assert_eq!(cone.args["radius"], "((3.75 mm + 0.25 mm) + 0.25 mm) - 2.4 mm");
+        assert!(plan.steps.iter().any(|s| s.name == "lip notches cut"));
+        let middle = plan.steps.iter().find(|s| s.name == "lip middle cutout outline").unwrap();
+        assert_eq!(middle.args["radius"], "1.85 mm");
+    }
+
+    #[test]
+    fn the_support_goes_down_from_the_tip_then_out_into_the_wall() {
+        let (gw, gl) = (Dim::parameter("W", 84.0), Dim::parameter("L", 42.0));
+        let (w, l) = (&gw - &Dim::length(0.5), &gl - &Dim::length(0.5));
+        let top = Dim::parameter("top", 16.0);
+        let mut plan = Plan::default();
+        lip_support(&mut plan, &full_input(&gw, &gl, &w, &l, &top, false), 1.0).unwrap();
+        let support = plan.steps.iter().find(|s| s.name == "lip support").unwrap();
+        assert_eq!(support.args["distance"], "3.2 mm");
+        let outline = plan.steps.iter().find(|s| s.name == "lip support outline").unwrap();
+        assert_eq!(outline.args["p0"], json!(["0.6 mm", "0.6 mm"]));
+        assert_eq!(outline.args["radius"], "3.15 mm");
+    }
+
+    #[test]
+    fn a_low_bin_cuts_the_support_at_its_floor() {
+        let (gw, gl) = (Dim::parameter("W", 84.0), Dim::parameter("L", 42.0));
+        let (w, l) = (&gw - &Dim::length(0.5), &gl - &Dim::length(0.5));
+        let top = Dim::parameter("top", 2.0);
+        let mut plan = Plan::default();
+        lip_support(&mut plan, &full_input(&gw, &gl, &w, &l, &top, false), 1.0).unwrap();
+        let support = plan.steps.iter().find(|s| s.name == "lip support").unwrap();
+        assert_eq!(support.args["distance"], "top - 1 mm");
     }
 
     #[test]
@@ -173,8 +399,8 @@ mod tests {
         let (gw, gl) = (Dim::parameter("W", 42.0), Dim::parameter("L", 42.0));
         let (w, l) = (&gw - &Dim::length(0.5), &gl - &Dim::length(0.5));
         let top = Dim::parameter("top", 16.0);
-        light_lip(&mut plan, &LipInput {
-            scope: "gfBin1", grid_width: &gw, grid_length: &gl, width: &w, length: &l, top: &top,
+        lip(&mut plan, &LipInput {
+            scope: "gfBin1", lip_type: LipType::Light, has_notches: false, cell_width: &gw, cell_length: &gl, columns: 1.0, rows: 1.0, grid_width: &gw, grid_length: &gl, width: &w, length: &l, top: &top,
             xy_clearance: 0.25, corner_radius: 3.75, wall_thickness: 1.2, is_trimmed: true, bottom_chamfer: true,
         });
         let socket = plan.steps.iter().find(|s| s.name == "Lip cutout rectangle").unwrap();

@@ -1,0 +1,37 @@
+{
+  "description": "2x1x3 shelled bin with an untrimmed full lip and lip notches, the support joined after the shell. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x1x3_lip_full_untrimmed_shelled_notches. Tolerance 0.005: SolidCraft cannot shell a bin with feet, so the plugin builds the shell from pieces; it differs from Fusion's shell around the wall junction pockets and the grooves between feet, and is always the sharp shell.",
+  "entry": "bin",
+  "params": {
+    "binLength": 1,
+    "binHeight": 3,
+    "binType": "Shelled",
+    "lipType": "Full",
+    "isLipTopTrimmed": false,
+    "hasLipNotches": true
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x2x3",
+          "volume_mm3": 11770.357745,
+          "area_mm2": 18539.80717,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              83.5,
+              41.5,
+              20.4
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 0.005
+  }
+}

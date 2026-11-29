@@ -126,29 +126,40 @@ fn pattern(plan: &mut Plan, scope: &str, name: &str, body: Value, counts: (u32, 
 /// Adds the feet of a bin `grid.columns` by `grid.rows` cells big. Returns references to the foot
 /// bodies; a reference may stand for a list of bodies (a pattern's), see [`flatten_targets`].
 pub fn foot_grid(plan: &mut Plan, grid: &FootGrid) -> Vec<Value> {
+    foot_grid_with(plan, grid, "Foot", &mut |plan, name, x, y, width, length| single_foot(plan, &grid.scope, name, x, y, width, length))
+}
+
+/// One body per foot of the grid, made by `make(plan, name, x, y, width, length)` for the
+/// rectangle of a whole foot and of each kind of half foot, and patterned. `base_name` starts the
+/// names ("Foot", "Foot half width"...).
+pub type MakeFoot<'a> = dyn FnMut(&mut Plan, &str, &Dim, &Dim, &Dim, &Dim) -> Value + 'a;
+
+pub fn foot_grid_with(plan: &mut Plan, grid: &FootGrid, base_name: &str, make: &mut MakeFoot) -> Vec<Value> {
     let (whole_x, has_half_x) = split_half(grid.columns);
     let (whole_y, has_half_y) = split_half(grid.rows);
     let clearance = Dim::length(-grid.xy_clearance);
     let (w, l) = (&grid.cell_width, &grid.cell_length);
     let mut bodies = vec![];
     if whole_x > 0 && whole_y > 0 {
-        let foot = single_foot(plan, &grid.scope, "Foot", &clearance, &clearance, w, l);
-        bodies.extend(pattern(plan, &grid.scope, "Foot pattern", foot, (whole_x, whole_y), (w, l)));
+        let foot = make(plan, base_name, &clearance, &clearance, w, l);
+        bodies.extend(pattern(plan, &grid.scope, &format!("{base_name} pattern"), foot, (whole_x, whole_y), (w, l)));
     }
     let half_width = w / 2.0;
     let half_length = l / 2.0;
     let half_x = &clearance + &(w * whole_x as f64);
     let half_y = &clearance + &(l * whole_y as f64);
     let halves = [
-        (has_half_x, "Foot half width", &half_width, l, &half_x, &clearance, (1, whole_y)),
-        (has_half_y, "Foot half length", w, &half_length, &clearance, &half_y, (whole_x, 1)),
-        (has_half_x && has_half_y, "Foot half corner", &half_width, &half_length, &half_x, &half_y, (1, 1)),
+        (has_half_x, "half width", &half_width, l, &half_x, &clearance, (1, whole_y)),
+        (has_half_y, "half length", w, &half_length, &clearance, &half_y, (whole_x, 1)),
+        (has_half_x && has_half_y, "half corner", &half_width, &half_length, &half_x, &half_y, (1, 1)),
     ];
-    for (has_half, name, width, length, x, y, counts) in halves {
+    for (has_half, kind, width, length, x, y, counts) in halves {
         if !has_half || counts.0 * counts.1 == 0 {
             continue;
         }
-        let foot = single_foot(plan, &grid.scope, name, x, y, width, length);
+        let name = format!("{base_name} {kind}");
+        let name = name.as_str();
+        let foot = make(plan, name, x, y, width, length);
         bodies.extend(pattern(plan, &grid.scope, &format!("{name} pattern"), foot, counts, (w, l)));
     }
     bodies

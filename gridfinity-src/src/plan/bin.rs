@@ -2,9 +2,10 @@
 
 use super::body::{BodyInput, CavityInput, body_block, body_top_height, cavity, cavity_corner_radius};
 use super::input::BinType;
-use super::lip::{LipInput, has_lip_bottom_chamfer, light_lip};
+use super::lip::{LipInput, LipType, has_lip_bottom_chamfer, lip, lip_support};
 use super::pockets::{PocketInput, cut_wall_junction_pockets};
-use super::consts::{BIN_CORNER_FILLET_RADIUS, format_size};
+use super::consts::{BIN_COMPARTMENT_BOTTOM_THICKNESS, BIN_CORNER_FILLET_RADIUS, format_size};
+use super::shell::{ShellInput, shell};
 use super::dim::Dim;
 use super::foot::{FootGrid, cut_outside_rounded_rectangle, flatten_targets, foot_grid};
 use super::grid::feet_per_unit;
@@ -61,6 +62,8 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     }
     let mut trim_targets = feet.clone();
     let mut bin_body = None;
+    // For a shelled bin: its lip, to join after the shell, and its body top.
+    let mut shell_after: Option<(Option<serde_json::Value>, Dim)> = None;
     if let (true, Some(height_u), Some(height_unit)) = (input.generate_body, &dims.height_u, &dims.height_unit) {
         let body = body_block(&mut plan, &BodyInput {
             scope: &prefix,
@@ -74,25 +77,37 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         });
         let top = body_top_height(height_u, height_unit);
         let is_solid = input.bin_type == BinType::Solid;
-        let mut lip = None;
+        let is_shelled = input.bin_type == BinType::Shelled;
+        let grid_width = &grid.cell_width * grid.columns;
+        let grid_length = &grid.cell_length * grid.rows;
+        let lip_input = LipInput {
+            scope: &prefix,
+            lip_type: input.lip_type,
+            has_notches: input.has_lip_notches,
+            cell_width: &grid.cell_width,
+            cell_length: &grid.cell_length,
+            columns: grid.columns,
+            rows: grid.rows,
+            grid_width: &grid_width,
+            grid_length: &grid_length,
+            width: &size_x,
+            length: &size_y,
+            top: &top,
+            xy_clearance: input.xy_clearance,
+            corner_radius,
+            wall_thickness: input.wall_thickness,
+            is_trimmed: input.is_lip_top_trimmed,
+            bottom_chamfer: has_lip_bottom_chamfer(input.lip_type, is_solid, input.wall_thickness),
+        };
+        let mut lip_body = None;
+        let mut merges = vec![];
         if input.has_lip {
-            let grid_width = &grid.cell_width * grid.columns;
-            let grid_length = &grid.cell_length * grid.rows;
-            lip = Some(light_lip(&mut plan, &LipInput {
-                scope: &prefix,
-                grid_width: &grid_width,
-                grid_length: &grid_length,
-                width: &size_x,
-                length: &size_y,
-                top: &top,
-                xy_clearance: input.xy_clearance,
-                corner_radius,
-                wall_thickness: input.wall_thickness,
-                is_trimmed: input.is_lip_top_trimmed,
-                bottom_chamfer: has_lip_bottom_chamfer(input.lip_type, is_solid, input.wall_thickness),
-            }));
+            lip_body = Some(lip(&mut plan, &lip_input));
+            if input.lip_type == LipType::Full && input.bin_type == BinType::Hollow {
+                merges.extend(lip_support(&mut plan, &lip_input, BIN_COMPARTMENT_BOTTOM_THICKNESS));
+            }
         }
-        if !is_solid {
+        if input.bin_type == BinType::Hollow {
             let wall = Dim::length(input.wall_thickness);
             let cavity_width = &size_x - &(&wall * 2.0);
             let cavity_length = &size_y - &(&wall * 2.0);
@@ -108,8 +123,14 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             });
             plan.push("cavities cut", "solid.combine", json!({"target": body, "tools": [compartment], "operation": "cut", "name": format!("{prefix} Bin body cutouts cut")}));
         }
-        if let Some(lip) = lip {
-            plan.push("lip join", "solid.combine", json!({"target": body, "tools": [lip], "operation": "join", "name": format!("{prefix} Bin body lip and tabs join")}));
+        // A shelled bin is shelled once its feet and pockets are in; its lip joins after that.
+        if let (false, Some(lip)) = (is_shelled, &lip_body) {
+            let mut tools = vec![lip.clone()];
+            tools.extend(merges.drain(..));
+            plan.push("lip join", "solid.combine", json!({"target": body, "tools": tools, "operation": "join", "name": format!("{prefix} Bin body lip and tabs join")}));
+        }
+        if is_shelled {
+            shell_after = Some((lip_body.clone(), top.clone()));
         }
         if input.generate_base {
             // Merge everything before the clearance trim, so the trim only has to name the body.
@@ -136,7 +157,36 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             rows: grid.rows,
             xy_clearance: input.xy_clearance,
             corner_radius: BIN_CORNER_FILLET_RADIUS,
+            name: "Wall junction pocket",
+            grow: 0.0,
         }, body);
+    }
+    if let (Some((lip_body, top)), Some(body)) = (shell_after, &bin_body) {
+        // Open at the top; the shell keeps the outer size.
+        shell(&mut plan, &ShellInput {
+            scope: &prefix,
+            grid: &grid,
+            width: &size_x,
+            length: &size_y,
+            top: &top,
+            corner_radius,
+            wall_thickness: input.wall_thickness,
+            has_feet: input.generate_base,
+        }, body);
+        if let Some(lip) = lip_body {
+            let lip_input = LipInput {
+                scope: &prefix, lip_type: input.lip_type, has_notches: false, cell_width: &grid.cell_width, cell_length: &grid.cell_length,
+                columns: grid.columns, rows: grid.rows, grid_width: &(&grid.cell_width * grid.columns), grid_length: &(&grid.cell_length * grid.rows),
+                width: &size_x, length: &size_y, top: &top, xy_clearance: input.xy_clearance, corner_radius,
+                wall_thickness: input.wall_thickness, is_trimmed: input.is_lip_top_trimmed, bottom_chamfer: false,
+            };
+            let mut tools = vec![lip];
+            if input.lip_type == LipType::Full {
+                // The shell has the wall thickness for a floor.
+                tools.extend(lip_support(&mut plan, &lip_input, input.wall_thickness));
+            }
+            plan.push("shell and lip join", "solid.combine", json!({"target": body, "tools": tools, "operation": "join", "name": format!("{prefix} Shell and lip join")}));
+        }
     }
     if let (true, Some(body)) = (input.generate_base, bin_body) {
         // An extrude whose body name is taken calls the body "Body1"; a rename gives "name (2)".

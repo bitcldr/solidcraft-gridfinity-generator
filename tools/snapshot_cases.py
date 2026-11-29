@@ -97,7 +97,15 @@ OUT_OF_SCOPE = {
 }
 
 # Cases that need another tolerance, with the reason.
-TOLERANCE = {}
+SHELL_REASON = (
+    "SolidCraft cannot shell a bin with feet, so the plugin builds the shell from pieces; "
+    "it differs from Fusion's shell around the wall junction pockets and the grooves between feet, "
+    "and is always the sharp shell"
+)
+TOLERANCE = {
+    "bin_2x1x3_shelled_notches": (5e-3, SHELL_REASON),
+    "bin_2x1x3_lip_full_untrimmed_shelled_notches": (5e-3, SHELL_REASON),
+}
 
 # The user parameters a case may change after the build, by the setting each stands for.
 PARAMETER_FIELDS = {

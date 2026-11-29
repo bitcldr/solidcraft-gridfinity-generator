@@ -25,7 +25,8 @@
       "sketch.circle.center",
       "solid.fillet",
       "solid.move",
-      "component.copy_bodies"
+      "component.copy_bodies",
+      "solid.shell"
     ],
     "entries": [
       {
@@ -119,6 +120,16 @@
                 ]
               }
             },
+            "isShellRounded": {
+              "type": "boolean",
+              "title": "Rounded shell",
+              "description": "Round the inside corners of a shelled bin",
+              "default": true,
+              "x-solidcraft-enabled-when": {
+                "field": "binType",
+                "eq": "Shelled"
+              }
+            },
             "hasLip": {
               "type": "boolean",
               "title": "Lip",
@@ -151,6 +162,16 @@
               "title": "Trim lip top",
               "description": "Cut the sharp top of the lip flat",
               "default": true,
+              "x-solidcraft-enabled-when": {
+                "field": "hasLip",
+                "eq": true
+              }
+            },
+            "hasLipNotches": {
+              "type": "boolean",
+              "title": "Lip notches",
+              "description": "Leave the lip standing where the feet of a stacked bin meet, so stacked bins do not slide",
+              "default": false,
               "x-solidcraft-enabled-when": {
                 "field": "hasLip",
                 "eq": true
