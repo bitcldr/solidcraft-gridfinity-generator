@@ -20,6 +20,7 @@ use super::holes::cylinder;
 use super::input::{Reader, at_least, parse_object, positive};
 use super::layout::{Align, FillInput, FillLayout, compute_fill_layout};
 use super::placement::find_placement;
+use super::joints::{centers as joint_centers, joint_origins};
 use super::params::{BASEPLATE_BASE_NAME, BASEPLATE_OWN_NAMES, Paddings, baseplate_parameters, next_free_prefix};
 use super::{Plan, PlanError, reply_ref};
 use serde_json::{Value, json};
@@ -124,6 +125,8 @@ pub struct BaseplateInput {
     pub bed_length: f64,
     /// Kept free on every side of the bed.
     pub bed_margin: f64,
+    /// A joint origin at the bottom centre of every whole cell's socket.
+    pub has_joint_origins: bool,
     /// Not an input: the XY extents of the baseplates already in the design, which a new one avoids.
     pub occupied: Vec<[f64; 4]>,
     /// Not an input: set when the dialog previews the plate, which then spreads the pieces apart.
@@ -162,6 +165,7 @@ impl Default for BaseplateInput {
             bed_width: 256.0,
             bed_length: 256.0,
             bed_margin: 5.0,
+            has_joint_origins: false,
             occupied: vec![],
             is_preview: false,
         }
@@ -218,6 +222,7 @@ impl BaseplateInput {
             bed_width: positive("bedWidth", r.number("bedWidth", d.bed_width)?)?,
             bed_length: positive("bedLength", r.number("bedLength", d.bed_length)?)?,
             bed_margin: at_least("bedMargin", r.number("bedMargin", d.bed_margin)?, 0.0)?,
+            has_joint_origins: r.boolean("hasJointOrigins", d.has_joint_origins)?,
             occupied: vec![],
             is_preview: false,
         };
@@ -853,7 +858,7 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
             );
         }
         plan.push("body rename", "body.rename", json!({"bodies": [plate], "name": name}));
-        place(&mut plan, scope, input, [min_x.value, min_y.value, max_x.value, max_y.value], w, l, vec![reply_ref("body rename", "/name")]);
+        place(&mut plan, scope, input, &shape, [min_x.value, min_y.value, max_x.value, max_y.value], w, l, vec![reply_ref("body rename", "/name")]);
         return BaseplatePlan { prefix, plan };
     };
 
@@ -902,20 +907,28 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
             );
         }
     }
-    place(&mut plan, scope, input, [min_x.value, min_y.value, max_x.value, max_y.value], w, l, renamed);
+    place(&mut plan, scope, input, &shape, [min_x.value, min_y.value, max_x.value, max_y.value], w, l, renamed);
     BaseplatePlan { prefix, plan }
 }
 
 /// Moves the plate's bodies to the free grid spot nearest the origin, clear of the other
-/// baseplates, then ends the plan.
-fn place(plan: &mut Plan, scope: &str, input: &BaseplateInput, extent: [f64; 4], w: &Dim, l: &Dim, bodies: Vec<Value>) {
+/// baseplates, adds the joint origins, then ends the plan.
+#[allow(clippy::too_many_arguments)]
+fn place(plan: &mut Plan, scope: &str, input: &BaseplateInput, shape: &PlateShape, extent: [f64; 4], w: &Dim, l: &Dim, bodies: Vec<Value>) {
     let (x, y) = find_placement(extent, &input.occupied, input.base_width, input.base_length);
-    if (x, y) != (0, 0) {
+    let offset = ((x, y) != (0, 0)).then(|| [w * x as f64, l * y as f64]);
+    if let Some([dx, dy]) = &offset {
         plan.push(
             "placement",
             "solid.move",
-            json!({"bodies": bodies, "translate": [(w * x as f64).length_expr(), (l * y as f64).length_expr(), "0 mm"], "name": format!("{scope} Baseplate placement")}),
+            json!({"bodies": bodies, "translate": [dx.length_expr(), dy.length_expr(), "0 mm"], "name": format!("{scope} Baseplate placement")}),
         );
+    }
+    // Whole cells only: half cells take no bin foot of their own. A preview goes without them.
+    if input.has_joint_origins && !input.is_preview {
+        let spans = |n: u32| (0..n).map(|i| (i as f64, 1.0)).collect::<Vec<_>>();
+        let centers = joint_centers(&spans(shape.columns), &spans(shape.rows), w, l, input.xy_clearance, offset.as_ref());
+        joint_origins(plan, scope, "Socket joint origin", &centers);
     }
     plan.push("activate root", "component.activate", json!({"component": 0}));
     plan.push("view fit", "view.fit", json!({}));

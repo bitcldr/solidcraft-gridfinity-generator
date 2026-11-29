@@ -1,0 +1,157 @@
+{
+  "description": "Joint origins at the bottom centre of every foot of a bin centred on the origin, following a base width change, and of every socket of a baseplate",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "binLength": 1,
+        "binHeight": 3,
+        "hasJointOrigins": true,
+        "placement": "Center on origin"
+      }
+    },
+    {
+      "command": "sketch.inspect",
+      "params": {
+        "sketch": "gfBin1 Foot joint origin sketch"
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfBin1_baseWidth",
+        "expression": "50 mm"
+      }
+    },
+    {
+      "command": "sketch.inspect",
+      "params": {
+        "sketch": "gfBin1 Foot joint origin sketch"
+      }
+    },
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 2,
+        "plateLength": 1,
+        "hasJointOrigins": true
+      }
+    },
+    {
+      "command": "sketch.inspect",
+      "params": {
+        "sketch": "gfPlate1 Socket joint origin sketch"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "step": 1,
+      "pointer": "/points/1/world/0",
+      "approx": -21,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 1,
+      "pointer": "/points/1/world/1",
+      "approx": 0,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 1,
+      "pointer": "/points/1/world/2",
+      "approx": -5,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 1,
+      "pointer": "/points/2/world/0",
+      "approx": 21,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 1,
+      "pointer": "/points/2/world/1",
+      "approx": 0,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 1,
+      "pointer": "/points/2/world/2",
+      "approx": -5,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/points/1/world/0",
+      "approx": -25,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/points/1/world/1",
+      "approx": 0,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/points/1/world/2",
+      "approx": -5,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/points/2/world/0",
+      "approx": 25,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/points/2/world/1",
+      "approx": 0,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/points/2/world/2",
+      "approx": -5,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 5,
+      "pointer": "/points/1/world/0",
+      "approx": 20.75,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 5,
+      "pointer": "/points/1/world/1",
+      "approx": 20.75,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 5,
+      "pointer": "/points/1/world/2",
+      "approx": -5,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 5,
+      "pointer": "/points/2/world/0",
+      "approx": 62.75,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 5,
+      "pointer": "/points/2/world/1",
+      "approx": 20.75,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 5,
+      "pointer": "/points/2/world/2",
+      "approx": -5,
+      "tolerance": 1e-06
+    }
+  ]
+}

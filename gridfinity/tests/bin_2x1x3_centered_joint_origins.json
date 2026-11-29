@@ -1,0 +1,35 @@
+{
+  "description": "2x1x3 bin centered on the origin, with joint origins following it. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x1x3_centered_joint_origins.",
+  "entry": "bin",
+  "params": {
+    "binLength": 1,
+    "binHeight": 3,
+    "hasJointOrigins": true,
+    "placement": "Center on origin"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x2x3",
+          "volume_mm3": 24136.218116,
+          "bbox": {
+            "min": [
+              -41.75,
+              -20.75,
+              -5.0
+            ],
+            "max": [
+              41.75,
+              20.75,
+              19.8
+            ]
+          },
+          "area_mm2": 16904.618482
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

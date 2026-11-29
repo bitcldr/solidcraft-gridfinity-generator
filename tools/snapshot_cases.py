@@ -25,6 +25,7 @@ DEFAULT_TOLERANCE = 1e-5
 
 # Fusion cases the plugin covers. Every Fusion case is in exactly one of the two lists.
 IN_SCOPE = {
+    "bin_2x1x3_centered_joint_origins",
     "bin_3x3x4_l_shape_wall_3",
     "bin_3x3x4_l_shape_wall_1_9",
     "bin_3x3x4_l_shape_params_base_50",
@@ -93,7 +94,6 @@ IN_SCOPE = {
 
 # Fusion cases v1 leaves out, with the reason.
 OUT_OF_SCOPE = {
-    "bin_2x1x3_centered_joint_origins": "joint origins",
     "bin_2x1_base_only": "hand-written: the Fusion fingerprint lists one foot twice",
 }
 

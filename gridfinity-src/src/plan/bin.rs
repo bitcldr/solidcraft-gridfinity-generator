@@ -18,6 +18,8 @@ use super::placement::find_placement;
 use super::creases::{FoldInput, crease_walls};
 use super::outline::ShapeOutline;
 use super::shape::foot_lines;
+use super::joints::{centers as joint_centers, joint_origins};
+use super::grid::foot_spans;
 use super::params::{BIN_BASE_NAME, BIN_OWN_NAMES, bin_parameters, next_free_prefix};
 use super::{Plan, reply_ref};
 use serde_json::json;
@@ -537,8 +539,16 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             ((x, y) != (0, 0)).then(|| [&dims.base_width * x as f64, &dims.base_length * y as f64])
         }
     };
-    if let Some([x, y]) = translate {
+    if let Some([x, y]) = &translate {
         plan.push("placement", "solid.move", json!({"bodies": flatten_targets(moved), "translate": [x.length_expr(), y.length_expr(), "0 mm"], "name": format!("{prefix} Bin placement")}));
+    }
+    // After the placement, which the points take in: they do not follow body moves.
+    if input.generate_base && input.has_joint_origins && !input.is_preview {
+        let mut centers = joint_centers(&foot_spans(grid.columns), &foot_spans(grid.rows), &grid.cell_width, &grid.cell_length, input.xy_clearance, translate.as_ref());
+        if let Some(feet) = input.shape_feet() {
+            centers.retain(|(c, r, _, _)| feet.contains(&(*c as i64, *r as i64)));
+        }
+        joint_origins(&mut plan, &prefix, "Foot joint origin", &centers);
     }
     plan.push("activate root", "component.activate", json!({"component": 0}));
     plan.push("view fit", "view.fit", json!({}));

@@ -51,6 +51,8 @@ pub struct BinInput {
     pub crease_max_panel_length: f64,
     /// The lowest bin that gets creases, in height units.
     pub crease_min_height: f64,
+    /// A joint origin at the bottom centre of every foot, to join the bin to a baseplate.
+    pub has_joint_origins: bool,
     /// Where the bin goes: the free grid spot nearest the origin, or centred on the origin.
     pub placement: Placement,
     /// Not an input: the XY extents of the bins already in the design, which a new bin avoids.
@@ -238,6 +240,7 @@ impl Default for BinInput {
             crease_min_length: 2.85,
             crease_max_panel_length: 4.75,
             crease_min_height: 10.0,
+            has_joint_origins: false,
             placement: Placement::FreeSpot,
             occupied: vec![],
             is_preview: false,
@@ -377,6 +380,7 @@ impl BinInput {
             crease_min_length: positive("creaseMinLength", r.number("creaseMinLength", d.crease_min_length)?)?,
             crease_max_panel_length: positive("creaseMaxPanelLength", r.number("creaseMaxPanelLength", d.crease_max_panel_length)?)?,
             crease_min_height: at_least("creaseMinHeight", r.number("creaseMinHeight", d.crease_min_height)?, 0.0)?,
+            has_joint_origins: r.boolean("hasJointOrigins", d.has_joint_origins)?,
             placement: r.choice("placement", d.placement, &[("Snap to free spot", Placement::FreeSpot), ("Center on origin", Placement::CenterOnOrigin)])?,
             occupied: vec![],
             is_preview: false,

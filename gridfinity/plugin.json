@@ -38,7 +38,9 @@
       "inspect.measure",
       "view.fit",
       "sketch.fillet",
-      "solid.remove"
+      "solid.remove",
+      "sketch.point",
+      "joint.origin"
     ],
     "entries": [
       {
@@ -323,6 +325,12 @@
                 "field": "hasMagnetCutouts",
                 "eq": true
               }
+            },
+            "hasJointOrigins": {
+              "type": "boolean",
+              "title": "Joint origins",
+              "description": "A joint origin at the bottom centre of every foot",
+              "default": false
             },
             "hasScrewHoles": {
               "type": "boolean",
@@ -966,6 +974,12 @@
                   "description": "Thick and solid, with magnet sockets and screw holes"
                 }
               ]
+            },
+            "hasJointOrigins": {
+              "type": "boolean",
+              "title": "Joint origins",
+              "description": "A joint origin at the bottom centre of every socket, to join bins to the plate",
+              "default": false
             },
             "hasMagnetSockets": {
               "type": "boolean",
