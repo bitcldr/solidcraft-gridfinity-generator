@@ -5,7 +5,7 @@ plan (cargo run --bin plan), then sends each step through `solidcraft-cli mcp --
 `execute` tool, filling in earlier replies as the plugin's executor does, and prints each step's
 arguments and reply. It stops at the first failure, which shows what the step worked on.
 
-Usage: python3 tools/debug_run.py ENTRY 'PARAMS_JSON' [--only NAME_SUBSTRING] [--measure]
+Usage: python3 tools/debug_run.py ENTRY 'PARAMS_JSON' [--only NAME_SUBSTRING] [--measure] [--stop N]
 """
 import json
 import os
@@ -81,11 +81,19 @@ def main(argv):
     entry, params = argv[0], argv[1]
     only = argv[argv.index("--only") + 1] if "--only" in argv else None
     steps = plan(entry, params)
+    if "--stop" in argv:
+        steps = steps[: int(argv[argv.index("--stop") + 1])]
     session = Session()
     replies = {}
     try:
         for i, step in enumerate(steps):
             args = substitute(step["args"], replies)
+            if step.get("compute"):
+                out = subprocess.run(["cargo", "run", "-q", "--bin", "plan", "--", "compute", entry, params, "[]", str(i), json.dumps(args)], cwd=ROOT / "gridfinity-src", capture_output=True, text=True)
+                if out.returncode != 0:
+                    print(f"{i:3} {step['name']} compute FAILED: {out.stderr}")
+                    return 1
+                args = json.loads(out.stdout)
             show = not only or only in step["name"]
             try:
                 reply = session.execute(step["command"], args)

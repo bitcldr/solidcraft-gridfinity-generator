@@ -1,0 +1,39 @@
+{
+  "description": "3x2x6 bin with a one unit tab in the middle, 20 mm wide, the steepest overhang, 30 degrees, and the most tilted top, 45 degrees. From FusionGridfinityGenerator tests/e2e/snapshots/bin_3x2x6_tab_steep_tilted. No area: Fusion cuts outline labels as walls 1 \u00b5m thin; the plugin splits the tab face along the label instead, the same regions without the walls, so the area is left out and the volume still checked.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 3,
+    "binLength": 2,
+    "binHeight": 6,
+    "hasTab": true,
+    "tabWidth": 20.0,
+    "tabPosition": 1,
+    "tabOverhangAngle": 30.0,
+    "tabTopAngle": 45.0,
+    "labelIcon": "Hex nut"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 2x3x6",
+          "volume_mm3": 93801.595481,
+          "bbox": {
+            "min": [
+              -0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              125.5,
+              83.5,
+              40.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

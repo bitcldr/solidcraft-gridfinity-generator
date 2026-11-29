@@ -167,12 +167,26 @@ def makes_creases(params):
     return bool(s["hasCreases"] and hollow and s["generateBody"] and s.get("binHeight", 5) >= s["creaseMinHeight"])
 
 
-def expected_bodies(fingerprint):
+OUTLINE_REASON = (
+    "Fusion cuts outline labels as walls 1 µm thin; the plugin splits the tab face along the label instead, "
+    "the same regions without the walls, so the area is left out and the volume still checked"
+)
+
+
+def has_outline_label(params):
+    """A bin whose tab carries an outlined label: Fusion's walls add area the plugin does not."""
+    has_label = params.get("labelText", "").strip() or params.get("labelIcon", "None") != "None"
+    return bool(params.get("hasTab") and has_label and params.get("labelStyle", "Outline") == "Outline")
+
+
+def expected_bodies(fingerprint, with_area=True):
     bodies = fingerprint["bodies"]
     names = [b["name"] for b in bodies]
     out = []
     for b in bodies:
-        body = {"volume_mm3": b["volume"], "area_mm2": b["area"], "bbox": {"min": b["bboxMin"], "max": b["bboxMax"]}}
+        body = {"volume_mm3": b["volume"], "bbox": {"min": b["bboxMin"], "max": b["bboxMax"]}}
+        if with_area:
+            body["area_mm2"] = b["area"]
         if names.count(b["name"]) == 1:
             body = {"name": b["name"], **body}
         out.append(body)
@@ -189,11 +203,14 @@ def make_case(name, fusion):
     params = fold_parameters(plugin_settings(source["settings"]), source.get("parameters", {}))
     if source["generator"] == "bin" and makes_creases(params):
         raise CaseError(f"{name} would make creases, which v1 leaves out")
-    bodies = expected_bodies(fingerprint)
+    outline = has_outline_label(params)
+    bodies = expected_bodies(fingerprint, with_area=not outline)
     tolerance, reason = TOLERANCE.get(name, (DEFAULT_TOLERANCE, None))
     description = f"{source.get('description', name)}. From FusionGridfinityGenerator tests/e2e/snapshots/{name}."
     if reason:
         description += f" Tolerance {tolerance}: {reason}."
+    if outline:
+        description += f" No area: {OUTLINE_REASON}."
     return {
         "description": description,
         "entry": source["generator"],
@@ -218,9 +235,11 @@ def make_scenario(name, fusion):
     steps.append({"command": "inspect.measure", "params": {}})
     measure = len(steps) - 1
     expect = [{"step": measure, "pointer": "/body_count", "equals": len(fingerprint["bodies"])}]
-    for i, body in enumerate(expected_bodies(fingerprint)):
+    outline = has_outline_label(fold_parameters(plugin_settings(source["settings"]), parameters))
+    for i, body in enumerate(expected_bodies(fingerprint, with_area=not outline)):
         expect.append({"step": measure, "pointer": f"/bodies/{i}/volume_mm3", "approx": body["volume_mm3"], "tolerance": tolerance})
-        expect.append({"step": measure, "pointer": f"/bodies/{i}/area_mm2", "approx": body["area_mm2"], "tolerance": tolerance})
+        if "area_mm2" in body:
+            expect.append({"step": measure, "pointer": f"/bodies/{i}/area_mm2", "approx": body["area_mm2"], "tolerance": tolerance})
         for corner in ("min", "max"):
             for axis in range(3):
                 expect.append({"step": measure, "pointer": f"/bodies/{i}/bbox/{corner}/{axis}", "approx": body["bbox"][corner][axis], "tolerance": tolerance})

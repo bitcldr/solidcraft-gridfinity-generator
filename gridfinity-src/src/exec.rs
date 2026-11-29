@@ -25,6 +25,14 @@ pub fn execute(plan: &Plan, runner: &mut impl Runner) -> Result<Outcome, PlanErr
             command: step.command.clone(),
             message,
         })?;
+        let args = match step.compute {
+            Some(compute) => compute(&args).map_err(|message| PlanError::CommandFailed {
+                step: step.name.clone(),
+                command: step.command.clone(),
+                message,
+            })?,
+            None => args,
+        };
         let args = args.to_string();
         let reply = runner.run(&step.command, &args).map_err(|message| PlanError::CommandFailed {
             step: step.name.clone(),
@@ -137,6 +145,19 @@ mod tests {
         let mut fake = Fake { calls: vec![], replies: vec![Ok(r#"{"bodies": ["Foot", "Foot (2)"]}"#.into()), Ok("{}".into())] };
         execute(&plan, &mut fake).unwrap();
         assert_eq!(fake.calls[1].1, json!({"targets": ["Foot", "Foot (2)", "Other"]}));
+    }
+
+    #[test]
+    fn computed_steps_make_their_arguments_from_replies() {
+        fn double(args: &Value) -> Result<Value, String> {
+            Ok(json!({"size": args["measured"].as_f64().unwrap() * 2.0}))
+        }
+        let mut plan = Plan::default();
+        plan.push("measure", "x.measure", json!({}));
+        plan.push_computed("resize", "x.resize", json!({"measured": reply_ref("measure", "/size")}), double);
+        let mut fake = Fake { calls: vec![], replies: vec![Ok(r#"{"size": 3}"#.into()), Ok("{}".into())] };
+        execute(&plan, &mut fake).unwrap();
+        assert_eq!(fake.calls[1].1, json!({"size": 6.0}));
     }
 
     #[test]

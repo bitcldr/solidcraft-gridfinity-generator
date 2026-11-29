@@ -59,6 +59,15 @@ class ExpectedBodies(unittest.TestCase):
         self.assertNotIn("name", bodies[0])
 
 
+class OutlineLabels(unittest.TestCase):
+    def test_outlined_labels_leave_out_the_area(self):
+        self.assertTrue(sc.has_outline_label({"hasTab": True, "labelText": "M3"}))
+        self.assertTrue(sc.has_outline_label({"hasTab": True, "labelIcon": "Hex nut"}))
+        self.assertFalse(sc.has_outline_label({"hasTab": True, "labelText": "M3", "labelStyle": "Engraved"}))
+        self.assertFalse(sc.has_outline_label({"hasTab": True}))
+        self.assertNotIn("area_mm2", sc.expected_bodies({"bodies": [BODY]}, with_area=False)[0])
+
+
 class MakeCase(unittest.TestCase):
     def test_writes_params_and_expectations(self):
         with tempfile.TemporaryDirectory() as tmp:

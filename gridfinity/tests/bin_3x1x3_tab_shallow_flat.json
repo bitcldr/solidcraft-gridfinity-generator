@@ -1,0 +1,39 @@
+{
+  "description": "3x1x3 bin with a two unit tab at the far end, 8 mm wide, the shallowest overhang, 65 degrees, and a flat top. From FusionGridfinityGenerator tests/e2e/snapshots/bin_3x1x3_tab_shallow_flat. No area: Fusion cuts outline labels as walls 1 \u00b5m thin; the plugin splits the tab face along the label instead, the same regions without the walls, so the area is left out and the volume still checked.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 3,
+    "binLength": 1,
+    "binHeight": 3,
+    "hasTab": true,
+    "tabLength": 2,
+    "tabWidth": 8.0,
+    "tabPosition": 1,
+    "tabOverhangAngle": 65.0,
+    "labelIcon": "Hex nut"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x3x3",
+          "volume_mm3": 37382.018105,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              125.5,
+              41.5,
+              19.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

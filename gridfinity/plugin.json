@@ -28,7 +28,12 @@
       "component.copy_bodies",
       "solid.shell",
       "solid.chamfer",
-      "solid.mirror"
+      "solid.mirror",
+      "sketch.line",
+      "sketch.text",
+      "sketch.inspect",
+      "sketch.edit_text",
+      "solid.split_face"
     ],
     "entries": [
       {
@@ -302,6 +307,76 @@
                 "eq": "Hollow"
               }
             },
+            "hasTab": {
+              "type": "boolean",
+              "title": "Label tab",
+              "default": false,
+              "x-solidcraft-section": "Label tab",
+              "x-solidcraft-enabled-when": {
+                "field": "binType",
+                "eq": "Hollow"
+              }
+            },
+            "tabLength": {
+              "type": "number",
+              "title": "Tab length",
+              "description": "In bases",
+              "default": 1,
+              "minimum": 0.5,
+              "multipleOf": 0.5,
+              "x-solidcraft-enabled-when": {
+                "field": "hasTab",
+                "eq": true
+              }
+            },
+            "tabWidth": {
+              "type": "number",
+              "title": "Tab width",
+              "default": 13,
+              "minimum": 1,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "hasTab",
+                "eq": true
+              }
+            },
+            "tabPosition": {
+              "type": "number",
+              "title": "Tab position",
+              "description": "In bases from the left",
+              "default": 0,
+              "minimum": 0,
+              "multipleOf": 0.5,
+              "x-solidcraft-enabled-when": {
+                "field": "hasTab",
+                "eq": true
+              }
+            },
+            "tabOverhangAngle": {
+              "type": "number",
+              "title": "Overhang angle",
+              "default": 45,
+              "minimum": 10,
+              "maximum": 80,
+              "unit": "deg",
+              "x-solidcraft-enabled-when": {
+                "field": "hasTab",
+                "eq": true
+              }
+            },
+            "tabTopAngle": {
+              "type": "number",
+              "title": "Top tilt",
+              "description": "Tilts the tab top down towards the front",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 60,
+              "unit": "deg",
+              "x-solidcraft-enabled-when": {
+                "field": "hasTab",
+                "eq": true
+              }
+            },
             "tabTopOffset": {
               "type": "number",
               "title": "Divider top offset",
@@ -309,6 +384,156 @@
               "default": 0.5,
               "minimum": 0,
               "unit": "mm"
+            },
+            "isTabHollow": {
+              "type": "boolean",
+              "title": "Hollow tab",
+              "default": false,
+              "x-solidcraft-enabled-when": {
+                "field": "hasTab",
+                "eq": true
+              }
+            },
+            "isTabOpenThroughSides": {
+              "type": "boolean",
+              "title": "Open through the sides",
+              "default": false,
+              "x-solidcraft-enabled-when": {
+                "field": "isTabHollow",
+                "eq": true
+              }
+            },
+            "labelText": {
+              "type": "string",
+              "title": "Label text",
+              "default": "",
+              "maxLength": 200,
+              "x-solidcraft-enabled-when": {
+                "field": "hasTab",
+                "eq": true
+              }
+            },
+            "labelIcon": {
+              "type": "string",
+              "title": "Label icon",
+              "default": "None",
+              "oneOf": [
+                {
+                  "const": "None",
+                  "title": "None"
+                },
+                {
+                  "const": "Hex locknut",
+                  "title": "Hex locknut"
+                },
+                {
+                  "const": "Hex nut",
+                  "title": "Hex nut"
+                },
+                {
+                  "const": "Square nut",
+                  "title": "Square nut"
+                },
+                {
+                  "const": "Button head phillips screw",
+                  "title": "Button head phillips screw"
+                },
+                {
+                  "const": "Button head phillips self tapping screw",
+                  "title": "Button head phillips self tapping screw"
+                },
+                {
+                  "const": "Button head screw",
+                  "title": "Button head screw"
+                },
+                {
+                  "const": "Button head self tapping screw",
+                  "title": "Button head self tapping screw"
+                },
+                {
+                  "const": "Button head slotted screw",
+                  "title": "Button head slotted screw"
+                },
+                {
+                  "const": "Countersunk phillips screw",
+                  "title": "Countersunk phillips screw"
+                },
+                {
+                  "const": "Countersunk phillips self tapping screw",
+                  "title": "Countersunk phillips self tapping screw"
+                },
+                {
+                  "const": "Countersunk screw",
+                  "title": "Countersunk screw"
+                },
+                {
+                  "const": "Countersunk self tapping screw",
+                  "title": "Countersunk self tapping screw"
+                },
+                {
+                  "const": "Countersunk slotted screw",
+                  "title": "Countersunk slotted screw"
+                },
+                {
+                  "const": "Grub screw",
+                  "title": "Grub screw"
+                },
+                {
+                  "const": "Socket head screw",
+                  "title": "Socket head screw"
+                },
+                {
+                  "const": "Washer",
+                  "title": "Washer"
+                }
+              ],
+              "x-solidcraft-enabled-when": {
+                "field": "hasTab",
+                "eq": true
+              }
+            },
+            "labelStyle": {
+              "type": "string",
+              "title": "Label style",
+              "default": "Outline",
+              "oneOf": [
+                {
+                  "const": "Outline",
+                  "title": "Outline",
+                  "description": "Thin walls a slicer can colour"
+                },
+                {
+                  "const": "Engraved",
+                  "title": "Engraved"
+                },
+                {
+                  "const": "Embossed",
+                  "title": "Embossed"
+                }
+              ],
+              "x-solidcraft-enabled-when": {
+                "field": "hasTab",
+                "eq": true
+              }
+            },
+            "isLabelBold": {
+              "type": "boolean",
+              "title": "Bold",
+              "default": true,
+              "x-solidcraft-enabled-when": {
+                "field": "hasTab",
+                "eq": true
+              }
+            },
+            "labelFont": {
+              "type": "string",
+              "title": "Font",
+              "default": "Arial",
+              "x-solidcraft-font": true,
+              "x-solidcraft-enabled-when": {
+                "field": "hasTab",
+                "eq": true
+              }
             }
           }
         },

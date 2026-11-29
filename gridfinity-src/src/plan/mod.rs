@@ -9,11 +9,14 @@ pub mod dim;
 pub mod foot;
 pub mod grid;
 pub mod holes;
+pub mod icons;
+pub mod label;
 pub mod input;
 pub mod lip;
 pub mod params;
 pub mod pockets;
 pub mod shell;
+pub mod tab;
 
 use serde_json::{Value, json};
 
@@ -32,9 +35,13 @@ impl PlanError {
     }
 }
 
+/// Turns a step's arguments, with earlier replies filled in, into the arguments it sends: for a
+/// step that depends on something only a reply can tell, such as the size of a text.
+pub type Compute = fn(&Value) -> Result<Value, String>;
+
 /// One SolidCraft command with its JSON arguments. `name` identifies the step in errors, and later
 /// steps refer to its reply by that name (see [`reply_ref`]).
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct Step {
     pub name: String,
     pub command: String,
@@ -42,11 +49,18 @@ pub struct Step {
     /// A JSON pointer into the reply that must be absent or an empty list, for commands that
     /// report problems in their reply instead of failing (`parameters.import`'s `errors`).
     pub empty: Option<String>,
+    pub compute: Option<Compute>,
+}
+
+impl PartialEq for Step {
+    fn eq(&self, other: &Self) -> bool {
+        self.name == other.name && self.command == other.command && self.args == other.args && self.empty == other.empty
+    }
 }
 
 impl Step {
     pub fn new(name: impl Into<String>, command: impl Into<String>, args: Value) -> Step {
-        Step { name: name.into(), command: command.into(), args, empty: None }
+        Step { name: name.into(), command: command.into(), args, empty: None, compute: None }
     }
 }
 
@@ -88,8 +102,27 @@ impl Plan {
                     }
                 }
             }
+            if command == "sketch.line" {
+                if let Some(Value::Array(points)) = args.get("points") {
+                    let fixed: Vec<Value> = points
+                        .iter()
+                        .map(|p| match p {
+                            Value::Array(coords) => Value::Array(coords.iter().map(|c| fix_coordinate(c, anchor)).collect()),
+                            other => other.clone(),
+                        })
+                        .collect();
+                    args["points"] = Value::Array(fixed);
+                }
+            }
         }
         self.steps.push(Step::new(name, command, args));
+    }
+
+    /// Adds a step whose arguments `compute` makes from `args` once earlier replies are filled in.
+    pub fn push_computed(&mut self, name: impl Into<String>, command: impl Into<String>, args: Value, compute: Compute) {
+        let mut step = Step::new(name, command, args);
+        step.compute = Some(compute);
+        self.steps.push(step);
     }
 
     /// Adds a step whose reply must have nothing at `pointer` (see [`Step::empty`]).

@@ -1,0 +1,90 @@
+{
+  "description": "Bin with every feature, base and height units all changed: built, then its parameters changed. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x3x5_features_params_all.",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "hasScrewHoles": true,
+        "hasMagnetCutouts": true,
+        "hasScoop": true,
+        "hasTab": true,
+        "labelText": "Test",
+        "compartmentsX": 2
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfBin1_baseWidth",
+        "expression": "45 mm"
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfBin1_baseLength",
+        "expression": "38 mm"
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfBin1_heightUnit",
+        "expression": "6 mm"
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 4,
+      "pointer": "/body_count",
+      "equals": 1
+    },
+    {
+      "step": 4,
+      "pointer": "/bodies/0/volume_mm3",
+      "approx": 88467.617921,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 4,
+      "pointer": "/bodies/0/bbox/min/0",
+      "approx": 0.0,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 4,
+      "pointer": "/bodies/0/bbox/min/1",
+      "approx": -0.0,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 4,
+      "pointer": "/bodies/0/bbox/min/2",
+      "approx": -5.0,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 4,
+      "pointer": "/bodies/0/bbox/max/0",
+      "approx": 89.5,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 4,
+      "pointer": "/bodies/0/bbox/max/1",
+      "approx": 113.5,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 4,
+      "pointer": "/bodies/0/bbox/max/2",
+      "approx": 28.8,
+      "tolerance": 1e-05
+    }
+  ]
+}

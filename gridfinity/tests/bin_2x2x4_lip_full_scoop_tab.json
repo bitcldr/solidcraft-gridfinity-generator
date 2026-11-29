@@ -1,0 +1,36 @@
+{
+  "description": "2x2x4 bin with a full lip, a scoop wall as thick as its inner tip and a label tab under its support. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x2x4_lip_full_scoop_tab. No area: Fusion cuts outline labels as walls 1 \u00b5m thin; the plugin splits the tab face along the label instead, the same regions without the walls, so the area is left out and the volume still checked.",
+  "entry": "bin",
+  "params": {
+    "binLength": 2,
+    "binHeight": 4,
+    "lipType": "Full",
+    "hasScoop": true,
+    "hasTab": true,
+    "labelText": "M3"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 2x2x4",
+          "volume_mm3": 62818.57536,
+          "bbox": {
+            "min": [
+              -0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              83.5,
+              83.5,
+              26.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

@@ -1,0 +1,39 @@
+{
+  "description": "Bin with every feature, base and height units all changed. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x3x5_features_params_all. No area: Fusion cuts outline labels as walls 1 \u00b5m thin; the plugin splits the tab face along the label instead, the same regions without the walls, so the area is left out and the volume still checked.",
+  "entry": "bin",
+  "params": {
+    "hasScrewHoles": true,
+    "hasMagnetCutouts": true,
+    "hasScoop": true,
+    "hasTab": true,
+    "labelText": "Test",
+    "compartmentsX": 2,
+    "baseWidth": 45.0,
+    "baseLength": 38.0,
+    "heightUnit": 6.0
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 3x2x5",
+          "volume_mm3": 88467.617921,
+          "bbox": {
+            "min": [
+              0.0,
+              -0.0,
+              -5.0
+            ],
+            "max": [
+              89.5,
+              113.5,
+              28.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

@@ -2,6 +2,10 @@
 
 use super::body::{BodyInput, CavityInput, body_block, body_top_height, cavity, cavity_corner_radius};
 use super::input::BinType;
+use super::tab::{TabShape, tab_body};
+use super::icons::icon;
+use super::label::{LabelInput, label, outline_labels};
+use super::input::LabelStyle;
 use super::compartments::{Pocket, is_uniform, normalize};
 use super::lip::{LipInput, LipType, has_lip_bottom_chamfer, lip, lip_inner_inset, lip_support};
 use super::pockets::{PocketInput, cut_wall_junction_pockets};
@@ -34,9 +38,19 @@ pub fn bin_name(input: &BinInput) -> String {
     )
 }
 
-/// The cavities of a hollow bin's compartments, and the cut that lowers the dividers. Returns
-/// references to the bodies to cut from the bin body.
-fn compartment_cavities(plan: &mut Plan, prefix: &str, input: &BinInput, width: &Dim, length: &Dim, top: &Dim, corner_radius: f64) -> Vec<serde_json::Value> {
+/// The cavities of a hollow bin's compartments, the cut that lowers the dividers, and the label
+/// tabs. Returns references to the bodies to cut from the bin body, and to the tabs to join.
+#[allow(clippy::too_many_arguments)]
+fn compartment_cavities(
+    plan: &mut Plan,
+    prefix: &str,
+    input: &BinInput,
+    grid: &FootGrid,
+    width: &Dim,
+    length: &Dim,
+    top: &Dim,
+    corner_radius: f64,
+) -> (Vec<serde_json::Value>, Vec<serde_json::Value>, Vec<(Dim, Dim, Dim)>) {
     let wall = Dim::length(input.wall_thickness);
     let (nx, ny) = (input.compartments_x, input.compartments_y);
     let min = wall.clone();
@@ -58,14 +72,46 @@ fn compartment_cavities(plan: &mut Plan, prefix: &str, input: &BinInput, width: 
         (x, y, w, l)
     };
     let mut cuts = vec![];
+    let mut tabs = vec![];
     let uniform = is_uniform(&pockets);
     let built: Vec<&Pocket> = if uniform { pockets.iter().take(1).collect() } else { pockets.iter().collect() };
+    // The tab in base units along X, as the body counts in feet.
+    let feet = feet_per_unit(input.is_half_grid) as f64;
+    let (bin_feet, tab_feet, tab_position) = (grid.columns, input.tab_length * feet, input.tab_position * feet);
+    let tab_length = &grid.cell_width * tab_feet.min(bin_feet).max(0.0);
+    let tab_offset = &grid.cell_width * tab_position.min(bin_feet - tab_feet).max(0.0);
     for (i, p) in built.iter().enumerate() {
-        let name = if built.len() == 1 { "Compartment cavity".to_string() } else { format!("Compartment {} cavity", i + 1) };
+        let compartment = if built.len() == 1 { "Compartment".to_string() } else { format!("Compartment {}", i + 1) };
+        let name = format!("{compartment} cavity");
         let (x, y, w, l) = place(p);
         // Full depth compartments keep their floor, shallower ones keep their depth from the top.
         let depth = p.depth.filter(|d| *d < full_depth.value).map(Dim::length);
-        cuts.push(cavity(plan, &CavityInput { scope: prefix, name: &name, x: &x, y: &y, width: &w, length: &l, top, radius, depth, bottom_fillet: true, scoop }));
+        let cavity_body = cavity(plan, &CavityInput { scope: prefix, name: &name, x: &x, y: &y, width: &w, length: &l, top, radius, depth, bottom_fillet: true, scoop });
+        if input.has_tab {
+            let tab_name = format!("{compartment} label tab");
+            let tab_x = &x + &tab_offset;
+            let back = &y + &l;
+            let tab = tab_body(plan, &TabShape {
+                scope: prefix,
+                name: &tab_name,
+                x: &tab_x,
+                length: &tab_length,
+                back_y: &back,
+                top,
+                top_clearance: input.tab_top_clearance(),
+                width: input.tab_width,
+                overhang: input.tab_overhang_angle,
+                label_angle: input.tab_top_angle,
+            });
+            // Trimmed to its compartment.
+            plan.push(
+                format!("{tab_name} trim"),
+                "solid.combine",
+                json!({"target": tab, "tools": [cavity_body.clone()], "operation": "intersect", "keep_tools": true, "name": format!("{prefix} {tab_name} trim")}),
+            );
+            tabs.push(tab);
+        }
+        cuts.push(cavity_body);
     }
     if uniform && pockets.len() > 1 {
         let spacing_x = &unit_x + &wall;
@@ -76,6 +122,14 @@ fn compartment_cavities(plan: &mut Plan, prefix: &str, input: &BinInput, width: 
             json!({"bodies": [cuts[0].clone()], "dir1": [1, 0, 0], "count1": nx, "spacing1": spacing_x.length_expr(), "dir2": [0, 1, 0], "count2": ny, "spacing2": spacing_y.length_expr(), "name": format!("{prefix} Compartment cavities pattern")}),
         );
         cuts.push(super::reply_ref("compartments pattern", "/created_bodies"));
+        if let Some(tab) = tabs.first().cloned() {
+            plan.push(
+                "tabs pattern",
+                "solid.pattern.rectangular",
+                json!({"bodies": [tab], "dir1": [1, 0, 0], "count1": nx, "spacing1": spacing_x.length_expr(), "dir2": [0, 1, 0], "count2": ny, "spacing2": spacing_y.length_expr(), "name": format!("{prefix} Label tabs pattern")}),
+            );
+            tabs.push(super::reply_ref("tabs pattern", "/created_bodies"));
+        }
     }
     // Dividers are lowered as far as the tabs.
     if pockets.len() > 1 && input.tab_top_offset > 0.0 {
@@ -95,14 +149,42 @@ fn compartment_cavities(plan: &mut Plan, prefix: &str, input: &BinInput, width: 
             scoop: None,
         }));
     }
-    cuts
+    // Where each compartment's label goes: the tab trimmed to its compartment.
+    let spots = pockets
+        .iter()
+        .map(|p| {
+            let (x, y, w, l) = place(p);
+            let tab_x = &x + &tab_offset;
+            let tab_end = &tab_x + &tab_length;
+            let end = &x + &w;
+            let min_x = if tab_x.value >= x.value { tab_x } else { x };
+            let max_x = if tab_end.value <= end.value { tab_end } else { end };
+            (min_x, max_x, &y + &l)
+        })
+        .collect();
+    (cuts, tabs, spots)
+}
+
+/// Each compartment's label text parameter: "label", or "label1", "label2"... with several.
+fn label_parameter_name(index: usize, single: bool) -> String {
+    if single { "label".into() } else { format!("label{}", index + 1) }
+}
+
+/// The label text parameters of a hollow bin with a tab: names and texts. None for a blank text.
+fn label_parameters(input: &BinInput) -> Vec<(String, String)> {
+    if !input.has_tab || input.bin_type != BinType::Hollow || input.label_text.trim().is_empty() || !input.generate_body {
+        return vec![];
+    }
+    let count = normalize(&input.compartment_pockets, input.compartments_x, input.compartments_y).len();
+    (0..count).map(|i| (label_parameter_name(i, count == 1), input.label_text.clone())).collect()
 }
 
 /// `existing` is the names of the design's parameters, from `parameters.list`.
 pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     let prefix = next_free_prefix(BIN_BASE_NAME, &BIN_OWN_NAMES, existing);
     let height = input.generate_body.then_some((input.bin_height, input.height_unit));
-    let (parameters, dims) = bin_parameters(&prefix, input.base_width, input.base_length, height);
+    let labels = label_parameters(input);
+    let (parameters, dims) = bin_parameters(&prefix, input.base_width, input.base_length, height, &labels);
     let mut plan = Plan::default();
     parameters.add_to(&mut plan);
     plan.anchor = Some(dims.base_width.expression.clone());
@@ -183,15 +265,61 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
                 merges.extend(lip_support(&mut plan, &lip_input, BIN_COMPARTMENT_BOTTOM_THICKNESS));
             }
         }
+        let mut spots = vec![];
         if input.bin_type == BinType::Hollow {
-            let cuts = compartment_cavities(&mut plan, &prefix, input, &size_x, &size_y, &top, corner_radius);
+            let (cuts, tabs, label_spots) = compartment_cavities(&mut plan, &prefix, input, &grid, &size_x, &size_y, &top, corner_radius);
             plan.push("cavities cut", "solid.combine", json!({"target": body, "tools": flatten_targets(cuts), "operation": "cut", "name": format!("{prefix} Bin body cutouts cut")}));
+            merges.extend(tabs);
+            spots = label_spots;
         }
         // A shelled bin is shelled once its feet and pockets are in; its lip joins after that.
-        if let (false, Some(lip)) = (is_shelled, &lip_body) {
-            let mut tools = vec![lip.clone()];
+        if !is_shelled {
+            let mut tools: Vec<serde_json::Value> = lip_body.iter().cloned().collect();
             tools.extend(merges.drain(..));
-            plan.push("lip join", "solid.combine", json!({"target": body, "tools": tools, "operation": "join", "name": format!("{prefix} Bin body lip and tabs join")}));
+            if !tools.is_empty() {
+                plan.push("lip join", "solid.combine", json!({"target": body, "tools": flatten_targets(tools), "operation": "join", "name": format!("{prefix} Bin body lip and tabs join")}));
+            }
+        }
+        // Every compartment gets its own label, also where the tabs come from a pattern.
+        if input.has_tab && input.bin_type == BinType::Hollow {
+            let icon = icon(&input.label_icon);
+            let label_top = &top - &Dim::length(input.tab_top_clearance());
+            let single = spots.len() == 1;
+            let names: Vec<(String, Option<String>)> = (0..spots.len())
+                .map(|i| {
+                    let name = if single { "Label".to_string() } else { format!("Compartment {} label", i + 1) };
+                    (name, (!input.label_text.trim().is_empty()).then(|| format!("{prefix}_{}", label_parameter_name(i, single))))
+                })
+                .collect();
+            let mut inputs = vec![];
+            for ((min_x, max_x, back_y), (name, parameter)) in spots.iter().zip(&names) {
+                if parameter.is_none() && icon.is_none() {
+                    continue;
+                }
+                inputs.push(LabelInput {
+                    scope: &prefix,
+                    name,
+                    text_parameter: parameter.as_deref(),
+                    icon,
+                    style: input.label_style,
+                    bold: input.is_label_bold,
+                    font: &input.label_font,
+                    min_x,
+                    max_x,
+                    back_y,
+                    top: &label_top,
+                    tab_width: input.tab_width,
+                    tilt: input.tab_top_angle,
+                    body: &body,
+                });
+            }
+            if input.label_style == LabelStyle::Outline {
+                outline_labels(&mut plan, &prefix, &inputs, &body);
+            } else {
+                for label_input in &inputs {
+                    label(&mut plan, label_input);
+                }
+            }
         }
         if is_shelled {
             shell_after = Some((lip_body.clone(), top.clone()));

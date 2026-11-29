@@ -36,12 +36,15 @@ pub fn names_from_list(reply: &Value) -> Vec<String> {
 pub enum Unit {
     Length,
     Unitless,
+    Text,
 }
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct Parameter {
     pub name: String,
     pub value: f64,
+    /// A text parameter's text.
+    pub text: String,
     pub unit: Unit,
     pub comment: String,
 }
@@ -56,6 +59,7 @@ impl Parameter {
         match self.unit {
             Unit::Length => json!({"name": self.name, "expression": format!("{} mm", format_number(self.value)), "unit": "mm", "comment": self.comment}),
             Unit::Unitless => json!({"name": self.name, "expression": format_number(self.value), "unit": "", "comment": self.comment}),
+            Unit::Text => json!({"name": self.name, "expression": self.text, "unit": "text", "comment": self.comment}),
         }
     }
 }
@@ -74,10 +78,19 @@ impl ParameterSet {
     }
 
     pub fn add(&mut self, name: &str, value: f64, unit: Unit, comment: &str) -> Dim {
-        let parameter = Parameter { name: parameter_name(&self.prefix, name), value, unit, comment: comment.into() };
+        let parameter = Parameter { name: parameter_name(&self.prefix, name), value, text: String::new(), unit, comment: comment.into() };
         let dim = parameter.dim();
         self.parameters.push(parameter);
         dim
+    }
+
+    /// Adds a text parameter. Returns its name.
+    pub fn add_text(&mut self, name: &str, text: &str, comment: &str) -> String {
+        let full = parameter_name(&self.prefix, name);
+        // A text parameter's expression is its text; quotes would end it early.
+        let text = text.replace('\'', "\u{2019}");
+        self.parameters.push(Parameter { name: full.clone(), value: 0.0, text, unit: Unit::Text, comment: comment.into() });
+        full
     }
 
     /// One `parameters.add` step per parameter.
@@ -96,16 +109,20 @@ pub struct BinDims {
     pub height_unit: Option<Dim>,
 }
 
-/// A bin's parameters, in the Fusion order: base width, base length, height, height unit.
-pub fn bin_parameters(prefix: &str, base_width: f64, base_length: f64, height: Option<(f64, f64)>) -> (ParameterSet, BinDims) {
+/// A bin's parameters, in the Fusion order: base width, base length, height, label texts, height
+/// unit. `labels` holds the label parameter names and texts.
+pub fn bin_parameters(prefix: &str, base_width: f64, base_length: f64, height: Option<(f64, f64)>, labels: &[(String, String)]) -> (ParameterSet, BinDims) {
     let mut set = ParameterSet::new(prefix);
     let base_width = set.add("baseWidth", base_width, Unit::Length, "Gridfinity bin base width unit");
     let base_length = set.add("baseLength", base_length, Unit::Length, "Gridfinity bin base length unit");
     let (height_u, height_unit) = match height {
-        Some((bin_height, height_unit)) => (
-            Some(set.add("heightU", bin_height, Unit::Unitless, "Gridfinity bin height, in height units")),
-            Some(set.add("heightUnit", height_unit, Unit::Length, "Gridfinity bin height unit")),
-        ),
+        Some((bin_height, height_unit)) => {
+            let height_u = set.add("heightU", bin_height, Unit::Unitless, "Gridfinity bin height, in height units");
+            for (name, text) in labels {
+                set.add_text(name, text, "Gridfinity bin label text");
+            }
+            (Some(height_u), Some(set.add("heightUnit", height_unit, Unit::Length, "Gridfinity bin height unit")))
+        }
         None => (None, None),
     };
     (set, BinDims { base_width, base_length, height_u, height_unit })
@@ -193,7 +210,7 @@ mod tests {
 
     #[test]
     fn bin_parameters_in_fusion_order() {
-        let (set, dims) = bin_parameters("gfBin1", 42.0, 42.0, Some((3.0, 7.0)));
+        let (set, dims) = bin_parameters("gfBin1", 42.0, 42.0, Some((3.0, 7.0)), &[]);
         let listed: Vec<&str> = set.parameters.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(listed, ["gfBin1_baseWidth", "gfBin1_baseLength", "gfBin1_heightU", "gfBin1_heightUnit"]);
         assert_eq!(dims.height_u.unwrap().expression, "gfBin1_heightU");
@@ -208,9 +225,19 @@ mod tests {
 
     #[test]
     fn a_bin_without_body_has_no_height_parameters() {
-        let (set, dims) = bin_parameters("gfBin1", 42.0, 42.0, None);
+        let (set, dims) = bin_parameters("gfBin1", 42.0, 42.0, None, &[]);
         assert_eq!(set.parameters.len(), 2);
         assert!(dims.height_u.is_none());
+    }
+
+    #[test]
+    fn label_texts_come_before_the_height_unit() {
+        let (set, _) = bin_parameters("gfBin1", 42.0, 42.0, Some((3.0, 7.0)), &[("label".into(), "M3's".into())]);
+        let listed: Vec<&str> = set.parameters.iter().map(|p| p.name.as_str()).collect();
+        assert_eq!(listed, ["gfBin1_baseWidth", "gfBin1_baseLength", "gfBin1_heightU", "gfBin1_label", "gfBin1_heightUnit"]);
+        let mut plan = super::super::Plan::default();
+        set.add_to(&mut plan);
+        assert_eq!(plan.steps[3].args, json!({"name": "gfBin1_label", "expression": "M3\u{2019}s", "unit": "text", "comment": "Gridfinity bin label text"}));
     }
 
     #[test]

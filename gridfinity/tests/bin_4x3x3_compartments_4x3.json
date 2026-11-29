@@ -1,0 +1,37 @@
+{
+  "description": "4x3x3 bin with a 4x3 compartment grid, a scoop and a label tab along each row of compartments. From FusionGridfinityGenerator tests/e2e/snapshots/bin_4x3x3_compartments_4x3. No area: Fusion cuts outline labels as walls 1 \u00b5m thin; the plugin splits the tab face along the label instead, the same regions without the walls, so the area is left out and the volume still checked.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 4,
+    "binHeight": 3,
+    "hasScoop": true,
+    "hasTab": true,
+    "labelIcon": "Hex nut",
+    "compartmentsX": 4,
+    "compartmentsY": 3
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 3x4x3",
+          "volume_mm3": 211463.345143,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              167.5,
+              125.5,
+              19.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

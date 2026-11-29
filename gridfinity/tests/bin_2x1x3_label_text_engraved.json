@@ -1,0 +1,37 @@
+{
+  "description": "2x1x3 bin with an engraved text label. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x1x3_label_text_engraved.",
+  "entry": "bin",
+  "params": {
+    "binLength": 1,
+    "binHeight": 3,
+    "hasTab": true,
+    "tabLength": 2,
+    "labelText": "M3 screws",
+    "labelStyle": "Engraved"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x2x3",
+          "volume_mm3": 32388.855464,
+          "area_mm2": 18359.218892,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              83.5,
+              41.5,
+              19.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

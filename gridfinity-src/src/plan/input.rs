@@ -43,6 +43,38 @@ pub struct BinInput {
     pub tab_top_offset: f64,
     pub has_scoop: bool,
     pub scoop_max_radius: f64,
+    pub has_tab: bool,
+    /// In base units.
+    pub tab_length: f64,
+    pub tab_width: f64,
+    /// In base units from the left.
+    pub tab_position: f64,
+    /// Degrees.
+    pub tab_overhang_angle: f64,
+    pub tab_top_angle: f64,
+    pub is_tab_hollow: bool,
+    pub is_tab_open_through_sides: bool,
+    pub label_text: String,
+    pub label_icon: String,
+    pub label_style: LabelStyle,
+    pub is_label_bold: bool,
+    /// An installed font family; Fusion's labels use Arial.
+    pub label_font: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum LabelStyle {
+    Outline,
+    Engraved,
+    Embossed,
+}
+
+impl BinInput {
+    /// How far the tab top is below the body top. Embossed labels stand on a tab lowered by their
+    /// depth, so they keep the tab's offset (`tabTopClearance`).
+    pub fn tab_top_clearance(&self) -> f64 {
+        self.tab_top_offset + if self.label_style == LabelStyle::Embossed { super::consts::BIN_LABEL_DEPTH } else { 0.0 }
+    }
 }
 
 impl Default for BinInput {
@@ -72,6 +104,19 @@ impl Default for BinInput {
             tab_top_offset: 0.5,
             has_scoop: false,
             scoop_max_radius: 25.0,
+            has_tab: false,
+            tab_length: 1.0,
+            tab_width: 13.0,
+            tab_position: 0.0,
+            tab_overhang_angle: 45.0,
+            tab_top_angle: 0.0,
+            is_tab_hollow: false,
+            is_tab_open_through_sides: false,
+            label_text: String::new(),
+            label_icon: "None".into(),
+            label_style: LabelStyle::Outline,
+            is_label_bold: true,
+            label_font: "Arial".into(),
         }
     }
 }
@@ -122,6 +167,13 @@ impl Reader<'_> {
 fn at_least(field: &str, value: f64, min: f64) -> Result<f64, PlanError> {
     if value < min {
         return Err(PlanError::invalid(field, format!("must be at least {min}, got {value}")));
+    }
+    Ok(value)
+}
+
+fn angle(field: &str, value: f64, min: f64, max: f64) -> Result<f64, PlanError> {
+    if !(min..=max).contains(&value) {
+        return Err(PlanError::invalid(field, format!("must be from {min} to {max} degrees, got {value}")));
     }
     Ok(value)
 }
@@ -188,6 +240,19 @@ impl BinInput {
             tab_top_offset: at_least("tabTopOffset", r.number("tabTopOffset", d.tab_top_offset)?, 0.0)?,
             has_scoop: r.boolean("hasScoop", d.has_scoop)?,
             scoop_max_radius: positive("scoopMaxRadius", r.number("scoopMaxRadius", d.scoop_max_radius)?)?,
+            has_tab: r.boolean("hasTab", d.has_tab)?,
+            tab_length: half_steps("tabLength", r.number("tabLength", d.tab_length)?)?,
+            tab_width: positive("tabWidth", r.number("tabWidth", d.tab_width)?)?,
+            tab_position: at_least("tabPosition", r.number("tabPosition", d.tab_position)?, 0.0)?,
+            tab_overhang_angle: angle("tabOverhangAngle", r.number("tabOverhangAngle", d.tab_overhang_angle)?, 10.0, 80.0)?,
+            tab_top_angle: angle("tabTopAngle", r.number("tabTopAngle", d.tab_top_angle)?, 0.0, 60.0)?,
+            is_tab_hollow: r.boolean("isTabHollow", d.is_tab_hollow)?,
+            is_tab_open_through_sides: r.boolean("isTabOpenThroughSides", d.is_tab_open_through_sides)?,
+            label_text: r.text("labelText", &d.label_text)?,
+            label_icon: r.text("labelIcon", &d.label_icon)?,
+            label_style: r.choice("labelStyle", d.label_style, &[("Outline", LabelStyle::Outline), ("Engraved", LabelStyle::Engraved), ("Embossed", LabelStyle::Embossed)])?,
+            is_label_bold: r.boolean("isLabelBold", d.is_label_bold)?,
+            label_font: r.text("labelFont", &d.label_font)?,
         };
         if input.bin_type == BinType::Shelled && input.generate_base && input.wall_thickness >= super::shell::MAX_SHELL_WALL {
             return Err(PlanError::invalid("wallThickness", format!("a shelled bin with feet takes walls thinner than {} mm", super::shell::MAX_SHELL_WALL)));
@@ -332,6 +397,9 @@ mod schema_tests {
                 Value::String(s) if s == "Hollow" => json!("Solid"),
                 Value::String(s) if s == "Light" => json!("Full"),
                 Value::String(s) if s.is_empty() => json!("0,0,1,1,5"),
+                Value::String(s) if s == "None" => json!("Hex nut"),
+                Value::String(s) if s == "Outline" => json!("Engraved"),
+                Value::String(s) if s == "Arial" => json!("Helvetica"),
                 other => panic!("no change for {key}: {other}"),
             };
             assert_ne!(BinInput::parse(&Value::Object(changed)).ok(), Some(BinInput::default()), "{key} is not read");

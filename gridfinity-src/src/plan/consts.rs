@@ -11,6 +11,20 @@ pub const BIN_BASE_TOP_SECTION_HEIGHT: f64 = 2.4;
 pub const BIN_BASE_MID_SECTION_HEIGHT: f64 = 1.8;
 pub const BIN_BASE_BOTTOM_SECTION_HEIGHT: f64 = 0.8;
 pub const BIN_BASE_HEIGHT: f64 = BIN_BASE_TOP_SECTION_HEIGHT + BIN_BASE_MID_SECTION_HEIGHT + BIN_BASE_BOTTOM_SECTION_HEIGHT;
+pub const BIN_TAB_EDGE_FILLET_RADIUS: f64 = 0.6;
+/// How deep labels are engraved or how high embossed.
+pub const BIN_LABEL_DEPTH: f64 = 0.5;
+/// What an engraved label leaves of a hollow tab's top.
+pub const BIN_TAB_HOLLOW_MIN_SKIN: f64 = 0.4;
+/// Outline walls only split the tab face into regions a slicer can colour.
+pub const BIN_LABEL_OUTLINE_THICKNESS: f64 = 0.001;
+pub const BIN_LABEL_MARGIN: f64 = 1.0;
+/// From the compartment walls or the tab ends.
+pub const BIN_LABEL_SIDE_MARGIN: f64 = 1.8;
+pub const BIN_LABEL_ICON_GAP: f64 = 1.8;
+/// Tallest letters and icon, as a share of the label height inside its margins.
+pub const BIN_LABEL_TEXT_HEIGHT_RATIO: f64 = 7.9 / (13.0 - BIN_LABEL_MARGIN * 2.0);
+
 /// The scoop stops this far below the top of its compartment.
 pub const BIN_SCOOP_TOP_MARGIN: f64 = 0.1;
 pub const BIN_MAGNET_HOLE_GROOVE_DEPTH: f64 = 0.6;
