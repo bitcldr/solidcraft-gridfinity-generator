@@ -1,0 +1,12 @@
+{
+  "description": "A full plate's magnet sockets deeper than its extra bottom: refused as invalid input.",
+  "entry": "baseplate",
+  "params": {
+    "plateType": "Full",
+    "magnetSocketDepth": 7
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "less than the extra bottom thickness"
+  }
+}

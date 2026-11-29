@@ -1,0 +1,13 @@
+{
+  "description": "A fill area smaller than a cell: refused as invalid input.",
+  "entry": "baseplate",
+  "params": {
+    "sizingMode": "Fill area",
+    "areaWidth": 30,
+    "areaLength": 300
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "too small"
+  }
+}

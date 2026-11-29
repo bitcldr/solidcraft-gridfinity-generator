@@ -1,0 +1,14 @@
+{
+  "description": "A custom shape whose cells touch at a corner only: refused as invalid input.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 2,
+    "binLength": 2,
+    "hasCustomShape": true,
+    "shapeCells": "#./.#"
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "one piece"
+  }
+}

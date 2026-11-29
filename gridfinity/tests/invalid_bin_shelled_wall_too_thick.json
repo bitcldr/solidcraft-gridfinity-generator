@@ -1,0 +1,12 @@
+{
+  "description": "A shelled bin with feet takes walls thinner than 1.6 mm: refused as invalid input.",
+  "entry": "bin",
+  "params": {
+    "binType": "Shelled",
+    "wallThickness": 2
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "thinner than 1.6 mm"
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "description": "Compartment layout text that is not x,y,width,length: refused as invalid input.",
+  "entry": "bin",
+  "params": {
+    "compartmentsX": 2,
+    "compartmentPockets": "0,0,2"
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "is not x,y,width,length"
+  }
+}
