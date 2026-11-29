@@ -65,6 +65,9 @@ pub struct CavityInput<'a> {
     pub length: &'a Dim,
     pub top: &'a Dim,
     pub radius: f64,
+    /// Depth from the top; `None` down to the floor.
+    pub depth: Option<Dim>,
+    pub bottom_fillet: bool,
 }
 
 /// Adds a compartment cavity (`createGridfinityBinBodyCutout` without scoop): a rounded rectangle
@@ -73,12 +76,12 @@ pub struct CavityInput<'a> {
 pub fn cavity(plan: &mut Plan, input: &CavityInput) -> Value {
     let (scope, name) = (input.scope, input.name);
     let sketch = format!("{scope} {name} sketch");
-    let depth = input.top - &Dim::length(BIN_COMPARTMENT_BOTTOM_THICKNESS);
+    let depth = input.depth.clone().unwrap_or_else(|| input.top - &Dim::length(BIN_COMPARTMENT_BOTTOM_THICKNESS));
     // A floor fillet taller than the cavity (a bin one unit high) has no wall to end on. Fusion
     // then rounds the floor up to the top edge of the wall: the round is tangent to the floor and
     // ends on that edge. The same round comes from a cavity as much wider as the round is in from
     // the wall at the top, made taller to give the fillet its wall, its part above the top cut off.
-    let (grow, extension) = if input.radius - depth.value > -1e-9 {
+    let (grow, extension) = if input.bottom_fillet && input.radius - depth.value > -1e-9 {
         let r = input.radius;
         let h = depth.value;
         (r - (r * r - (r - h) * (r - h)).sqrt(), Some(r - h + 0.5))
@@ -99,7 +102,10 @@ pub fn cavity(plan: &mut Plan, input: &CavityInput) -> Value {
     let body = reply_ref(&format!("{name} extrude"), "/created_bodies/0");
     // The floor edge: a point on the middle of the back bottom edge; its tangent chain is the
     // whole floor outline.
-    let floor_z = BIN_COMPARTMENT_BOTTOM_THICKNESS;
+    let floor_z = input.top.value - depth.value;
+    if !input.bottom_fillet {
+        return body;
+    }
     plan.push(
         format!("{name} bottom fillet"),
         "solid.fillet",
@@ -144,7 +150,7 @@ mod tests {
         let mut plan = Plan::default();
         let (x, w) = (Dim::length(1.2), Dim::parameter("w", 39.1));
         let top = Dim::parameter("top", 16.0);
-        cavity(&mut plan, &CavityInput { scope: "gfBin1", name: "Compartment cavity", x: &x, y: &x, width: &w, length: &w, top: &top, radius: 2.55 });
+        cavity(&mut plan, &CavityInput { scope: "gfBin1", name: "Compartment cavity", x: &x, y: &x, width: &w, length: &w, top: &top, radius: 2.55, depth: None, bottom_fillet: true });
         assert_eq!(plan.commands(), ["sketch.create", "sketch.rectangle.rounded", "sketch.finish", "solid.extrude", "solid.fillet"]);
         assert_eq!(plan.steps[3].args["distance"], "top - 1 mm");
         assert_eq!(plan.steps[4].args["edges"], json!([[20.75, 40.3, 1.0]]));
@@ -155,7 +161,7 @@ mod tests {
         let mut plan = Plan::default();
         let (x, w) = (Dim::length(1.2), Dim::parameter("w", 39.1));
         let top = Dim::parameter("top", 2.0);
-        cavity(&mut plan, &CavityInput { scope: "gfBin1", name: "Compartment cavity", x: &x, y: &x, width: &w, length: &w, top: &top, radius: 2.55 });
+        cavity(&mut plan, &CavityInput { scope: "gfBin1", name: "Compartment cavity", x: &x, y: &x, width: &w, length: &w, top: &top, radius: 2.55, depth: None, bottom_fillet: true });
         assert_eq!(plan.steps[3].args["distance2"], "2.05 mm");
         let trim = plan.steps.last().unwrap();
         assert_eq!(trim.args["operation"], "cut");

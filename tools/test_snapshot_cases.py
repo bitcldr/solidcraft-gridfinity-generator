@@ -28,6 +28,17 @@ class FoldParameters(unittest.TestCase):
             sc.fold_parameters({}, {"gfBin1_wall": 1})
 
 
+class PluginSettings(unittest.TestCase):
+    def test_a_shown_layout_becomes_text(self):
+        pockets = [{"x": 0, "y": 0, "width": 2, "length": 1, "depth": None}, {"x": 2, "y": 0, "width": 1, "length": 2, "depth": 10.0}]
+        params = sc.plugin_settings({"binWidth": 3, "showCompartmentsLayout": True, "compartmentPockets": pockets})
+        self.assertEqual(params, {"binWidth": 3, "compartmentPockets": "0,0,2,1; 2,0,1,2,10"})
+
+    def test_a_hidden_layout_is_dropped(self):
+        params = sc.plugin_settings({"showCompartmentsLayout": False, "compartmentPockets": [{"x": 0, "y": 0, "width": 2, "length": 1}]})
+        self.assertEqual(params, {})
+
+
 class Creases(unittest.TestCase):
     def test_tall_hollow_bins_crease(self):
         self.assertTrue(sc.makes_creases({"binHeight": 10}))

@@ -3,6 +3,7 @@
 
 pub mod bin;
 pub mod body;
+pub mod compartments;
 pub mod consts;
 pub mod dim;
 pub mod foot;

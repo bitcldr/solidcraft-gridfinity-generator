@@ -36,6 +36,11 @@ pub struct BinInput {
     pub has_lip_notches: bool,
     pub is_shell_rounded: bool,
     pub holes: super::holes::Holes,
+    pub compartments_x: u32,
+    pub compartments_y: u32,
+    pub compartment_pockets: Vec<super::compartments::Pocket>,
+    /// How far tabs and dividers are below the bin top.
+    pub tab_top_offset: f64,
 }
 
 impl Default for BinInput {
@@ -59,6 +64,10 @@ impl Default for BinInput {
             has_lip_notches: false,
             is_shell_rounded: true,
             holes: super::holes::Holes { screws: false, screw_diameter: 3.0, magnets: false, magnet_tabs: false, magnet_diameter: 6.5, magnet_depth: 2.4 },
+            compartments_x: 1,
+            compartments_y: 1,
+            compartment_pockets: vec![],
+            tab_top_offset: 0.5,
         }
     }
 }
@@ -69,6 +78,13 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
+    fn text(&self, key: &str, default: &str) -> Result<String, PlanError> {
+        match self.params.get(key) {
+            None | Some(Value::Null) => Ok(default.to_string()),
+            Some(v) => v.as_str().map(String::from).ok_or_else(|| PlanError::invalid(key, format!("must be text, got {v}"))),
+        }
+    }
+
     fn choice<T: Copy>(&self, key: &str, default: T, options: &[(&str, T)]) -> Result<T, PlanError> {
         match self.params.get(key) {
             None | Some(Value::Null) => Ok(default),
@@ -104,6 +120,13 @@ fn at_least(field: &str, value: f64, min: f64) -> Result<f64, PlanError> {
         return Err(PlanError::invalid(field, format!("must be at least {min}, got {value}")));
     }
     Ok(value)
+}
+
+fn count(field: &str, value: f64) -> Result<u32, PlanError> {
+    if value < 1.0 || value.fract() != 0.0 || value > 64.0 {
+        return Err(PlanError::invalid(field, format!("must be a whole number from 1 to 64, got {value}")));
+    }
+    Ok(value as u32)
 }
 
 fn positive(field: &str, value: f64) -> Result<f64, PlanError> {
@@ -155,6 +178,10 @@ impl BinInput {
                 magnet_diameter: positive("magnetCutoutDiameter", r.number("magnetCutoutDiameter", d.holes.magnet_diameter)?)?,
                 magnet_depth: positive("magnetCutoutDepth", r.number("magnetCutoutDepth", d.holes.magnet_depth)?)?,
             },
+            compartments_x: count("compartmentsX", r.number("compartmentsX", d.compartments_x as f64)?)?,
+            compartments_y: count("compartmentsY", r.number("compartmentsY", d.compartments_y as f64)?)?,
+            compartment_pockets: super::compartments::parse_pockets(&r.text("compartmentPockets", "")?)?,
+            tab_top_offset: at_least("tabTopOffset", r.number("tabTopOffset", d.tab_top_offset)?, 0.0)?,
         };
         if input.bin_type == BinType::Shelled && input.generate_base && input.wall_thickness >= super::shell::MAX_SHELL_WALL {
             return Err(PlanError::invalid("wallThickness", format!("a shelled bin with feet takes walls thinner than {} mm", super::shell::MAX_SHELL_WALL)));
@@ -298,6 +325,7 @@ mod schema_tests {
                 Value::Number(n) => json!(n.as_f64().unwrap() + 1.0),
                 Value::String(s) if s == "Hollow" => json!("Solid"),
                 Value::String(s) if s == "Light" => json!("Full"),
+                Value::String(s) if s.is_empty() => json!("0,0,1,1,5"),
                 other => panic!("no change for {key}: {other}"),
             };
             assert_ne!(BinInput::parse(&Value::Object(changed)).ok(), Some(BinInput::default()), "{key} is not read");

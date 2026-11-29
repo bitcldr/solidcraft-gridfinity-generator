@@ -128,6 +128,23 @@ class CaseError(Exception):
     pass
 
 
+def plugin_settings(settings):
+    """Fusion settings as the plugin takes them: a custom compartment layout is text, used only
+    when Fusion shows it."""
+    params = dict(settings)
+    pockets = params.pop("compartmentPockets", None)
+    show = params.pop("showCompartmentsLayout", False)
+    if pockets and show:
+        items = []
+        for p in pockets:
+            item = f"{p['x']},{p['y']},{p['width']},{p['length']}"
+            if p.get("depth") is not None:
+                item += f",{p['depth']:g}"
+            items.append(item)
+        params["compartmentPockets"] = "; ".join(items)
+    return params
+
+
 def fold_parameters(settings, parameters):
     """The settings with each changed user parameter put in the setting it stands for."""
     params = dict(settings)
@@ -165,7 +182,7 @@ def make_case(name, fusion):
         raise CaseError(f"{name} is in neither list; add it to IN_SCOPE or OUT_OF_SCOPE")
     source = json.loads((fusion / "tests" / "e2e" / "cases" / f"{name}.json").read_text())
     fingerprint = json.loads((fusion / "tests" / "e2e" / "snapshots" / name / "fingerprint.json").read_text())
-    params = fold_parameters(source["settings"], source.get("parameters", {}))
+    params = fold_parameters(plugin_settings(source["settings"]), source.get("parameters", {}))
     if source["generator"] == "bin" and makes_creases(params):
         raise CaseError(f"{name} would make creases, which v1 leaves out")
     bodies = expected_bodies(fingerprint)
@@ -190,7 +207,7 @@ def make_scenario(name, fusion):
         raise CaseError(f"{name} changes no parameters")
     fingerprint = json.loads((fusion / "tests" / "e2e" / "snapshots" / name / "fingerprint.json").read_text())
     tolerance = TOLERANCE.get(name, (DEFAULT_TOLERANCE, None))[0]
-    steps = [{"plugin": source["generator"], "params": source["settings"]}]
+    steps = [{"plugin": source["generator"], "params": plugin_settings(source["settings"])}]
     for parameter, value in parameters.items():
         unit = "" if parameter.endswith("_heightU") else " mm"
         steps.append({"command": "parameters.change", "params": {"name": parameter, "expression": f"{value:g}{unit}"}})

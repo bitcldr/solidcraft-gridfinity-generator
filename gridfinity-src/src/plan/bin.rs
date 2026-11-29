@@ -2,6 +2,7 @@
 
 use super::body::{BodyInput, CavityInput, body_block, body_top_height, cavity, cavity_corner_radius};
 use super::input::BinType;
+use super::compartments::{Pocket, is_uniform, normalize};
 use super::lip::{LipInput, LipType, has_lip_bottom_chamfer, lip, lip_support};
 use super::pockets::{PocketInput, cut_wall_junction_pockets};
 use super::consts::{BIN_COMPARTMENT_BOTTOM_THICKNESS, BIN_CORNER_FILLET_RADIUS, format_size};
@@ -31,6 +32,66 @@ pub fn bin_name(input: &BinInput) -> String {
         input.bin_height.trunc(),
         if input.is_half_grid { " half grid" } else { "" }
     )
+}
+
+/// The cavities of a hollow bin's compartments, and the cut that lowers the dividers. Returns
+/// references to the bodies to cut from the bin body.
+fn compartment_cavities(plan: &mut Plan, prefix: &str, input: &BinInput, width: &Dim, length: &Dim, top: &Dim, corner_radius: f64) -> Vec<serde_json::Value> {
+    let wall = Dim::length(input.wall_thickness);
+    let (nx, ny) = (input.compartments_x, input.compartments_y);
+    let min = wall.clone();
+    let max_x = width - &wall;
+    let max_y = length - &wall;
+    let unit_x = &(&(&max_x - &min) - &(&wall * (nx - 1) as f64)) / nx as f64;
+    let unit_y = &(&(&max_y - &min) - &(&wall * (ny - 1) as f64)) / ny as f64;
+    let radius = cavity_corner_radius(corner_radius, input.wall_thickness);
+    let full_depth = top - &Dim::length(BIN_COMPARTMENT_BOTTOM_THICKNESS);
+    let pockets = normalize(&input.compartment_pockets, nx, ny);
+    let place = |p: &Pocket| {
+        let x = &min + &(&(&unit_x + &wall) * p.x as f64);
+        let y = &min + &(&(&unit_y + &wall) * p.y as f64);
+        let w = &(&unit_x * p.width as f64) + &(&wall * (p.width - 1) as f64);
+        let l = &(&unit_y * p.length as f64) + &(&wall * (p.length - 1) as f64);
+        (x, y, w, l)
+    };
+    let mut cuts = vec![];
+    let uniform = is_uniform(&pockets);
+    let built: Vec<&Pocket> = if uniform { pockets.iter().take(1).collect() } else { pockets.iter().collect() };
+    for (i, p) in built.iter().enumerate() {
+        let name = if built.len() == 1 { "Compartment cavity".to_string() } else { format!("Compartment {} cavity", i + 1) };
+        let (x, y, w, l) = place(p);
+        // Full depth compartments keep their floor, shallower ones keep their depth from the top.
+        let depth = p.depth.filter(|d| *d < full_depth.value).map(Dim::length);
+        cuts.push(cavity(plan, &CavityInput { scope: prefix, name: &name, x: &x, y: &y, width: &w, length: &l, top, radius, depth, bottom_fillet: true }));
+    }
+    if uniform && pockets.len() > 1 {
+        let spacing_x = &unit_x + &wall;
+        let spacing_y = &unit_y + &wall;
+        plan.push(
+            "compartments pattern",
+            "solid.pattern.rectangular",
+            json!({"bodies": [cuts[0].clone()], "dir1": [1, 0, 0], "count1": nx, "spacing1": spacing_x.length_expr(), "dir2": [0, 1, 0], "count2": ny, "spacing2": spacing_y.length_expr(), "name": format!("{prefix} Compartment cavities pattern")}),
+        );
+        cuts.push(super::reply_ref("compartments pattern", "/created_bodies"));
+    }
+    // Dividers are lowered as far as the tabs.
+    if pockets.len() > 1 && input.tab_top_offset > 0.0 {
+        let w = width - &(&wall * 2.0);
+        let l = &(length - &wall) - &min;
+        cuts.push(cavity(plan, &CavityInput {
+            scope: prefix,
+            name: "Compartments top clearance",
+            x: &min,
+            y: &min,
+            width: &w,
+            length: &l,
+            top,
+            radius,
+            depth: Some(Dim::length(input.tab_top_offset)),
+            bottom_fillet: false,
+        }));
+    }
+    cuts
 }
 
 /// `existing` is the names of the design's parameters, from `parameters.list`.
@@ -118,20 +179,8 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             }
         }
         if input.bin_type == BinType::Hollow {
-            let wall = Dim::length(input.wall_thickness);
-            let cavity_width = &size_x - &(&wall * 2.0);
-            let cavity_length = &size_y - &(&wall * 2.0);
-            let compartment = cavity(&mut plan, &CavityInput {
-                scope: &prefix,
-                name: "Compartment cavity",
-                x: &wall,
-                y: &wall,
-                width: &cavity_width,
-                length: &cavity_length,
-                top: &top,
-                radius: cavity_corner_radius(corner_radius, input.wall_thickness),
-            });
-            plan.push("cavities cut", "solid.combine", json!({"target": body, "tools": [compartment], "operation": "cut", "name": format!("{prefix} Bin body cutouts cut")}));
+            let cuts = compartment_cavities(&mut plan, &prefix, input, &size_x, &size_y, &top, corner_radius);
+            plan.push("cavities cut", "solid.combine", json!({"target": body, "tools": flatten_targets(cuts), "operation": "cut", "name": format!("{prefix} Bin body cutouts cut")}));
         }
         // A shelled bin is shelled once its feet and pockets are in; its lip joins after that.
         if let (false, Some(lip)) = (is_shelled, &lip_body) {
@@ -255,6 +304,25 @@ mod tests {
         let bin = plan_bin(&input, &[]);
         assert!(!bin.plan.steps.iter().any(|s| s.name.starts_with("Outer clearance trim")));
         assert!(!bin.plan.steps.iter().any(|s| s.name == "body and feet join"));
+    }
+
+    #[test]
+    fn uniform_compartments_are_one_cavity_patterned() {
+        let input = BinInput::parse(&json!({"binWidth": 2, "binLength": 1, "compartmentsX": 2})).unwrap();
+        let bin = plan_bin(&input, &[]);
+        let pattern = bin.plan.steps.iter().find(|s| s.name == "compartments pattern").unwrap();
+        assert_eq!(pattern.args["count1"], 2);
+        assert!(bin.plan.steps.iter().any(|s| s.name == "Compartments top clearance extrude"));
+        assert!(!bin.plan.steps.iter().any(|s| s.name == "Compartments top clearance bottom fillet"));
+    }
+
+    #[test]
+    fn merged_compartments_are_built_one_by_one() {
+        let input = BinInput::parse(&json!({"binWidth": 3, "binLength": 2, "compartmentsX": 3, "compartmentsY": 2, "compartmentPockets": "0,0,2,1; 2,0,1,2,10"})).unwrap();
+        let bin = plan_bin(&input, &[]);
+        assert!(bin.plan.steps.iter().any(|s| s.name == "Compartment 4 cavity extrude"));
+        let shallow = bin.plan.steps.iter().find(|s| s.name == "Compartment 4 cavity extrude").unwrap();
+        assert_eq!(shallow.args["distance"], "10 mm");
     }
 
     #[test]

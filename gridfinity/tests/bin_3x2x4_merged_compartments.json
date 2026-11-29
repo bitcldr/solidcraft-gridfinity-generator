@@ -1,0 +1,37 @@
+{
+  "description": "3x2x4 bin with a 3x2 compartment grid, two merged pockets, one of them 10 mm shallower. From FusionGridfinityGenerator tests/e2e/snapshots/bin_3x2x4_merged_compartments.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 3,
+    "binLength": 2,
+    "binHeight": 4,
+    "compartmentsX": 3,
+    "compartmentsY": 2,
+    "compartmentPockets": "0,0,2,1; 2,0,1,2,10"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 2x3x4",
+          "volume_mm3": 113238.829184,
+          "area_mm2": 49839.698255,
+          "bbox": {
+            "min": [
+              -0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              125.5,
+              83.5,
+              26.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}
