@@ -5,6 +5,13 @@ use super::PlanError;
 use super::consts::{BASE_UNIT_MIN, HEIGHT_UNIT_MIN};
 use serde_json::{Map, Value};
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum BinType {
+    Hollow,
+    Shelled,
+    Solid,
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub struct BinInput {
     pub base_width: f64,
@@ -20,6 +27,8 @@ pub struct BinInput {
     pub is_half_grid: bool,
     pub generate_base: bool,
     pub generate_body: bool,
+    pub bin_type: BinType,
+    pub has_lip: bool,
 }
 
 impl Default for BinInput {
@@ -35,6 +44,8 @@ impl Default for BinInput {
             is_half_grid: false,
             generate_base: true,
             generate_body: true,
+            bin_type: BinType::Hollow,
+            has_lip: true,
         }
     }
 }
@@ -45,6 +56,18 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
+    fn choice<T: Copy>(&self, key: &str, default: T, options: &[(&str, T)]) -> Result<T, PlanError> {
+        match self.params.get(key) {
+            None | Some(Value::Null) => Ok(default),
+            Some(v) => {
+                let names: Vec<&str> = options.iter().map(|(n, _)| *n).collect();
+                v.as_str()
+                    .and_then(|s| options.iter().find(|(n, _)| *n == s).map(|(_, t)| *t))
+                    .ok_or_else(|| PlanError::invalid(key, format!("must be one of {}, got {v}", names.join(", "))))
+            }
+        }
+    }
+
     fn boolean(&self, key: &str, default: bool) -> Result<bool, PlanError> {
         match self.params.get(key) {
             None | Some(Value::Null) => Ok(default),
@@ -97,6 +120,8 @@ impl BinInput {
             is_half_grid: r.boolean("isHalfGrid", d.is_half_grid)?,
             generate_base: r.boolean("generateBase", d.generate_base)?,
             generate_body: r.boolean("generateBody", d.generate_body)?,
+            bin_type: r.choice("binType", d.bin_type, &[("Hollow", BinType::Hollow), ("Shelled", BinType::Shelled), ("Solid", BinType::Solid)])?,
+            has_lip: r.boolean("hasLip", d.has_lip)?,
         };
         if !input.generate_base && !input.generate_body {
             return Err(PlanError::invalid("generateBody", "a bin needs its base, its body or both"));
@@ -171,7 +196,59 @@ mod tests {
     }
 
     #[test]
+    fn bin_type_is_a_choice() {
+        assert_eq!(BinInput::parse(&json!({"binType": "Solid"})).unwrap().bin_type, BinType::Solid);
+        assert_eq!(field_of(BinInput::parse(&json!({"binType": "Round"})).unwrap_err()), "binType");
+    }
+
+    #[test]
     fn non_object_params_are_refused() {
         assert_eq!(field_of(BinInput::parse(&json!([1])).unwrap_err()), "params");
+    }
+}
+
+#[cfg(test)]
+mod schema_tests {
+    use super::*;
+    use serde_json::json;
+
+    /// The bin entry's input schema, with `$ref`s to the top-level `$defs` resolved.
+    fn bin_schema_defaults() -> Map<String, Value> {
+        let manifest: Value = serde_json::from_str(include_str!("../../../gridfinity/plugin.json")).unwrap();
+        let entry = manifest["runtime"]["entries"].as_array().unwrap().iter().find(|e| e["name"] == "bin").unwrap();
+        let mut defaults = Map::new();
+        for (key, property) in entry["input_schema"]["properties"].as_object().unwrap() {
+            let mut property = property.clone();
+            if let Some(name) = property.get("$ref").and_then(Value::as_str).and_then(|r| r.strip_prefix("#/$defs/")) {
+                let mut resolved = manifest["$defs"][name].clone();
+                for (k, v) in property.as_object().unwrap() {
+                    resolved[k] = v.clone();
+                }
+                property = resolved;
+            }
+            if let Some(default) = property.get("default") {
+                defaults.insert(key.clone(), default.clone());
+            }
+        }
+        defaults
+    }
+
+    #[test]
+    fn schema_defaults_equal_the_rust_defaults() {
+        let defaults = bin_schema_defaults();
+        assert!(!defaults.is_empty());
+        // Parsing the schema defaults gives the Rust defaults: every default is read, and agrees.
+        assert_eq!(BinInput::parse(&Value::Object(defaults.clone())).unwrap(), BinInput::default());
+        // And each schema default changes the input when it is changed, so none is ignored.
+        for key in defaults.keys() {
+            let mut changed = defaults.clone();
+            changed[key] = match &defaults[key] {
+                Value::Bool(b) => json!(!b),
+                Value::Number(n) => json!(n.as_f64().unwrap() + 1.0),
+                Value::String(s) if s == "Hollow" => json!("Solid"),
+                other => panic!("no change for {key}: {other}"),
+            };
+            assert_ne!(BinInput::parse(&Value::Object(changed)).ok(), Some(BinInput::default()), "{key} is not read");
+        }
     }
 }

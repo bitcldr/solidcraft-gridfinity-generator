@@ -1,17 +1,25 @@
 //! The bin plan: parameters, component, feet and body, in the Fusion add-in's order (`binBuilder.py`).
 
-use super::consts::BIN_CORNER_FILLET_RADIUS;
+use super::body::{BodyInput, body_block};
+use super::consts::{BIN_CORNER_FILLET_RADIUS, format_size};
 use super::dim::Dim;
-use super::foot::{FootGrid, cut_outside_rounded_rectangle, foot_grid};
+use super::foot::{FootGrid, cut_outside_rounded_rectangle, flatten_targets, foot_grid};
 use super::grid::feet_per_unit;
 use super::input::BinInput;
 use super::params::{BIN_BASE_NAME, BIN_OWN_NAMES, bin_parameters, next_free_prefix};
 use super::Plan;
 use serde_json::json;
+#[cfg(test)]
+use super::reply_ref;
 
 pub struct BinPlan {
     pub prefix: String,
     pub plan: Plan,
+}
+
+/// "Gridfinity bin 1x2x3": length, width and height, as the Fusion add-in names it.
+pub fn bin_name(input: &BinInput) -> String {
+    format!("Gridfinity bin {}x{}x{}", format_size(input.bin_length), format_size(input.bin_width), format_size(input.bin_height))
 }
 
 /// `existing` is the names of the design's parameters, from `parameters.list`.
@@ -21,7 +29,8 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     let (parameters, dims) = bin_parameters(&prefix, input.base_width, input.base_length, height);
     let mut plan = Plan::default();
     parameters.add_to(&mut plan);
-    plan.push("component", "component.create", json!({"name": format!("Gridfinity bin {prefix}")}));
+    // Under the design root, not under whatever component is active.
+    plan.push("component", "component.create", json!({"name": format!("Gridfinity bin {prefix}"), "parent": 0}));
 
     let per_unit = feet_per_unit(input.is_half_grid) as f64;
     let (cell_width, cell_length) = if input.is_half_grid {
@@ -38,23 +47,48 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         rows: input.bin_length * per_unit,
     };
 
-    let mut bodies = vec![];
+    let clearance = Dim::length(input.xy_clearance * 2.0);
+    let size_x = &grid.cell_width * grid.columns - &clearance;
+    let size_y = &grid.cell_length * grid.rows - &clearance;
+    let corner_radius = BIN_CORNER_FILLET_RADIUS - input.xy_clearance;
+
+    let mut feet = vec![];
     if input.generate_base {
-        bodies = foot_grid(&mut plan, &grid);
+        feet = foot_grid(&mut plan, &grid);
     }
+    let mut trim_targets = feet.clone();
+    let mut bin_body = None;
     if let (true, Some(height_u), Some(height_unit)) = (input.generate_body, &dims.height_u, &dims.height_unit) {
-        // Temporary body until the body task replaces it.
-        let length = &dims.base_width * input.bin_width;
-        let width = &dims.base_length * input.bin_length;
-        let height = height_unit * height_u;
-        plan.push("body", "solid.box", json!({"length": length.length_expr(), "width": width.length_expr(), "height": height.length_expr()}));
+        let body = body_block(&mut plan, &BodyInput {
+            scope: &prefix,
+            name: bin_name(input),
+            width: size_x.clone(),
+            length: size_y.clone(),
+            height_u,
+            height_unit,
+            corner_radius,
+        });
+        if input.generate_base {
+            // Merge everything before the clearance trim, so the trim only has to name the body.
+            plan.push(
+                "body and feet join",
+                "solid.combine",
+                json!({"target": body, "tools": flatten_targets(feet), "operation": "join", "name": format!("{prefix} Bin body and feet join")}),
+            );
+        }
+        trim_targets = vec![body.clone()];
+        bin_body = Some(body);
     }
-    if input.generate_base && !input.generate_body {
-        let clearance = Dim::length(input.xy_clearance * 2.0);
-        let size_x = &grid.cell_width * grid.columns - &clearance;
-        let size_y = &grid.cell_length * grid.rows - &clearance;
-        cut_outside_rounded_rectangle(&mut plan, &prefix, "Outer clearance trim", &size_x, &size_y, BIN_CORNER_FILLET_RADIUS - input.xy_clearance, bodies);
+    if input.generate_base {
+        // A body alone is built inside the clearance already, so it has nothing to trim.
+        cut_outside_rounded_rectangle(&mut plan, &prefix, "Outer clearance trim", &size_x, &size_y, corner_radius, trim_targets);
     }
+    if let Some(body) = bin_body {
+        // An extrude whose body name is taken calls the body "Body1"; a rename gives "name (2)".
+        // The list form gives a taken name a number; the single form refuses it.
+        plan.push("body rename", "body.rename", json!({"bodies": [body], "name": bin_name(input)}));
+    }
+    plan.push("activate root", "component.activate", json!({"component": 0}));
     BinPlan { prefix, plan }
 }
 
@@ -85,7 +119,33 @@ mod tests {
         let trim = bin.plan.steps.iter().find(|s| s.name == "Outer clearance trim outline").unwrap();
         assert_eq!(trim.args["p1"], json!(["(gfBin1_baseWidth * 2) - 0.5 mm", "(gfBin1_baseLength * 1) - 0.5 mm"]));
         assert_eq!(trim.args["radius"], "3.75 mm");
-        assert_eq!(bin.plan.steps.last().unwrap().command, "solid.extrude");
+        assert_eq!(bin.plan.steps.last().unwrap().command, "component.activate");
+        assert_eq!(bin.plan.steps[2].args["parent"], 0);
+    }
+
+    #[test]
+    fn a_bin_with_base_and_body_joins_then_trims_the_body() {
+        let input = BinInput::parse(&json!({"binWidth": 1, "binLength": 1, "binHeight": 2, "binType": "Solid", "hasLip": false})).unwrap();
+        let bin = plan_bin(&input, &[]);
+        let join = bin.plan.steps.iter().find(|s| s.command == "solid.combine").unwrap();
+        assert_eq!(join.args["target"], reply_ref("body", "/created_bodies/0"));
+        let trim = bin.plan.steps.iter().find(|s| s.name == "Outer clearance trim").unwrap();
+        assert_eq!(trim.args["targets"], json!([reply_ref("body", "/created_bodies/0")]));
+        assert_eq!(bin.plan.commands()[bin.plan.steps.len() - 2..], ["body.rename", "component.activate"]);
+    }
+
+    #[test]
+    fn a_body_alone_is_not_trimmed() {
+        let input = BinInput::parse(&json!({"generateBase": false})).unwrap();
+        let bin = plan_bin(&input, &[]);
+        assert!(!bin.plan.steps.iter().any(|s| s.name.starts_with("Outer clearance trim")));
+        assert!(!bin.plan.commands().contains(&"solid.combine"));
+    }
+
+    #[test]
+    fn bins_are_named_length_first() {
+        let input = BinInput::parse(&json!({"binWidth": 2, "binLength": 1, "binHeight": 3})).unwrap();
+        assert_eq!(bin_name(&input), "Gridfinity bin 1x2x3");
     }
 
     #[test]

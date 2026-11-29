@@ -2,6 +2,7 @@
 //! SolidCraft, so `cargo test` covers it.
 
 pub mod bin;
+pub mod body;
 pub mod consts;
 pub mod dim;
 pub mod foot;

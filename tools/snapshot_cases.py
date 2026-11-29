@@ -1,0 +1,213 @@
+"""Writes SolidCraft plugin test cases from the Fusion add-in's snapshot tests.
+
+Each Fusion case is tests/e2e/cases/<case>.json (the settings that differ from the defaults, and
+the user parameters changed after the build) and tests/e2e/snapshots/<case>/fingerprint.json
+(volume, area and bounding box of each body). This script writes gridfinity/tests/<case>.json:
+
+- params: the settings, with the parameters folded in (gfBin1_baseWidth: 40 becomes baseWidth: 40;
+  the Fusion test run found the same body both ways)
+- expect.model: per body, in body order, the volume, the area and the bounding box, and the body
+  name where it is unique
+- expect.tolerance: 1e-5, or the value in TOLERANCE with its reason
+
+Usage: python3 tools/snapshot_cases.py [--fusion DIR] CASE...   (or --all for every in-scope case)
+"""
+
+import argparse
+import json
+import pathlib
+import sys
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+DEFAULT_FUSION = ROOT.parent / "FusionGridfinityGenerator"
+DEFAULT_TOLERANCE = 1e-5
+
+# Fusion cases the plugin covers. Every Fusion case is in exactly one of the two lists.
+IN_SCOPE = {
+    "baseplate_2x2_light",
+    "baseplate_2x2_light_params_base_40x50",
+    "baseplate_2x2_skeletonized_padding",
+    "baseplate_2x2_skeletonized_padding_connection_holes",
+    "baseplate_3x2_full",
+    "bin_1_5x2_5x3_half_grid",
+    "bin_1_5x2_5x3_half_grid_params_base_40",
+    "bin_1_5x2_5x3_half_size",
+    "bin_1x1x1_lowest",
+    "bin_1x1x1_scoop",
+    "bin_1x1x2_solid_no_lip",
+    "bin_1x1x3_40mm_6mm_units",
+    "bin_1x1x3_params_base_40x50",
+    "bin_1x1x3_params_height_unit_10",
+    "bin_1x1x3_plain",
+    "bin_1x1x3_units_40x50_5mm",
+    "bin_1x4x2_plain",
+    "bin_2x1x1_lip_full_lowest",
+    "bin_2x1x3_body_only",
+    "bin_2x1x3_clearance_0_1",
+    "bin_2x1x3_clearance_0_5",
+    "bin_2x1x3_deep_magnets_screws_no_grooves",
+    "bin_2x1x3_holes_large",
+    "bin_2x1x3_holes_small",
+    "bin_2x1x3_label_icon_text_embossed",
+    "bin_2x1x3_label_text_engraved",
+    "bin_2x1x3_lip_full",
+    "bin_2x1x3_lip_full_untrimmed_shelled_notches",
+    "bin_2x1x3_lip_untrimmed",
+    "bin_2x1x3_magnets",
+    "bin_2x1x3_magnets_pull_tabs",
+    "bin_2x1x3_magnets_pull_tabs_screws_grooves",
+    "bin_2x1x3_magnets_screws_grooves",
+    "bin_2x1x3_screws",
+    "bin_2x1x3_shelled_notches",
+    "bin_2x1x3_wall_0_4",
+    "bin_2x1x3_wall_1_9",
+    "bin_2x1x3_wall_2_15",
+    "bin_2x1x3_wall_3",
+    "bin_2x1x3_wall_3_scoop_compartments",
+    "bin_2x1x4_hollow_tab_open_sides",
+    "bin_2x1x4_tab_top_offset_2",
+    "bin_2x2x4_lip_full_scoop_tab",
+    "bin_2x2x4_scoop_radius_10",
+    "bin_2x3x5_features",
+    "bin_2x3x5_features_params_all",
+    "bin_3x1x3_tab_shallow_flat",
+    "bin_3x2x4_compartments_tab_top_offset_1",
+    "bin_3x2x4_merged_compartments",
+    "bin_3x2x6_tab_steep_tilted",
+    "bin_4x3x3_compartments_4x3",
+}
+
+# Fusion cases v1 leaves out, with the reason.
+OUT_OF_SCOPE = {
+    "baseplate_fill_area_pieces": "fill-area bed splitting",
+    "bin_1_5x2x6_shape_half_grid_shelled_lip_full": "custom shape",
+    "bin_1x4x10_creases": "wall creases",
+    "bin_1x4x10_creases_tuned": "wall creases",
+    "bin_2_5x2_5x3_l_shape_half_size": "custom shape",
+    "bin_2x1x3_centered_joint_origins": "joint origins",
+    "bin_2x1_base_only": "hand-written: the Fusion fingerprint lists one foot twice",
+    "bin_2x2x3_l_shape_half_grid": "custom shape",
+    "bin_3x2x3_t_shape_shelled": "custom shape",
+    "bin_3x3x4_l_shape": "custom shape",
+    "bin_3x3x4_l_shape_lip_full": "custom shape",
+    "bin_3x3x4_l_shape_lip_notches": "custom shape",
+    "bin_3x3x4_l_shape_params_base_50": "custom shape",
+    "bin_3x3x4_l_shape_wall_1_9": "custom shape",
+    "bin_3x3x4_l_shape_wall_3": "custom shape",
+}
+
+# Cases that need another tolerance, with the reason.
+TOLERANCE = {}
+
+# The user parameters a case may change after the build, by the setting each stands for.
+PARAMETER_FIELDS = {
+    "baseWidth": "baseWidth",
+    "baseLength": "baseLength",
+    "heightUnit": "heightUnit",
+    "heightU": "binHeight",
+    "label": "labelText",
+    "paddingLeft": "paddingLeft",
+    "paddingTop": "paddingTop",
+    "paddingRight": "paddingRight",
+    "paddingBottom": "paddingBottom",
+}
+
+# Defaults that matter for the crease check, from lib/defaultSettings.py.
+CREASE_DEFAULTS = {"hasCreases": True, "creaseMinHeight": 10, "binType": "Hollow", "generateBody": True}
+
+
+class CaseError(Exception):
+    pass
+
+
+def fold_parameters(settings, parameters):
+    """The settings with each changed user parameter put in the setting it stands for."""
+    params = dict(settings)
+    for name, value in parameters.items():
+        field = PARAMETER_FIELDS.get(name.split("_", 1)[1] if "_" in name else name)
+        if field is None:
+            raise CaseError(f"unknown parameter {name}")
+        params[field] = value
+    return params
+
+
+def makes_creases(params):
+    """Whether Fusion would fold the walls of this bin, which v1 does not do."""
+    s = dict(CREASE_DEFAULTS, **params)
+    hollow = s["binType"] in ("Hollow", "Shelled")
+    return bool(s["hasCreases"] and hollow and s["generateBody"] and s.get("binHeight", 5) >= s["creaseMinHeight"])
+
+
+def expected_bodies(fingerprint):
+    bodies = fingerprint["bodies"]
+    names = [b["name"] for b in bodies]
+    out = []
+    for b in bodies:
+        body = {"volume_mm3": b["volume"], "area_mm2": b["area"], "bbox": {"min": b["bboxMin"], "max": b["bboxMax"]}}
+        if names.count(b["name"]) == 1:
+            body = {"name": b["name"], **body}
+        out.append(body)
+    return out
+
+
+def make_case(name, fusion):
+    if name in OUT_OF_SCOPE:
+        raise CaseError(f"{name} is out of scope: {OUT_OF_SCOPE[name]}")
+    if name not in IN_SCOPE:
+        raise CaseError(f"{name} is in neither list; add it to IN_SCOPE or OUT_OF_SCOPE")
+    source = json.loads((fusion / "tests" / "e2e" / "cases" / f"{name}.json").read_text())
+    fingerprint = json.loads((fusion / "tests" / "e2e" / "snapshots" / name / "fingerprint.json").read_text())
+    params = fold_parameters(source["settings"], source.get("parameters", {}))
+    if source["generator"] == "bin" and makes_creases(params):
+        raise CaseError(f"{name} would make creases, which v1 leaves out")
+    bodies = expected_bodies(fingerprint)
+    tolerance, reason = TOLERANCE.get(name, (DEFAULT_TOLERANCE, None))
+    description = f"{source.get('description', name)}. From FusionGridfinityGenerator tests/e2e/snapshots/{name}."
+    if reason:
+        description += f" Tolerance {tolerance}: {reason}."
+    return {
+        "description": description,
+        "entry": source["generator"],
+        "params": params,
+        "expect": {"model": {"body_count": len(bodies), "bodies": bodies}, "tolerance": tolerance},
+    }
+
+
+def check_lists(fusion):
+    """Every Fusion case is in exactly one list."""
+    cases = {p.stem for p in (fusion / "tests" / "e2e" / "cases").glob("*.json")}
+    both = IN_SCOPE & set(OUT_OF_SCOPE)
+    missing = cases - IN_SCOPE - set(OUT_OF_SCOPE)
+    unknown = (IN_SCOPE | set(OUT_OF_SCOPE)) - cases
+    problems = []
+    if both:
+        problems.append(f"in both lists: {sorted(both)}")
+    if missing:
+        problems.append(f"in neither list: {sorted(missing)}")
+    if unknown:
+        problems.append(f"not Fusion cases: {sorted(unknown)}")
+    if problems:
+        raise CaseError("; ".join(problems))
+
+
+def main(argv):
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--fusion", type=pathlib.Path, default=DEFAULT_FUSION)
+    parser.add_argument("--out", type=pathlib.Path, default=ROOT / "gridfinity" / "tests")
+    parser.add_argument("--all", action="store_true")
+    parser.add_argument("cases", nargs="*")
+    args = parser.parse_args(argv)
+    try:
+        check_lists(args.fusion)
+        for name in sorted(IN_SCOPE) if args.all else args.cases:
+            case = make_case(name, args.fusion)
+            (args.out / f"{name}.json").write_text(json.dumps(case, indent=2) + "\n")
+            print(f"wrote {name}")
+    except CaseError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

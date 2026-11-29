@@ -1,0 +1,15 @@
+{
+  "description": "A second bin of the same size in a design that already holds one leaves the first body unchanged and gets the name with (2)",
+  "steps": [
+    {"plugin": "bin", "params": {"binWidth": 1, "binLength": 1, "binHeight": 2, "binType": "Solid", "hasLip": false}},
+    {"plugin": "bin", "params": {"binWidth": 1, "binLength": 1, "binHeight": 2, "binType": "Solid", "hasLip": false}},
+    {"command": "inspect.measure", "params": {}}
+  ],
+  "expect": [
+    {"step": 2, "pointer": "/bodies/0/name", "equals": "Gridfinity bin 1x1x2"},
+    {"step": 2, "pointer": "/bodies/0/volume_mm3", "approx": 22683.726084, "tolerance": 1e-5},
+    {"step": 2, "pointer": "/bodies/1/name", "equals": "Gridfinity bin 1x1x2 (2)"},
+    {"step": 2, "pointer": "/bodies/1/volume_mm3", "approx": 22683.726084, "tolerance": 1e-5},
+    {"step": 2, "pointer": "/body_count", "equals": 2}
+  ]
+}

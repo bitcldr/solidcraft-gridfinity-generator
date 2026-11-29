@@ -4,16 +4,162 @@
   "version": "0.1.0",
   "description": "Generates parametric Gridfinity bins and baseplates.",
   "min_host_version": "0.51.0",
-  "capabilities": ["commands@0.2"],
+  "capabilities": [
+    "commands@0.2"
+  ],
   "runtime": {
     "module": "gridfinity.wasm",
-    "commands": ["parameters.list", "parameters.add", "component.create", "sketch.create", "sketch.rectangle.rounded", "sketch.rectangle.two_point", "sketch.finish", "solid.extrude", "solid.pattern.rectangular", "solid.box"],
-    "entries": [{
-      "name": "bin",
-      "effect": "edit",
-      "input_schema": {"type": "object", "properties": {}},
-      "slots": [{"kind": "ribbon", "name": "Model"}]
-    }],
-    "limits": {"fuel": 10000000000, "memory_mib": 64, "deadline_ms": 20000}
+    "commands": [
+      "parameters.list",
+      "parameters.add",
+      "component.create",
+      "sketch.create",
+      "sketch.rectangle.rounded",
+      "sketch.rectangle.two_point",
+      "sketch.finish",
+      "solid.extrude",
+      "solid.pattern.rectangular",
+      "solid.combine",
+      "body.rename",
+      "component.activate"
+    ],
+    "entries": [
+      {
+        "name": "bin",
+        "effect": "edit",
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "properties": {
+            "binWidth": {
+              "type": "number",
+              "title": "Width",
+              "description": "Along X, in bases, whole or half",
+              "default": 2,
+              "minimum": 0.5,
+              "multipleOf": 0.5,
+              "x-solidcraft-section": "Size"
+            },
+            "binLength": {
+              "type": "number",
+              "title": "Length",
+              "description": "Along Y, in bases, whole or half",
+              "default": 3,
+              "minimum": 0.5,
+              "multipleOf": 0.5
+            },
+            "binHeight": {
+              "type": "number",
+              "title": "Height",
+              "description": "In height units, without the base",
+              "default": 5,
+              "minimum": 1
+            },
+            "isHalfGrid": {
+              "type": "boolean",
+              "title": "Half grid",
+              "description": "Stand the bin on half size feet, so it can sit half a base off the grid",
+              "default": false
+            },
+            "baseWidth": {
+              "$ref": "#/$defs/baseWidth",
+              "x-solidcraft-section": "Grid"
+            },
+            "baseLength": {
+              "$ref": "#/$defs/baseLength"
+            },
+            "heightUnit": {
+              "type": "number",
+              "title": "Height unit",
+              "default": 7,
+              "minimum": 5,
+              "unit": "mm"
+            },
+            "xyClearance": {
+              "$ref": "#/$defs/xyClearance"
+            },
+            "binType": {
+              "type": "string",
+              "title": "Type",
+              "default": "Hollow",
+              "x-solidcraft-section": "Body",
+              "oneOf": [
+                {
+                  "const": "Hollow",
+                  "title": "Hollow"
+                },
+                {
+                  "const": "Shelled",
+                  "title": "Shelled",
+                  "description": "Constant wall thickness, less filament"
+                },
+                {
+                  "const": "Solid",
+                  "title": "Solid",
+                  "description": "A start for a custom tool bin"
+                }
+              ]
+            },
+            "hasLip": {
+              "type": "boolean",
+              "title": "Lip",
+              "description": "A stacking lip on top",
+              "default": true
+            },
+            "generateBase": {
+              "type": "boolean",
+              "title": "Base",
+              "description": "Make the feet",
+              "default": true
+            },
+            "generateBody": {
+              "type": "boolean",
+              "title": "Body",
+              "description": "Make the body above the feet",
+              "default": true
+            }
+          }
+        },
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Model"
+          }
+        ]
+      }
+    ],
+    "limits": {
+      "fuel": 10000000000,
+      "memory_mib": 64,
+      "deadline_ms": 20000
+    }
+  },
+  "$defs": {
+    "baseWidth": {
+      "type": "number",
+      "title": "Base width unit",
+      "description": "Size of one grid cell along X",
+      "default": 42,
+      "minimum": 10,
+      "unit": "mm"
+    },
+    "baseLength": {
+      "type": "number",
+      "title": "Base length unit",
+      "description": "Size of one grid cell along Y",
+      "default": 42,
+      "minimum": 10,
+      "unit": "mm"
+    },
+    "xyClearance": {
+      "type": "number",
+      "title": "XY clearance",
+      "description": "Gap left on each side, so the part fits into its neighbours",
+      "default": 0.25,
+      "minimum": 0,
+      "maximum": 1,
+      "unit": "mm"
+    }
   }
 }

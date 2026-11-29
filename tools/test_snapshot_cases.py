@@ -1,0 +1,82 @@
+import json
+import pathlib
+import sys
+import tempfile
+import unittest
+
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import snapshot_cases as sc  # noqa: E402
+
+
+def fusion_tree(root, name, case, fingerprint):
+    (root / "tests" / "e2e" / "cases").mkdir(parents=True, exist_ok=True)
+    (root / "tests" / "e2e" / "snapshots" / name).mkdir(parents=True, exist_ok=True)
+    (root / "tests" / "e2e" / "cases" / f"{name}.json").write_text(json.dumps(case))
+    (root / "tests" / "e2e" / "snapshots" / name / "fingerprint.json").write_text(json.dumps(fingerprint))
+
+
+BODY = {"name": "Gridfinity bin 1x1x3", "volume": 100.5, "area": 50.25, "bboxMin": [0, 0, -5], "bboxMax": [41.5, 41.5, 16]}
+
+
+class FoldParameters(unittest.TestCase):
+    def test_parameters_replace_their_settings(self):
+        params = sc.fold_parameters({"binWidth": 1}, {"gfBin1_baseWidth": 40.0, "gfBin1_heightU": 4})
+        self.assertEqual(params, {"binWidth": 1, "baseWidth": 40.0, "binHeight": 4})
+
+    def test_unknown_parameter_fails(self):
+        with self.assertRaises(sc.CaseError):
+            sc.fold_parameters({}, {"gfBin1_wall": 1})
+
+
+class Creases(unittest.TestCase):
+    def test_tall_hollow_bins_crease(self):
+        self.assertTrue(sc.makes_creases({"binHeight": 10}))
+
+    def test_low_or_solid_bins_do_not(self):
+        self.assertFalse(sc.makes_creases({"binHeight": 5}))
+        self.assertFalse(sc.makes_creases({"binHeight": 10, "binType": "Solid"}))
+        self.assertFalse(sc.makes_creases({"binHeight": 10, "hasCreases": False}))
+
+
+class ExpectedBodies(unittest.TestCase):
+    def test_unique_names_are_kept(self):
+        [body] = sc.expected_bodies({"bodies": [BODY]})
+        self.assertEqual(body, {"name": "Gridfinity bin 1x1x3", "volume_mm3": 100.5, "area_mm2": 50.25, "bbox": {"min": [0, 0, -5], "max": [41.5, 41.5, 16]}})
+
+    def test_repeated_names_are_left_out(self):
+        bodies = sc.expected_bodies({"bodies": [dict(BODY, name="Foot"), dict(BODY, name="Foot")]})
+        self.assertNotIn("name", bodies[0])
+
+
+class MakeCase(unittest.TestCase):
+    def test_writes_params_and_expectations(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            fusion_tree(root, "bin_1x1x3_plain", {"description": "Plain", "generator": "bin", "settings": {"binWidth": 1}}, {"bodies": [BODY]})
+            case = sc.make_case("bin_1x1x3_plain", root)
+        self.assertEqual(case["entry"], "bin")
+        self.assertEqual(case["params"], {"binWidth": 1})
+        self.assertEqual(case["expect"]["tolerance"], 1e-5)
+        self.assertEqual(case["expect"]["model"]["body_count"], 1)
+
+    def test_out_of_scope_case_fails(self):
+        with self.assertRaises(sc.CaseError):
+            sc.make_case("bin_1x4x10_creases", pathlib.Path("/nonexistent"))
+
+    def test_unlisted_case_fails(self):
+        with self.assertRaises(sc.CaseError):
+            sc.make_case("bin_new_case", pathlib.Path("/nonexistent"))
+
+
+class Lists(unittest.TestCase):
+    def test_lists_do_not_overlap(self):
+        self.assertFalse(sc.IN_SCOPE & set(sc.OUT_OF_SCOPE))
+
+    def test_every_fusion_case_is_listed(self):
+        if not (sc.DEFAULT_FUSION / "tests" / "e2e" / "cases").is_dir():
+            self.skipTest("Fusion add-in not checked out next to this repository")
+        sc.check_lists(sc.DEFAULT_FUSION)
+
+
+if __name__ == "__main__":
+    unittest.main()
