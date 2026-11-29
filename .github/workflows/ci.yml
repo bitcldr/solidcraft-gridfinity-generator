@@ -12,7 +12,7 @@ jobs:
     env:
       SOLIDCRAFT_VERSION: 0.51.2
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - name: Rust with the WebAssembly target
         uses: dtolnay/rust-toolchain@stable
@@ -26,11 +26,12 @@ jobs:
 
       - name: Arial, for the label cases
         run: |
-          echo "ttf-mscorefonts-installer msttcorefonts/accept-mscorefonts-eula select true" | sudo debconf-set-selections
+          echo "ttf-mscorefonts-installer msttcorefonts/accept-mscorefonts-eula boolean true" | sudo debconf-set-selections
           sudo apt-get update
-          sudo apt-get install -y ttf-mscorefonts-installer fontconfig
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y ttf-mscorefonts-installer fontconfig
           fc-cache -f
-          fc-match Arial
+          # Stop here when Arial is missing: fontconfig falls back to another family quietly.
+          fc-match Arial | tee /dev/stderr | grep -q '"Arial"'
 
       - name: solidcraft-cli
         env:
