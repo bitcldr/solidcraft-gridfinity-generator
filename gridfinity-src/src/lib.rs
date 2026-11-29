@@ -6,7 +6,7 @@ mod component {
     wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
 
     use crate::exec::{Runner, execute};
-    use crate::plan::{Plan, PlanError, bin::plan_bin, input::BinInput, params::names_from_list};
+    use crate::plan::{Plan, PlanError, baseplate::{BaseplateInput, plan_baseplate}, bin::plan_bin, input::BinInput, params::names_from_list};
     use craft::plugin::commands;
     use craft::plugin::types::{CommandFailure, FieldFailure, PluginError};
     use exports::craft::plugin::entry::Guest;
@@ -63,6 +63,12 @@ mod component {
                     let bin = plan_bin(&input, &parameter_names()?);
                     let commands = run_plan(&bin.plan, 2)?;
                     Ok(json!({"prefix": bin.prefix, "commands": commands}).to_string())
+                }
+                "baseplate" => {
+                    let input = BaseplateInput::parse(&params).map_err(to_error)?;
+                    let plate = plan_baseplate(&input, &parameter_names()?);
+                    let commands = run_plan(&plate.plan, 1)?;
+                    Ok(json!({"prefix": plate.prefix, "commands": commands}).to_string())
                 }
                 _ => Err(to_error(PlanError::invalid("entry", format!("no entry `{entry}`")))),
             }

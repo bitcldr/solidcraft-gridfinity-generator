@@ -1,0 +1,433 @@
+//! Baseplates (port of `baseplateGenerator.createBaseplateBodies` and `baseplateBuilder.py`, grid
+//! units sizing).
+//!
+//! One cell is a box cut by a socket, the shape of a bin foot grown by the clearance. The cell is
+//! patterned over the grid and the copies joined, which is cheaper than cutting a plate with a
+//! socket per cell. The plate outline then trims the outer cells and rounds the corners. A full
+//! plate is thicker below the sockets and has magnet sockets and countersunk screw holes in it;
+//! a light plate is only the walls between the sockets.
+
+use super::consts::{BIN_BASE_HEIGHT, BIN_CORNER_FILLET_RADIUS, BIN_MAGNET_SOCKET_CHAMFER, DIMENSION_SCREW_HOLES_OFFSET};
+use super::dim::{Dim, format_number, pick};
+use super::foot::{FootShape, cut_outside_rounded_rectangle_at, flatten_targets, foot_body};
+use super::holes::cylinder;
+use super::input::{Reader, at_least, parse_object, positive};
+use super::params::{BASEPLATE_BASE_NAME, BASEPLATE_OWN_NAMES, baseplate_parameters, next_free_prefix};
+use super::{Plan, PlanError, reply_ref};
+use serde_json::{Value, json};
+
+/// How far a countersunk screw head sits below the plate bottom before its cone starts.
+const SCREW_HEAD_CUTOUT_OFFSET_HEIGHT: f64 = 0.5;
+/// The chamfer around the plate's bottom outline.
+const BOTTOM_CHAMFER: f64 = 0.5;
+/// Fusion chamfers the bottom outline edges no further than this from the plate's length along Y.
+const BOTTOM_CHAMFER_LENGTH_TOLERANCE: f64 = BIN_CORNER_FILLET_RADIUS * 3.0;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum PlateType {
+    /// Only the walls between the sockets.
+    Light,
+    /// Solid below the sockets, with magnet sockets and screw holes.
+    Full,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct BaseplateInput {
+    pub base_width: f64,
+    pub base_length: f64,
+    pub xy_clearance: f64,
+    /// Cells along X and Y.
+    pub plate_width: u32,
+    pub plate_length: u32,
+    pub plate_type: PlateType,
+    pub has_magnet_sockets: bool,
+    pub magnet_socket_size: f64,
+    pub magnet_socket_depth: f64,
+    pub has_screw_holes: bool,
+    pub screw_hole_size: f64,
+    pub screw_head_size: f64,
+    /// How much thicker than a light plate a full plate is.
+    pub extra_bottom_thickness: f64,
+    /// How far the plate top stays below the top of the sockets, so bins sit on their feet.
+    pub vertical_clearance: f64,
+    /// How far the plate edge stops short of the outer cell border.
+    pub plate_edge_clearance: f64,
+    /// Holes along the edges, to screw plates side by side together: skeletonized plates only.
+    pub has_connection_holes: bool,
+    pub connection_hole_size: f64,
+}
+
+impl Default for BaseplateInput {
+    fn default() -> Self {
+        BaseplateInput {
+            base_width: 42.0,
+            base_length: 42.0,
+            xy_clearance: 0.25,
+            plate_width: 2,
+            plate_length: 3,
+            plate_type: PlateType::Light,
+            has_magnet_sockets: true,
+            magnet_socket_size: 6.5,
+            magnet_socket_depth: 2.4,
+            has_screw_holes: true,
+            screw_hole_size: 3.2,
+            screw_head_size: 6.0,
+            extra_bottom_thickness: 6.4,
+            vertical_clearance: 0.5,
+            plate_edge_clearance: 0.05,
+            has_connection_holes: false,
+            connection_hole_size: 3.2,
+        }
+    }
+}
+
+/// A plate size in cells: a whole number from 1 to 100, as the Fusion dialog takes it.
+fn cells(field: &str, value: f64) -> Result<u32, PlanError> {
+    if value < 1.0 || value.fract() != 0.0 || value > 100.0 {
+        return Err(PlanError::invalid(field, format!("must be a whole number from 1 to 100, got {value}")));
+    }
+    Ok(value as u32)
+}
+
+impl BaseplateInput {
+    pub fn parse(params: &Value) -> Result<BaseplateInput, PlanError> {
+        use super::consts::BASE_UNIT_MIN;
+        let r = Reader { params: parse_object(params)? };
+        let d = BaseplateInput::default();
+        let input = BaseplateInput {
+            base_width: at_least("baseWidth", r.number("baseWidth", d.base_width)?, BASE_UNIT_MIN)?,
+            base_length: at_least("baseLength", r.number("baseLength", d.base_length)?, BASE_UNIT_MIN)?,
+            xy_clearance: at_least("xyClearance", r.number("xyClearance", d.xy_clearance)?, 0.0)?,
+            plate_width: cells("plateWidth", r.number("plateWidth", d.plate_width as f64)?)?,
+            plate_length: cells("plateLength", r.number("plateLength", d.plate_length as f64)?)?,
+            plate_type: r.choice("plateType", d.plate_type, &[("Light", PlateType::Light), ("Full", PlateType::Full)])?,
+            has_magnet_sockets: r.boolean("hasMagnetSockets", d.has_magnet_sockets)?,
+            magnet_socket_size: positive("magnetSocketSize", r.number("magnetSocketSize", d.magnet_socket_size)?)?,
+            magnet_socket_depth: positive("magnetSocketDepth", r.number("magnetSocketDepth", d.magnet_socket_depth)?)?,
+            has_screw_holes: r.boolean("hasScrewHoles", d.has_screw_holes)?,
+            screw_hole_size: positive("screwHoleSize", r.number("screwHoleSize", d.screw_hole_size)?)?,
+            screw_head_size: positive("screwHeadSize", r.number("screwHeadSize", d.screw_head_size)?)?,
+            extra_bottom_thickness: positive("extraBottomThickness", r.number("extraBottomThickness", d.extra_bottom_thickness)?)?,
+            vertical_clearance: at_least("verticalClearance", r.number("verticalClearance", d.vertical_clearance)?, 0.0)?,
+            plate_edge_clearance: at_least("plateEdgeClearance", r.number("plateEdgeClearance", d.plate_edge_clearance)?, 0.0)?,
+            has_connection_holes: r.boolean("hasConnectionHoles", d.has_connection_holes)?,
+            connection_hole_size: positive("connectionHoleSize", r.number("connectionHoleSize", d.connection_hole_size)?)?,
+        };
+        if input.xy_clearance * 2.0 >= input.base_width.min(input.base_length) {
+            return Err(PlanError::invalid("xyClearance", "leaves no room for the sockets"));
+        }
+        if input.has_extended_bottom() && input.has_magnet_sockets && input.magnet_socket_depth >= input.extra_bottom_thickness {
+            return Err(PlanError::invalid("magnetSocketDepth", format!("must be less than the extra bottom thickness, {} mm", input.extra_bottom_thickness)));
+        }
+        if input.has_extended_bottom() && input.has_screw_holes && input.screw_head_size <= input.screw_hole_size {
+            return Err(PlanError::invalid("screwHeadSize", "must be more than the screw hole size"));
+        }
+        if input.has_extended_bottom() && input.has_screw_holes && input.screw_head_height() >= input.extra_bottom_thickness {
+            return Err(PlanError::invalid("screwHeadSize", "the countersink is deeper than the extra bottom thickness"));
+        }
+        Ok(input)
+    }
+
+    /// A full plate goes on below the sockets.
+    pub fn has_extended_bottom(&self) -> bool {
+        self.plate_type != PlateType::Light
+    }
+
+    /// From the plate bottom to the top of the countersink cone.
+    fn screw_head_height(&self) -> f64 {
+        SCREW_HEAD_CUTOUT_OFFSET_HEIGHT + (self.screw_head_size - self.screw_hole_size) / 2.0
+    }
+
+    /// How deep the cells go, from the socket top.
+    pub fn grid_height(&self) -> f64 {
+        BIN_BASE_HEIGHT + if self.has_extended_bottom() { self.extra_bottom_thickness } else { 0.0 }
+    }
+}
+
+/// The body and component name, as Fusion names it: rows first, then columns.
+pub fn baseplate_name(input: &BaseplateInput) -> String {
+    format!("Gridfinity baseplate {}x{}", input.plate_length, input.plate_width)
+}
+
+pub struct BaseplatePlan {
+    pub prefix: String,
+    pub plan: Plan,
+}
+
+/// The hole cutters in the first corner of the socket, joined into one body: a magnet socket with
+/// a chamfered mouth, and a screw hole through the bottom, countersunk from below.
+fn hole_cutters(plan: &mut Plan, scope: &str, input: &BaseplateInput) -> Vec<Value> {
+    let c = DIMENSION_SCREW_HOLES_OFFSET - input.xy_clearance;
+    let center = [c, c];
+    let floor = -BIN_BASE_HEIGHT;
+    let bottom = -input.grid_height();
+    let mut cutters = vec![];
+    if input.has_magnet_sockets {
+        let r = input.magnet_socket_size / 2.0;
+        cutters.push(cylinder(plan, scope, "Plate magnet socket", center, r, floor, -input.magnet_socket_depth));
+        // As wide as the chamfered mouth, from above the floor down to the chamfer's depth,
+        // chamfered at the bottom in to the socket.
+        let m = BIN_MAGNET_SOCKET_CHAMFER;
+        let mouth = cylinder(plan, scope, "Plate magnet socket mouth", center, r + m, floor + m, -m * 2.0);
+        plan.push(
+            "Plate magnet socket chamfer",
+            "solid.chamfer",
+            json!({"edges": [[c + r + m, c, floor - m]], "body": mouth, "distance": format!("{} mm", format_number(m)), "name": format!("{scope} Plate magnet socket chamfer")}),
+        );
+        cutters.push(mouth);
+    }
+    if input.has_screw_holes {
+        cutters.push(cylinder(plan, scope, "Plate screw hole", center, input.screw_hole_size / 2.0, floor, bottom - floor));
+        let head_r = input.screw_head_size / 2.0;
+        let head_h = input.screw_head_height();
+        let head = cylinder(plan, scope, "Plate screw head", center, head_r, bottom, head_h);
+        plan.push(
+            "Plate screw head chamfer",
+            "solid.chamfer",
+            json!({
+                "edges": [[c + head_r, c, bottom + head_h]], "body": head,
+                "distance": format!("{} mm", format_number((input.screw_head_size - input.screw_hole_size) / 2.0)), "name": format!("{scope} Plate screw head chamfer"),
+            }),
+        );
+        cutters.push(head);
+    }
+    cutters
+}
+
+/// The edges of the bottom outline Fusion chamfers: the straight ones about as long as the plate is
+/// along Y, which a plate much wider than long leaves out along X. Points on them, for picks.
+fn bottom_chamfer_edges(min: [f64; 2], max: [f64; 2], radius: f64, z: f64) -> Vec<[f64; 3]> {
+    let (width, length) = (max[0] - min[0], max[1] - min[1]);
+    let near = |edge: f64| (edge - length).abs() <= BOTTOM_CHAMFER_LENGTH_TOLERANCE;
+    let (mid_x, mid_y) = ((min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0);
+    let mut edges = vec![];
+    if near(length - radius * 2.0) {
+        edges.push([min[0], mid_y, z]);
+        edges.push([max[0], mid_y, z]);
+    }
+    if near(width - radius * 2.0) {
+        edges.push([mid_x, min[1], z]);
+        edges.push([mid_x, max[1], z]);
+    }
+    edges
+}
+
+pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplatePlan {
+    let prefix = next_free_prefix(BASEPLATE_BASE_NAME, &BASEPLATE_OWN_NAMES, existing);
+    let scope = prefix.as_str();
+    let (parameters, dims) = baseplate_parameters(&prefix, input.base_width, input.base_length, None);
+    let mut plan = Plan::default();
+    parameters.add_to(&mut plan);
+    plan.anchor = Some(dims.base_width.expression.clone());
+    let name = baseplate_name(input);
+    plan.push("component", "component.create", json!({"name": name, "parent": 0}));
+
+    let (w, l) = (&dims.base_width, &dims.base_length);
+    let c = input.xy_clearance;
+    let clearance = Dim::length(c);
+
+    // The socket: a bin foot grown by the clearance all round, its top on the XY plane.
+    let grow = Dim::length(c * 2.0);
+    let socket_start = Dim::length(-c * 2.0);
+    let socket = foot_body(&mut plan, &FootShape {
+        scope,
+        name: "Socket",
+        x: &socket_start,
+        y: &socket_start,
+        width: &(w + &grow),
+        length: &(l + &grow),
+        z_top: None,
+        radius: BIN_CORNER_FILLET_RADIUS + c,
+        bottom_chamfer: true,
+    });
+    if input.has_extended_bottom() {
+        let cutters = hole_cutters(&mut plan, scope, input);
+        if !cutters.is_empty() {
+            let offset = Dim::length(DIMENSION_SCREW_HOLES_OFFSET * 2.0);
+            plan.push(
+                "Plate holes pattern",
+                "solid.pattern.rectangular",
+                json!({
+                    "bodies": cutters, "dir1": [1, 0, 0], "count1": 2, "spacing1": (w - &offset).length_expr(),
+                    "dir2": [0, 1, 0], "count2": 2, "spacing2": (l - &offset).length_expr(), "name": format!("{scope} Plate holes pattern"),
+                }),
+            );
+            let mut tools = cutters;
+            tools.push(reply_ref("Plate holes pattern", "/created_bodies"));
+            plan.push(
+                "Socket bottom cutouts join",
+                "solid.combine",
+                json!({"target": socket, "tools": flatten_targets(tools), "operation": "join", "name": format!("{scope} Socket bottom cutouts join")}),
+            );
+        }
+    }
+
+    // One cell, from the top clearance down to the plate bottom, cut by the socket.
+    let grid_height = input.grid_height();
+    let grid_top = -input.vertical_clearance.max(0.0);
+    let cell_sketch = format!("{scope} Socket cell sketch");
+    plan.push("Socket cell sketch", "sketch.create", json!({"plane": "XY", "offset": format!("{} mm", format_number(grid_top)), "name": cell_sketch}));
+    let cell_start = Dim::length(-c);
+    plan.push(
+        "Socket cell outline",
+        "sketch.rectangle.two_point",
+        json!({"p0": [cell_start.length_expr(), cell_start.length_expr()], "p1": [(w - &clearance).length_expr(), (l - &clearance).length_expr()]}),
+    );
+    plan.push("Socket cell sketch finish", "sketch.finish", json!({}));
+    plan.push(
+        "Socket cell",
+        "solid.extrude",
+        json!({
+            "sketch": cell_sketch, "distance": format!("{} mm", format_number(grid_height + grid_top)), "direction": "negative",
+            "operation": "new", "name": format!("{scope} Socket cell"), "body_name": name,
+        }),
+    );
+    let plate = reply_ref("Socket cell", "/created_bodies/0");
+    plan.push("Socket cell cut", "solid.combine", json!({"target": plate, "tools": [socket], "operation": "cut", "name": format!("{scope} Socket cell cut")}));
+    if input.plate_width * input.plate_length > 1 {
+        plan.push(
+            "Socket cell grid",
+            "solid.pattern.rectangular",
+            json!({
+                "bodies": [plate], "dir1": [1, 0, 0], "count1": input.plate_width, "spacing1": w.length_expr(),
+                "dir2": [0, 1, 0], "count2": input.plate_length, "spacing2": l.length_expr(), "name": format!("{scope} Socket cell grid"),
+            }),
+        );
+        plan.push(
+            "Socket cells join",
+            "solid.combine",
+            json!({"target": plate, "tools": flatten_targets(vec![reply_ref("Socket cell grid", "/created_bodies")]), "operation": "join", "name": format!("{scope} Socket cells join")}),
+        );
+    }
+
+    // The plate edge is the edge clearance short of the outer cell borders.
+    let edge = Dim::length(input.plate_edge_clearance);
+    let min = &cell_start + &edge;
+    let max_x = &(&(w * input.plate_width as f64) - &clearance) - &edge;
+    let max_y = &(&(l * input.plate_length as f64) - &clearance) - &edge;
+    let radius = BIN_CORNER_FILLET_RADIUS - c;
+    cut_outside_rounded_rectangle_at(&mut plan, scope, "Plate outline trim", [&min, &min, &max_x, &max_y], radius, vec![plate.clone()]);
+
+    let edges = bottom_chamfer_edges([min.value, min.value], [max_x.value, max_y.value], radius, -grid_height);
+    if !edges.is_empty() {
+        let picks: Vec<Value> = edges.into_iter().map(pick).collect();
+        plan.push(
+            "Plate bottom chamfer",
+            "solid.chamfer",
+            json!({"edges": picks, "body": plate, "distance": format!("{} mm", format_number(BOTTOM_CHAMFER)), "name": format!("{scope} Plate bottom chamfer")}),
+        );
+    }
+    plan.push("body rename", "body.rename", json!({"bodies": [plate], "name": name}));
+    plan.push("activate root", "component.activate", json!({"component": 0}));
+    BaseplatePlan { prefix, plan }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn field_of(err: PlanError) -> String {
+        match err {
+            PlanError::InvalidInput { field, .. } => field,
+            other => panic!("expected invalid input, got {other:?}"),
+        }
+    }
+
+    fn plan_for(params: Value) -> Plan {
+        plan_baseplate(&BaseplateInput::parse(&params).unwrap(), &[]).plan
+    }
+
+    fn step<'a>(plan: &'a Plan, name: &str) -> &'a super::super::Step {
+        plan.steps.iter().find(|s| s.name == name).unwrap_or_else(|| panic!("no step {name}"))
+    }
+
+    #[test]
+    fn schema_defaults_equal_the_rust_defaults() {
+        let defaults = super::super::input::schema_tests::schema_defaults("baseplate");
+        assert_eq!(BaseplateInput::parse(&Value::Object(defaults.clone())).unwrap(), BaseplateInput::default());
+        // Each schema default is read: changing it changes the input.
+        for key in defaults.keys() {
+            let mut changed = defaults.clone();
+            changed[key] = match &defaults[key] {
+                Value::Bool(b) => json!(!b),
+                Value::Number(n) => json!(n.as_f64().unwrap() + 1.0),
+                Value::String(s) if s == "Light" => json!("Full"),
+                other => panic!("no change for {key}: {other}"),
+            };
+            assert_ne!(BaseplateInput::parse(&Value::Object(changed)).unwrap(), BaseplateInput::default(), "{key} is ignored");
+        }
+    }
+
+    #[test]
+    fn plate_sizes_are_whole_cells() {
+        assert_eq!(field_of(BaseplateInput::parse(&json!({"plateWidth": 1.5})).unwrap_err()), "plateWidth");
+        assert_eq!(field_of(BaseplateInput::parse(&json!({"plateLength": 0})).unwrap_err()), "plateLength");
+        assert_eq!(BaseplateInput::parse(&json!({"plateWidth": 3})).unwrap().plate_width, 3);
+    }
+
+    #[test]
+    fn holes_must_fit_a_full_plate() {
+        let full = |extra: Value| {
+            let mut params = json!({"plateType": "Full"});
+            params.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            BaseplateInput::parse(&params)
+        };
+        assert_eq!(field_of(full(json!({"magnetSocketDepth": 7})).unwrap_err()), "magnetSocketDepth");
+        assert_eq!(field_of(full(json!({"screwHeadSize": 3})).unwrap_err()), "screwHeadSize");
+        // A light plate has no holes, so their sizes do not matter.
+        assert!(BaseplateInput::parse(&json!({"magnetSocketDepth": 7})).is_ok());
+    }
+
+    #[test]
+    fn names_put_rows_first_like_fusion() {
+        let input = BaseplateInput::parse(&json!({"plateWidth": 3, "plateLength": 2})).unwrap();
+        assert_eq!(baseplate_name(&input), "Gridfinity baseplate 2x3");
+    }
+
+    #[test]
+    fn a_plate_takes_the_next_plate_prefix() {
+        let bin = plan_baseplate(&BaseplateInput::default(), &["gfPlate1_baseWidth".to_string(), "gfBin2_baseWidth".to_string()]);
+        assert_eq!(bin.prefix, "gfPlate2");
+        assert_eq!(bin.plan.commands()[..3], ["parameters.add", "parameters.add", "component.create"]);
+    }
+
+    #[test]
+    fn a_light_plate_is_one_cell_deep_without_holes() {
+        let plan = plan_for(json!({"plateWidth": 2, "plateLength": 2}));
+        assert!(!plan.steps.iter().any(|s| s.name.starts_with("Plate magnet") || s.name.starts_with("Plate screw")));
+        let cell = step(&plan, "Socket cell");
+        assert_eq!(cell.args["distance"], "4.5 mm");
+        assert_eq!(step(&plan, "Socket cell sketch").args["offset"], "-0.5 mm");
+        let grid = step(&plan, "Socket cell grid");
+        assert_eq!((grid.args["count1"].clone(), grid.args["count2"].clone()), (json!(2), json!(2)));
+    }
+
+    #[test]
+    fn a_full_plate_has_holes_in_every_socket_corner() {
+        let plan = plan_for(json!({"plateType": "Full", "plateWidth": 3, "plateLength": 2}));
+        assert_eq!(step(&plan, "Socket cell").args["distance"], "10.9 mm");
+        let holes = step(&plan, "Plate holes pattern");
+        assert_eq!(holes.args["bodies"].as_array().unwrap().len(), 4);
+        assert_eq!(holes.args["spacing1"], "gfPlate1_baseWidth - 16 mm");
+        assert_eq!(step(&plan, "Plate screw head").args["distance"], "1.9 mm");
+        assert_eq!(step(&plan, "Plate screw head chamfer").args["distance"], "1.4 mm");
+        assert!(plan.steps.iter().position(|s| s.name == "Socket bottom cutouts join") < plan.steps.iter().position(|s| s.name == "Socket cell cut"));
+    }
+
+    #[test]
+    fn the_outline_stops_the_edge_clearance_short_of_the_cells() {
+        let plan = plan_for(json!({"plateWidth": 2, "plateLength": 2}));
+        let outline = step(&plan, "Plate outline trim outline");
+        assert_eq!(outline.args["p1"], json!(["((gfPlate1_baseWidth * 2) - 0.25 mm) - 0.05 mm", "((gfPlate1_baseLength * 2) - 0.25 mm) - 0.05 mm"]));
+        assert_eq!(outline.args["radius"], "3.75 mm");
+    }
+
+    #[test]
+    fn the_bottom_chamfer_leaves_out_edges_far_longer_than_the_plate_along_y() {
+        // Square: all four sides.
+        assert_eq!(bottom_chamfer_edges([0.0, 0.0], [84.0, 84.0], 3.75, -5.0).len(), 4);
+        // 3 by 2 cells: only the sides along Y.
+        let edges = bottom_chamfer_edges([-0.2, -0.2], [125.7, 83.7], 3.75, -11.4);
+        assert_eq!(edges, vec![[-0.2, 41.75, -11.4], [125.7, 41.75, -11.4]]);
+    }
+}

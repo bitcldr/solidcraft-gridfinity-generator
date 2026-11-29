@@ -1,0 +1,36 @@
+{
+  "description": "Light 2x2 baseplate, base units changed to 40 by 50 mm. From FusionGridfinityGenerator tests/e2e/snapshots/baseplate_2x2_light_params_base_40x50.",
+  "entry": "baseplate",
+  "params": {
+    "plateLength": 2,
+    "hasMagnetSockets": false,
+    "hasScrewHoles": false,
+    "baseWidth": 40.0,
+    "baseLength": 50.0
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity baseplate 2x2",
+          "volume_mm3": 5527.730255,
+          "bbox": {
+            "min": [
+              -0.2,
+              -0.2,
+              -5.0
+            ],
+            "max": [
+              79.7,
+              99.7,
+              -0.5
+            ]
+          },
+          "area_mm2": 7281.263012
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

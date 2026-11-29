@@ -132,10 +132,19 @@ class CaseError(Exception):
     pass
 
 
+# Baseplate settings of the fill area sizing, which v1 leaves out, and their grid units value.
+FILL_AREA_SETTINGS = ("areaWidth", "areaLength", "bedWidth", "bedLength", "bedMargin", "alignmentX", "alignmentY", "useHalfCells")
+
+
 def plugin_settings(settings):
     """Fusion settings as the plugin takes them: a custom compartment layout is text, used only
-    when Fusion shows it."""
+    when Fusion shows it, and a baseplate is always sized in grid units."""
     params = dict(settings)
+    sizing = params.pop("sizingMode", "Grid units")
+    if sizing != "Grid units":
+        raise CaseError(f"sizing mode {sizing} is out of scope")
+    for key in FILL_AREA_SETTINGS:
+        params.pop(key, None)
     pockets = params.pop("compartmentPockets", None)
     show = params.pop("showCompartmentsLayout", False)
     if pockets and show:

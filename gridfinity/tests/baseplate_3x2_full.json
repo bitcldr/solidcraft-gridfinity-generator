@@ -1,0 +1,35 @@
+{
+  "description": "3x2 full baseplate with magnet sockets and screw holes, connection holes turned on but a full plate gets none. From FusionGridfinityGenerator tests/e2e/snapshots/baseplate_3x2_full.",
+  "entry": "baseplate",
+  "params": {
+    "plateWidth": 3,
+    "plateLength": 2,
+    "plateType": "Full",
+    "hasConnectionHoles": true
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity baseplate 2x3",
+          "volume_mm3": 72000.547156,
+          "bbox": {
+            "min": [
+              -0.2,
+              -0.2,
+              -11.4
+            ],
+            "max": [
+              125.7,
+              83.7,
+              -0.5
+            ]
+          },
+          "area_mm2": 29680.562236
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

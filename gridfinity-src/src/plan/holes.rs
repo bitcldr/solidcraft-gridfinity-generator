@@ -33,7 +33,7 @@ impl Holes {
 const BOTTOM: f64 = -BIN_BASE_HEIGHT;
 
 /// A cylinder standing on the plane `z0`, `height` up (negative: down), as a new body.
-fn cylinder(plan: &mut Plan, scope: &str, name: &str, center: [f64; 2], radius: f64, z0: f64, height: f64) -> Value {
+pub(crate) fn cylinder(plan: &mut Plan, scope: &str, name: &str, center: [f64; 2], radius: f64, z0: f64, height: f64) -> Value {
     let sketch = format!("{scope} {name} sketch");
     plan.push(format!("{name} sketch"), "sketch.create", json!({"plane": "XY", "offset": format!("{} mm", format_number(z0)), "name": sketch}));
     plan.push(

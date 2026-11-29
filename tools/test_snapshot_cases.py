@@ -38,6 +38,14 @@ class PluginSettings(unittest.TestCase):
         params = sc.plugin_settings({"showCompartmentsLayout": False, "compartmentPockets": [{"x": 0, "y": 0, "width": 2, "length": 1}]})
         self.assertEqual(params, {})
 
+    def test_a_grid_units_baseplate_drops_its_sizing(self):
+        params = sc.plugin_settings({"plateLength": 2, "sizingMode": "Grid units", "areaWidth": 400.0, "useHalfCells": True})
+        self.assertEqual(params, {"plateLength": 2})
+
+    def test_a_fill_area_baseplate_fails(self):
+        with self.assertRaises(sc.CaseError):
+            sc.plugin_settings({"sizingMode": "Fill area"})
+
 
 class Creases(unittest.TestCase):
     def test_tall_hollow_bins_crease(self):

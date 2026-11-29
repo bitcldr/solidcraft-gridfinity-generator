@@ -371,14 +371,14 @@ mod tests {
 }
 
 #[cfg(test)]
-mod schema_tests {
+pub(crate) mod schema_tests {
     use super::*;
     use serde_json::json;
 
-    /// The bin entry's input schema, with `$ref`s to the top-level `$defs` resolved.
-    fn bin_schema_defaults() -> Map<String, Value> {
+    /// The defaults of an entry's input schema, with `$ref`s to the top-level `$defs` resolved.
+    pub(crate) fn schema_defaults(entry: &str) -> Map<String, Value> {
         let manifest: Value = serde_json::from_str(include_str!("../../../gridfinity/plugin.json")).unwrap();
-        let entry = manifest["runtime"]["entries"].as_array().unwrap().iter().find(|e| e["name"] == "bin").unwrap();
+        let entry = manifest["runtime"]["entries"].as_array().unwrap().iter().find(|e| e["name"] == entry).unwrap();
         let mut defaults = Map::new();
         for (key, property) in entry["input_schema"]["properties"].as_object().unwrap() {
             let mut property = property.clone();
@@ -398,7 +398,7 @@ mod schema_tests {
 
     #[test]
     fn schema_defaults_equal_the_rust_defaults() {
-        let defaults = bin_schema_defaults();
+        let defaults = schema_defaults("bin");
         assert!(!defaults.is_empty());
         // Parsing the schema defaults gives the Rust defaults: every default is read, and agrees.
         assert_eq!(BinInput::parse(&Value::Object(defaults.clone())).unwrap(), BinInput::default());

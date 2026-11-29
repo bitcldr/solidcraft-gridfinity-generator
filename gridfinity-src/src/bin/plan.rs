@@ -5,6 +5,7 @@
 //! with earlier replies filled in) and prints what it sends.
 
 use gridfinity_src::plan::Plan;
+use gridfinity_src::plan::baseplate::{BaseplateInput, plan_baseplate};
 use gridfinity_src::plan::bin::plan_bin;
 use gridfinity_src::plan::input::BinInput;
 use serde_json::{Value, json};
@@ -14,6 +15,7 @@ fn plan_for(entry: &str, params: &str, names: &str) -> Plan {
     let existing: Vec<String> = serde_json::from_str(names).expect("names JSON");
     match entry {
         "bin" => plan_bin(&BinInput::parse(&params).expect("valid bin params"), &existing).plan,
+        "baseplate" => plan_baseplate(&BaseplateInput::parse(&params).expect("valid baseplate params"), &existing).plan,
         other => panic!("no entry {other}"),
     }
 }

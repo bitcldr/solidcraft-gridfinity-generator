@@ -1,0 +1,86 @@
+{
+  "description": "Light 2x2 baseplate, base units changed to 40 by 50 mm: built, then its parameters changed. From FusionGridfinityGenerator tests/e2e/snapshots/baseplate_2x2_light_params_base_40x50.",
+  "steps": [
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateLength": 2,
+        "hasMagnetSockets": false,
+        "hasScrewHoles": false
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfPlate1_baseWidth",
+        "expression": "40 mm"
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfPlate1_baseLength",
+        "expression": "50 mm"
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 3,
+      "pointer": "/body_count",
+      "equals": 1
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/volume_mm3",
+      "approx": 5527.730255,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/area_mm2",
+      "approx": 7281.263012,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/min/0",
+      "approx": -0.2,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/min/1",
+      "approx": -0.2,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/min/2",
+      "approx": -5.0,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/0",
+      "approx": 79.7,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/1",
+      "approx": 99.7,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/2",
+      "approx": -0.5,
+      "tolerance": 1e-05
+    }
+  ]
+}

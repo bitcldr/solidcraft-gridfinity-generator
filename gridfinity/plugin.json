@@ -544,6 +544,210 @@
             "name": "Model"
           }
         ]
+      },
+      {
+        "name": "baseplate",
+        "effect": "edit",
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Model"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "properties": {
+            "baseWidth": {
+              "$ref": "#/$defs/baseWidth",
+              "x-solidcraft-section": "Grid"
+            },
+            "baseLength": {
+              "$ref": "#/$defs/baseLength"
+            },
+            "xyClearance": {
+              "$ref": "#/$defs/xyClearance"
+            },
+            "plateWidth": {
+              "type": "integer",
+              "title": "Width",
+              "description": "Along X, in cells",
+              "default": 2,
+              "minimum": 1,
+              "maximum": 100,
+              "x-solidcraft-section": "Size"
+            },
+            "plateLength": {
+              "type": "integer",
+              "title": "Length",
+              "description": "Along Y, in cells",
+              "default": 3,
+              "minimum": 1,
+              "maximum": 100
+            },
+            "plateType": {
+              "type": "string",
+              "title": "Type",
+              "default": "Light",
+              "x-solidcraft-section": "Type",
+              "oneOf": [
+                {
+                  "const": "Light",
+                  "title": "Light",
+                  "description": "Only the walls between the sockets"
+                },
+                {
+                  "const": "Full",
+                  "title": "Full",
+                  "description": "Thicker, with magnet sockets and screw holes"
+                }
+              ]
+            },
+            "hasMagnetSockets": {
+              "type": "boolean",
+              "title": "Magnet sockets",
+              "default": true,
+              "x-solidcraft-enabled-when": {
+                "field": "plateType",
+                "eq": "Full"
+              }
+            },
+            "magnetSocketSize": {
+              "type": "number",
+              "title": "Magnet diameter",
+              "default": 6.5,
+              "minimum": 0.1,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "all": [
+                  {
+                    "field": "plateType",
+                    "eq": "Full"
+                  },
+                  {
+                    "field": "hasMagnetSockets",
+                    "eq": true
+                  }
+                ]
+              }
+            },
+            "magnetSocketDepth": {
+              "type": "number",
+              "title": "Magnet depth",
+              "default": 2.4,
+              "minimum": 0.1,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "all": [
+                  {
+                    "field": "plateType",
+                    "eq": "Full"
+                  },
+                  {
+                    "field": "hasMagnetSockets",
+                    "eq": true
+                  }
+                ]
+              }
+            },
+            "hasScrewHoles": {
+              "type": "boolean",
+              "title": "Screw holes",
+              "description": "Countersunk from below",
+              "default": true,
+              "x-solidcraft-enabled-when": {
+                "field": "plateType",
+                "eq": "Full"
+              }
+            },
+            "screwHoleSize": {
+              "type": "number",
+              "title": "Screw hole diameter",
+              "default": 3.2,
+              "minimum": 0.1,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "all": [
+                  {
+                    "field": "plateType",
+                    "eq": "Full"
+                  },
+                  {
+                    "field": "hasScrewHoles",
+                    "eq": true
+                  }
+                ]
+              }
+            },
+            "screwHeadSize": {
+              "type": "number",
+              "title": "Screw head diameter",
+              "default": 6,
+              "minimum": 0.1,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "all": [
+                  {
+                    "field": "plateType",
+                    "eq": "Full"
+                  },
+                  {
+                    "field": "hasScrewHoles",
+                    "eq": true
+                  }
+                ]
+              }
+            },
+            "hasConnectionHoles": {
+              "type": "boolean",
+              "title": "Connection holes",
+              "description": "Holes along the edges, to screw plates side by side together. Skeletonized plates only",
+              "default": false,
+              "x-solidcraft-section": "Connection"
+            },
+            "connectionHoleSize": {
+              "type": "number",
+              "title": "Connection hole diameter",
+              "default": 3.2,
+              "minimum": 0.1,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "hasConnectionHoles",
+                "eq": true
+              }
+            },
+            "extraBottomThickness": {
+              "type": "number",
+              "title": "Extra bottom thickness",
+              "description": "Below the sockets of a full plate",
+              "default": 6.4,
+              "minimum": 0.1,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "plateType",
+                "eq": "Full"
+              },
+              "x-solidcraft-section": "Advanced"
+            },
+            "verticalClearance": {
+              "type": "number",
+              "title": "Vertical clearance",
+              "description": "How far the plate top stays below the socket tops, so bins rest on their feet",
+              "default": 0.5,
+              "minimum": 0,
+              "unit": "mm"
+            },
+            "plateEdgeClearance": {
+              "type": "number",
+              "title": "Edge clearance",
+              "description": "How far the plate edge stops short of the outer cells, half the gap between plates side by side",
+              "default": 0.05,
+              "minimum": 0,
+              "unit": "mm"
+            }
+          }
+        }
       }
     ],
     "limits": {

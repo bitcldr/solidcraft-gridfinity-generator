@@ -1,6 +1,7 @@
 //! Pure planning: inputs to an ordered list of SolidCraft command steps. Nothing here calls
 //! SolidCraft, so `cargo test` covers it.
 
+pub mod baseplate;
 pub mod bin;
 pub mod body;
 pub mod compartments;
