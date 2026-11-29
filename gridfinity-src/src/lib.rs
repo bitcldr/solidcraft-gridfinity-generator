@@ -1,13 +1,14 @@
 pub mod exec;
 pub mod plan;
+pub mod settings;
 
 #[cfg(target_arch = "wasm32")]
 mod component {
-    wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
+    wit_bindgen::generate!({ path: "wit", world: "command-dialog-plugin" });
 
     use crate::exec::{Runner, execute};
     use crate::plan::{Plan, PlanError, baseplate::{BaseplateInput, plan_baseplate}, bin::plan_bin, input::BinInput, params::names_from_list, placement::{Kind, extents, owned_names}};
-    use craft::plugin::commands;
+    use craft::plugin::{commands, user_storage};
     use craft::plugin::types::{CommandFailure, FieldFailure, PluginError};
     use exports::craft::plugin::entry::Guest;
     use serde_json::{Value, json};
@@ -65,10 +66,33 @@ mod component {
 
     struct Plugin;
 
+    /// Saves a kept run's inputs, the dialog's next defaults. A preview saves nothing.
+    fn remember(entry: &str, params: &Value) -> Result<(), PluginError> {
+        user_storage::set(entry, &crate::settings::to_save(entry, params).to_string())
+    }
+
+    impl exports::craft::plugin::dialog_provider::Guest for Plugin {
+        fn update_fields(entry: String, _values: String) -> Result<String, PluginError> {
+            let saved = user_storage::get(&entry)?.and_then(|s| serde_json::from_str::<Value>(&s).ok());
+            Ok(crate::settings::hook_reply(&entry, saved.as_ref()).to_string())
+        }
+    }
+
     impl Guest for Plugin {
         fn execute(entry: String, params: String) -> Result<String, PluginError> {
             let params: Value = serde_json::from_str(&params).map_err(|e| to_error(PlanError::invalid("params", e.to_string())))?;
-            match entry.as_str() {
+            let reply = run_entry(&entry, &params)?;
+            if !is_preview()? {
+                remember(&entry, &params)?;
+            }
+            Ok(reply)
+        }
+    }
+
+    fn run_entry(entry: &str, params: &Value) -> Result<String, PluginError> {
+        let params = params.clone();
+        {
+            match entry {
                 "bin" => {
                     let (occupied, queries) = occupied(Kind::Bin)?;
                     let preview = is_preview()?;

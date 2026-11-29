@@ -30,3 +30,9 @@ tools/package.sh
 The Model tab then has a Gridfinity Generator group with two buttons, Bin and Baseplate. To update the plugin, run `tools/package.sh` again and install the new zip.
 
 The entry icons in `gridfinity/icons/` come from `tools/make_icons.py`. After you change the script, run `python3 tools/make_icons.py`.
+
+## Remembered values
+
+Each dialog opens with the values of your last run of that entry. The plugin keeps them in your SolidCraft settings for plugins, not in the design. A preview saves nothing.
+
+SolidCraft also runs this step before a script or an MCP call. If such a call leaves a field out, it gets the last used value, not the schema default. To get the same result every time, a script gives every field it depends on.

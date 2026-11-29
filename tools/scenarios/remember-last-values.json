@@ -1,0 +1,48 @@
+{
+  "description": "The last used values: a second run that leaves fields out takes them from the first run (the dialog hook, user-storage@0.1)",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 3,
+        "binLength": 1,
+        "binHeight": 2
+      }
+    },
+    {
+      "plugin": "bin",
+      "params": {
+        "binHeight": 3
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 2,
+      "pointer": "/body_count",
+      "equals": 2
+    },
+    {
+      "step": 2,
+      "pointer": "/bodies/1/bbox/max/0",
+      "approx": 125.5,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 2,
+      "pointer": "/bodies/1/bbox/max/1",
+      "approx": 83.5,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 2,
+      "pointer": "/bodies/1/bbox/max/2",
+      "approx": 19.8,
+      "tolerance": 1e-06
+    }
+  ]
+}

@@ -5,7 +5,9 @@
   "description": "Generates parametric Gridfinity bins and baseplates.",
   "min_host_version": "0.51.0",
   "capabilities": [
-    "commands@0.2"
+    "commands@0.2",
+    "user-storage@0.1",
+    "dialog@0.1"
   ],
   "runtime": {
     "module": "gridfinity.wasm",
@@ -46,6 +48,7 @@
       {
         "name": "bin",
         "effect": "edit",
+        "dialog_hook": true,
         "input_schema": {
           "type": "object",
           "x-solidcraft-icon": "icons/bin.svg",
@@ -650,6 +653,7 @@
       {
         "name": "baseplate",
         "effect": "edit",
+        "dialog_hook": true,
         "slots": [
           {
             "kind": "ribbon",
