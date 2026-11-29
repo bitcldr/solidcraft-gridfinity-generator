@@ -38,8 +38,9 @@ pub fn bin_name(input: &BinInput) -> String {
     )
 }
 
-/// The cavities of a hollow bin's compartments, the cut that lowers the dividers, and the label
-/// tabs. Returns references to the bodies to cut from the bin body, and to the tabs to join.
+/// The cavities of a hollow bin's compartments and the cut that lowers the dividers. A label tab is
+/// cut out of its cavity, so cutting the cavity leaves it standing. Returns references to the
+/// bodies to cut from the bin body, the label spots and the hollow tab cuts.
 #[allow(clippy::too_many_arguments)]
 fn compartment_cavities(
     plan: &mut Plan,
@@ -50,7 +51,7 @@ fn compartment_cavities(
     length: &Dim,
     top: &Dim,
     corner_radius: f64,
-) -> (Vec<serde_json::Value>, Vec<serde_json::Value>, Vec<(Dim, Dim, Dim)>, Vec<serde_json::Value>) {
+) -> (Vec<serde_json::Value>, Vec<(Dim, Dim, Dim)>, Vec<serde_json::Value>) {
     let wall = Dim::length(input.wall_thickness);
     let (nx, ny) = (input.compartments_x, input.compartments_y);
     let min = wall.clone();
@@ -72,7 +73,6 @@ fn compartment_cavities(
         (x, y, w, l)
     };
     let mut cuts = vec![];
-    let mut tabs = vec![];
     let mut hollows = vec![];
     let uniform = is_uniform(&pockets);
     let built: Vec<&Pocket> = if uniform { pockets.iter().take(1).collect() } else { pockets.iter().collect() };
@@ -110,7 +110,6 @@ fn compartment_cavities(
                 "solid.combine",
                 json!({"target": tab, "tools": [cavity_body.clone()], "operation": "intersect", "keep_tools": true, "name": format!("{prefix} {tab_name} trim")}),
             );
-            tabs.push(tab);
             if input.is_tab_hollow {
                 // A single compartment's hollow tab opens through the bin's outer walls; with more
                 // compartments the hollows stay closed.
@@ -132,6 +131,13 @@ fn compartment_cavities(
                 let cavity_info = TabCavity { min_x: &x, max_x: &end, back_y: &back, corner_radius: radius, floor_z, body: &cavity_body };
                 hollows.extend(hollow_cuts(plan, &shape, &min_x, &max_x, input.hollow_tab_skin(), &cavity_info, openings.as_ref()));
             }
+            // The cavity leaves the tab standing: the same solid as joining the tab after the cut,
+            // without a join against the whole bin, which is slow with many compartments.
+            plan.push(
+                format!("{tab_name} cavity notch"),
+                "solid.combine",
+                json!({"target": cavity_body.clone(), "tools": [tab], "operation": "cut", "name": format!("{prefix} {tab_name} cavity notch")}),
+            );
         }
         cuts.push(cavity_body);
     }
@@ -144,14 +150,6 @@ fn compartment_cavities(
             json!({"bodies": [cuts[0].clone()], "dir1": [1, 0, 0], "count1": nx, "spacing1": spacing_x.length_expr(), "dir2": [0, 1, 0], "count2": ny, "spacing2": spacing_y.length_expr(), "name": format!("{prefix} Compartment cavities pattern")}),
         );
         cuts.push(super::reply_ref("compartments pattern", "/created_bodies"));
-        if let Some(tab) = tabs.first().cloned() {
-            plan.push(
-                "tabs pattern",
-                "solid.pattern.rectangular",
-                json!({"bodies": [tab], "dir1": [1, 0, 0], "count1": nx, "spacing1": spacing_x.length_expr(), "dir2": [0, 1, 0], "count2": ny, "spacing2": spacing_y.length_expr(), "name": format!("{prefix} Label tabs pattern")}),
-            );
-            tabs.push(super::reply_ref("tabs pattern", "/created_bodies"));
-        }
         if let Some(hollow) = hollows.first().cloned() {
             plan.push(
                 "tab hollows pattern",
@@ -192,7 +190,7 @@ fn compartment_cavities(
             (min_x, max_x, &y + &l)
         })
         .collect();
-    (cuts, tabs, spots, hollows)
+    (cuts, spots, hollows)
 }
 
 /// Each compartment's label text parameter: "label", or "label1", "label2"... with several.
@@ -246,8 +244,10 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     let mut feet = vec![];
     if input.generate_base {
         feet = foot_grid(&mut plan, &grid);
+        // The outer feet reach a clearance past the outline. The body is built inside it, so only
+        // the feet are trimmed, before the join, which is far cheaper than trimming the whole bin.
+        cut_outside_rounded_rectangle(&mut plan, &prefix, "Outer clearance trim", &size_x, &size_y, corner_radius, feet.clone());
     }
-    let mut trim_targets = feet.clone();
     let mut bin_body = None;
     // For a shelled bin: its lip, to join after the shell, and its body top.
     let mut shell_after: Option<(Option<serde_json::Value>, Dim)> = None;
@@ -298,9 +298,8 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         let mut spots = vec![];
         let mut hollows = vec![];
         if input.bin_type == BinType::Hollow {
-            let (cuts, tabs, label_spots, hollow_cuts) = compartment_cavities(&mut plan, &prefix, input, &grid, &size_x, &size_y, &top, corner_radius);
+            let (cuts, label_spots, hollow_cuts) = compartment_cavities(&mut plan, &prefix, input, &grid, &size_x, &size_y, &top, corner_radius);
             plan.push("cavities cut", "solid.combine", json!({"target": body, "tools": flatten_targets(cuts), "operation": "cut", "name": format!("{prefix} Bin body cutouts cut")}));
-            merges.extend(tabs);
             spots = label_spots;
             hollows = hollow_cuts;
         }
@@ -309,7 +308,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             let mut tools: Vec<serde_json::Value> = lip_body.iter().cloned().collect();
             tools.extend(merges.drain(..));
             if !tools.is_empty() {
-                plan.push("lip join", "solid.combine", json!({"target": body, "tools": flatten_targets(tools), "operation": "join", "name": format!("{prefix} Bin body lip and tabs join")}));
+                plan.push("lip join", "solid.combine", json!({"target": body, "tools": flatten_targets(tools), "operation": "join", "name": format!("{prefix} Bin body lip join")}));
             }
         }
         // Hollow tabs are cut once joined, so the walls behind them close the hollows.
@@ -361,21 +360,17 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             shell_after = Some((lip_body.clone(), top.clone()));
         }
         if input.generate_base {
-            // Merge everything before the clearance trim, so the trim only has to name the body.
             plan.push(
                 "body and feet join",
                 "solid.combine",
                 json!({"target": body, "tools": flatten_targets(feet), "operation": "join", "name": format!("{prefix} Bin body and feet join")}),
             );
         }
-        trim_targets = vec![body.clone()];
         bin_body = Some(body);
     }
-    if input.generate_base {
-        // A body alone is built inside the clearance already, so it has nothing to trim.
-        cut_outside_rounded_rectangle(&mut plan, &prefix, "Outer clearance trim", &size_x, &size_y, corner_radius, trim_targets);
-    }
-    if let (true, Some(body)) = (input.generate_base, &bin_body) {
+    // A shelled bin needs them: its shell keeps a wall around them.
+    let pockets = input.generate_base && !(input.is_preview && input.bin_type != BinType::Shelled);
+    if let (true, Some(body)) = (pockets, &bin_body) {
         // Curve up the gaps between feet along the walls instead of leaving flat overhangs.
         cut_wall_junction_pockets(&mut plan, &PocketInput {
             scope: &prefix,
@@ -428,13 +423,24 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
+    use serde_json::{Value, json};
 
     #[test]
     fn a_bin_starts_with_its_parameters_and_component() {
         let bin = plan_bin(&BinInput::default(), &[]);
         assert_eq!(bin.prefix, "gfBin1");
         assert_eq!(bin.plan.commands()[..5], ["parameters.add", "parameters.add", "parameters.add", "parameters.add", "component.create"]);
+    }
+
+    #[test]
+    fn a_preview_leaves_out_the_wall_junction_pockets_except_on_a_shelled_bin() {
+        let has_pockets = |params: Value, preview: bool| {
+            let input = BinInput { is_preview: preview, ..BinInput::parse(&params).unwrap() };
+            plan_bin(&input, &[]).plan.steps.iter().any(|s| s.name == "pockets cut")
+        };
+        assert!(has_pockets(json!({}), false));
+        assert!(!has_pockets(json!({}), true));
+        assert!(has_pockets(json!({"binType": "Shelled", "wallThickness": 1.2}), true));
     }
 
     #[test]
@@ -457,13 +463,15 @@ mod tests {
     }
 
     #[test]
-    fn a_bin_with_base_and_body_joins_then_trims_the_body() {
+    fn a_bin_with_base_and_body_trims_the_feet_then_joins_them() {
         let input = BinInput::parse(&json!({"binWidth": 1, "binLength": 1, "binHeight": 2, "binType": "Solid", "hasLip": false})).unwrap();
         let bin = plan_bin(&input, &[]);
-        let join = bin.plan.steps.iter().find(|s| s.command == "solid.combine").unwrap();
+        let position = |name: &str| bin.plan.steps.iter().position(|s| s.name == name).unwrap();
+        let join = &bin.plan.steps[position("body and feet join")];
         assert_eq!(join.args["target"], reply_ref("body", "/created_bodies/0"));
-        let trim = bin.plan.steps.iter().find(|s| s.name == "Outer clearance trim").unwrap();
-        assert_eq!(trim.args["targets"], json!([reply_ref("body", "/created_bodies/0")]));
+        let trim = &bin.plan.steps[position("Outer clearance trim")];
+        assert_eq!(trim.args["targets"], join.args["tools"]);
+        assert!(position("Outer clearance trim") < position("body and feet join"));
         assert_eq!(bin.plan.commands()[bin.plan.steps.len() - 2..], ["body.rename", "component.activate"]);
     }
 

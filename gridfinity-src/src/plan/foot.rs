@@ -176,28 +176,37 @@ pub fn foot_grid_with(plan: &mut Plan, grid: &FootGrid, base_name: &str, make: &
 /// Cuts everything outside the rounded rectangle from (0, 0) to (`size_x`, `size_y`) from the
 /// targets, through their full height (port of `cutOutsideRoundedRectangle`).
 pub fn cut_outside_rounded_rectangle(plan: &mut Plan, scope: &str, name: &str, size_x: &Dim, size_y: &Dim, radius: f64, targets: Vec<Value>) {
+    let origin = Dim::length(0.0);
+    cut_outside_rounded_rectangle_at(plan, scope, name, [&origin, &origin, size_x, size_y], radius, targets);
+}
+
+/// Cuts everything outside the rounded rectangle from `corners` (min x, min y, max x, max y) off
+/// the targets, through their full height.
+pub fn cut_outside_rounded_rectangle_at(plan: &mut Plan, scope: &str, name: &str, corners: [&Dim; 4], radius: f64, targets: Vec<Value>) {
+    let [x0, y0, x1, y1] = corners;
     let sketch = format!("{scope} {name} sketch");
     plan.push(format!("{name} sketch"), "sketch.create", json!({"plane": "XY", "name": sketch}));
     plan.push(
         format!("{name} outline"),
         "sketch.rectangle.rounded",
-        json!({"p0": ["0 mm", "0 mm"], "p1": [size_x.length_expr(), size_y.length_expr()], "radius": format!("{} mm", format_number(radius))}),
+        json!({"p0": [x0.length_expr(), y0.length_expr()], "p1": [x1.length_expr(), y1.length_expr()], "radius": format!("{} mm", format_number(radius))}),
     );
     // A frame as far again past the outline on every side, so it stays clear of it when the
-    // parameters grow the bin. The region between the frame and the outline is cut.
-    let margin = Dim::length(size_x.value.max(size_y.value));
-    let low = Dim::length(-margin.value);
+    // parameters grow the part. The region between the frame and the outline is cut.
+    let margin = Dim::length((x1.value - x0.value).max(y1.value - y0.value));
+    let low_x = x0 - &margin;
+    let low_y = y0 - &margin;
     plan.push(
         format!("{name} frame"),
         "sketch.rectangle.two_point",
-        json!({"p0": [low.length_expr(), low.length_expr()], "p1": [(size_x + &margin).length_expr(), (size_y + &margin).length_expr()]}),
+        json!({"p0": [low_x.length_expr(), low_y.length_expr()], "p1": [(x1 + &margin).length_expr(), (y1 + &margin).length_expr()]}),
     );
     plan.push(format!("{name} sketch finish"), "sketch.finish", json!({}));
     plan.push(
         name,
         "solid.extrude",
         json!({
-            "sketch": sketch, "profiles": [{"point": [-margin.value / 2.0, size_y.value / 2.0]}],
+            "sketch": sketch, "profiles": [{"point": [x0.value - margin.value / 2.0, (y0.value + y1.value) / 2.0]}],
             "distance": "1000 mm", "direction": "symmetric", "operation": "cut", "targets": flatten_targets(targets), "name": format!("{scope} {name}"),
         }),
     );

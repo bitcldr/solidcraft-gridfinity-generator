@@ -33,7 +33,8 @@
       "sketch.text",
       "sketch.inspect",
       "sketch.edit_text",
-      "solid.split_face"
+      "solid.split_face",
+      "plugin.preview"
     ],
     "entries": [
       {

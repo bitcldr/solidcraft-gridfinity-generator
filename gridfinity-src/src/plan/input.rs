@@ -28,6 +28,9 @@ pub struct BinInput {
     pub is_half_grid: bool,
     pub generate_base: bool,
     pub generate_body: bool,
+    /// Not an input: set when the dialog previews the bin, which then leaves out the wall junction
+    /// pockets, small and slow detail under the bin.
+    pub is_preview: bool,
     pub bin_type: BinType,
     pub has_lip: bool,
     pub wall_thickness: f64,
@@ -99,6 +102,7 @@ impl Default for BinInput {
             is_half_grid: false,
             generate_base: true,
             generate_body: true,
+            is_preview: false,
             bin_type: BinType::Hollow,
             has_lip: true,
             wall_thickness: 1.2,
@@ -131,19 +135,19 @@ impl Default for BinInput {
 }
 
 /// Reads entry parameters. Absent keys take the defaults, unknown keys are ignored.
-struct Reader<'a> {
-    params: &'a Map<String, Value>,
+pub(crate) struct Reader<'a> {
+    pub(crate) params: &'a Map<String, Value>,
 }
 
 impl Reader<'_> {
-    fn text(&self, key: &str, default: &str) -> Result<String, PlanError> {
+    pub(crate) fn text(&self, key: &str, default: &str) -> Result<String, PlanError> {
         match self.params.get(key) {
             None | Some(Value::Null) => Ok(default.to_string()),
             Some(v) => v.as_str().map(String::from).ok_or_else(|| PlanError::invalid(key, format!("must be text, got {v}"))),
         }
     }
 
-    fn choice<T: Copy>(&self, key: &str, default: T, options: &[(&str, T)]) -> Result<T, PlanError> {
+    pub(crate) fn choice<T: Copy>(&self, key: &str, default: T, options: &[(&str, T)]) -> Result<T, PlanError> {
         match self.params.get(key) {
             None | Some(Value::Null) => Ok(default),
             Some(v) => {
@@ -155,14 +159,14 @@ impl Reader<'_> {
         }
     }
 
-    fn boolean(&self, key: &str, default: bool) -> Result<bool, PlanError> {
+    pub(crate) fn boolean(&self, key: &str, default: bool) -> Result<bool, PlanError> {
         match self.params.get(key) {
             None | Some(Value::Null) => Ok(default),
             Some(v) => v.as_bool().ok_or_else(|| PlanError::invalid(key, format!("must be true or false, got {v}"))),
         }
     }
 
-    fn number(&self, key: &str, default: f64) -> Result<f64, PlanError> {
+    pub(crate) fn number(&self, key: &str, default: f64) -> Result<f64, PlanError> {
         match self.params.get(key) {
             None | Some(Value::Null) => Ok(default),
             Some(v) => v
@@ -173,28 +177,28 @@ impl Reader<'_> {
     }
 }
 
-fn at_least(field: &str, value: f64, min: f64) -> Result<f64, PlanError> {
+pub(crate) fn at_least(field: &str, value: f64, min: f64) -> Result<f64, PlanError> {
     if value < min {
         return Err(PlanError::invalid(field, format!("must be at least {min}, got {value}")));
     }
     Ok(value)
 }
 
-fn angle(field: &str, value: f64, min: f64, max: f64) -> Result<f64, PlanError> {
+pub(crate) fn angle(field: &str, value: f64, min: f64, max: f64) -> Result<f64, PlanError> {
     if !(min..=max).contains(&value) {
         return Err(PlanError::invalid(field, format!("must be from {min} to {max} degrees, got {value}")));
     }
     Ok(value)
 }
 
-fn count(field: &str, value: f64) -> Result<u32, PlanError> {
+pub(crate) fn count(field: &str, value: f64) -> Result<u32, PlanError> {
     if value < 1.0 || value.fract() != 0.0 || value > 64.0 {
         return Err(PlanError::invalid(field, format!("must be a whole number from 1 to 64, got {value}")));
     }
     Ok(value as u32)
 }
 
-fn positive(field: &str, value: f64) -> Result<f64, PlanError> {
+pub(crate) fn positive(field: &str, value: f64) -> Result<f64, PlanError> {
     if value <= 0.0 {
         return Err(PlanError::invalid(field, format!("must be more than 0, got {value}")));
     }
@@ -202,7 +206,7 @@ fn positive(field: &str, value: f64) -> Result<f64, PlanError> {
 }
 
 /// A size in bases: more than 0, in steps of a half.
-fn half_steps(field: &str, value: f64) -> Result<f64, PlanError> {
+pub(crate) fn half_steps(field: &str, value: f64) -> Result<f64, PlanError> {
     if value <= 0.0 || (value * 2.0).fract() != 0.0 {
         return Err(PlanError::invalid(field, format!("must be a positive multiple of 0.5, got {value}")));
     }
@@ -228,6 +232,7 @@ impl BinInput {
             is_half_grid: r.boolean("isHalfGrid", d.is_half_grid)?,
             generate_base: r.boolean("generateBase", d.generate_base)?,
             generate_body: r.boolean("generateBody", d.generate_body)?,
+            is_preview: false,
             bin_type: r.choice("binType", d.bin_type, &[("Hollow", BinType::Hollow), ("Shelled", BinType::Shelled), ("Solid", BinType::Solid)])?,
             has_lip: r.boolean("hasLip", d.has_lip)?,
             wall_thickness: r.number("wallThickness", d.wall_thickness)?,

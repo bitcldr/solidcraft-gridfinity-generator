@@ -39,6 +39,12 @@ mod component {
         Ok(names_from_list(&reply))
     }
 
+    /// Whether the dialog runs the entry as a preview, whose result is thrown away.
+    fn is_preview() -> Result<bool, PluginError> {
+        let reply: Value = serde_json::from_str(&commands::run("plugin.preview", "{}")?).unwrap_or(Value::Null);
+        Ok(reply["preview"].as_bool().unwrap_or(false))
+    }
+
     /// Runs the plan; `queries` is the number of commands run before it, for the count.
     fn run_plan(plan: &Plan, queries: usize) -> Result<usize, PluginError> {
         let mut host = Host::default();
@@ -53,9 +59,9 @@ mod component {
             let params: Value = serde_json::from_str(&params).map_err(|e| to_error(PlanError::invalid("params", e.to_string())))?;
             match entry.as_str() {
                 "bin" => {
-                    let input = BinInput::parse(&params).map_err(to_error)?;
+                    let input = BinInput { is_preview: is_preview()?, ..BinInput::parse(&params).map_err(to_error)? };
                     let bin = plan_bin(&input, &parameter_names()?);
-                    let commands = run_plan(&bin.plan, 1)?;
+                    let commands = run_plan(&bin.plan, 2)?;
                     Ok(json!({"prefix": bin.prefix, "commands": commands}).to_string())
                 }
                 _ => Err(to_error(PlanError::invalid("entry", format!("no entry `{entry}`")))),
