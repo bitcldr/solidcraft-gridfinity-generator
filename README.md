@@ -7,12 +7,13 @@ A SolidCraft plugin that makes parametric Gridfinity bins and baseplates. It is 
 
 You need SolidCraft 0.51 or later.
 
-1. Download `gridfinity-<version>.zip` from a release. You can also build it, see [Build and test](#build-and-test).
-2. In SolidCraft, open Preferences › Plugins and choose Install plugin….
-3. Pick the zip.
-4. Click Install.
+1. In SolidCraft, open Preferences › Plugins and choose Install from URL….
+2. Paste `https://github.com/bitcldr/solidcraft-gridfinity-generator`.
+3. Click Install.
 
-The Model tab then has a Gridfinity Generator group with two buttons, Bin and Baseplate. To update the plugin, install the new zip the same way.
+You can also download `gridfinity-<version>.zip` from a [release](https://github.com/bitcldr/solidcraft-gridfinity-generator/releases), or build it (see [Build and test](#build-and-test)), and choose Install plugin….
+
+The Model tab then has a Gridfinity Generator group with two buttons, Bin and Baseplate. SolidCraft checks the repository for new releases and offers the updates.
 
 ## Bins
 

@@ -2,6 +2,9 @@
   "id": "gridfinity",
   "name": "Gridfinity Generator",
   "version": "0.1.0",
+  "updates": {
+    "github": "bitcldr/solidcraft-gridfinity-generator"
+  },
   "description": "Generates parametric Gridfinity bins and baseplates.",
   "min_host_version": "0.51.0",
   "capabilities": [
