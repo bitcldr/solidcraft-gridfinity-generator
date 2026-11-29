@@ -1,0 +1,39 @@
+{
+  "description": "2x1x4 bin with a hollow label tab 2 mm below the top, embossed text label. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x1x4_tab_top_offset_2.",
+  "entry": "bin",
+  "params": {
+    "binLength": 1,
+    "binHeight": 4,
+    "hasTab": true,
+    "tabLength": 2,
+    "isTabHollow": true,
+    "tabTopOffset": 2.0,
+    "labelText": "M3",
+    "labelStyle": "Embossed"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x2x4",
+          "volume_mm3": 28119.210077,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              83.5,
+              41.5,
+              26.8
+            ]
+          },
+          "area_mm2": 23243.752829
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

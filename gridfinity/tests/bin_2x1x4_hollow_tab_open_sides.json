@@ -1,0 +1,40 @@
+{
+  "description": "2x1x4 bin with a hollow tilted tab open through the side walls, engraved icon label. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x1x4_hollow_tab_open_sides.",
+  "entry": "bin",
+  "params": {
+    "binLength": 1,
+    "binHeight": 4,
+    "hasTab": true,
+    "tabLength": 2,
+    "isTabHollow": true,
+    "isTabOpenThroughSides": true,
+    "tabTopAngle": 15.0,
+    "labelIcon": "Hex nut",
+    "labelStyle": "Engraved"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x2x4",
+          "volume_mm3": 27451.468551,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              83.5,
+              41.5,
+              26.8
+            ]
+          },
+          "area_mm2": 22389.653383
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

@@ -2,7 +2,7 @@
 
 use super::body::{BodyInput, CavityInput, body_block, body_top_height, cavity, cavity_corner_radius};
 use super::input::BinType;
-use super::tab::{TabShape, tab_body};
+use super::tab::{TabCavity, TabOpenings, TabShape, hollow_cuts, tab_body};
 use super::icons::icon;
 use super::label::{LabelInput, label, outline_labels};
 use super::input::LabelStyle;
@@ -50,7 +50,7 @@ fn compartment_cavities(
     length: &Dim,
     top: &Dim,
     corner_radius: f64,
-) -> (Vec<serde_json::Value>, Vec<serde_json::Value>, Vec<(Dim, Dim, Dim)>) {
+) -> (Vec<serde_json::Value>, Vec<serde_json::Value>, Vec<(Dim, Dim, Dim)>, Vec<serde_json::Value>) {
     let wall = Dim::length(input.wall_thickness);
     let (nx, ny) = (input.compartments_x, input.compartments_y);
     let min = wall.clone();
@@ -73,6 +73,7 @@ fn compartment_cavities(
     };
     let mut cuts = vec![];
     let mut tabs = vec![];
+    let mut hollows = vec![];
     let uniform = is_uniform(&pockets);
     let built: Vec<&Pocket> = if uniform { pockets.iter().take(1).collect() } else { pockets.iter().collect() };
     // The tab in base units along X, as the body counts in feet.
@@ -86,7 +87,7 @@ fn compartment_cavities(
         let (x, y, w, l) = place(p);
         // Full depth compartments keep their floor, shallower ones keep their depth from the top.
         let depth = p.depth.filter(|d| *d < full_depth.value).map(Dim::length);
-        let cavity_body = cavity(plan, &CavityInput { scope: prefix, name: &name, x: &x, y: &y, width: &w, length: &l, top, radius, depth, bottom_fillet: true, scoop });
+        let cavity_body = cavity(plan, &CavityInput { scope: prefix, name: &name, x: &x, y: &y, width: &w, length: &l, top, radius, depth: depth.clone(), bottom_fillet: true, scoop });
         if input.has_tab {
             let tab_name = format!("{compartment} label tab");
             let tab_x = &x + &tab_offset;
@@ -110,6 +111,27 @@ fn compartment_cavities(
                 json!({"target": tab, "tools": [cavity_body.clone()], "operation": "intersect", "keep_tools": true, "name": format!("{prefix} {tab_name} trim")}),
             );
             tabs.push(tab);
+            if input.is_tab_hollow {
+                // A single compartment's hollow tab opens through the bin's outer walls; with more
+                // compartments the hollows stay closed.
+                let openings = (pockets.len() == 1).then(|| TabOpenings {
+                    depth: input.wall_thickness * 2.0,
+                    back: true,
+                    min_x_side: input.is_tab_open_through_sides,
+                    max_x_side: input.is_tab_open_through_sides,
+                });
+                let end = &x + &w;
+                let tab_end = &tab_x + &tab_length;
+                let min_x = if tab_x.value >= x.value { tab_x.clone() } else { x.clone() };
+                let max_x = if tab_end.value <= end.value { tab_end } else { end.clone() };
+                let shape = TabShape {
+                    scope: prefix, name: &tab_name, x: &tab_x, length: &tab_length, back_y: &back, top,
+                    top_clearance: input.tab_top_clearance(), width: input.tab_width, overhang: input.tab_overhang_angle, label_angle: input.tab_top_angle,
+                };
+                let floor_z = top.value - depth.as_ref().map_or(full_depth.value, |d| d.value);
+                let cavity_info = TabCavity { min_x: &x, max_x: &end, back_y: &back, corner_radius: radius, floor_z, body: &cavity_body };
+                hollows.extend(hollow_cuts(plan, &shape, &min_x, &max_x, input.hollow_tab_skin(), &cavity_info, openings.as_ref()));
+            }
         }
         cuts.push(cavity_body);
     }
@@ -129,6 +151,14 @@ fn compartment_cavities(
                 json!({"bodies": [tab], "dir1": [1, 0, 0], "count1": nx, "spacing1": spacing_x.length_expr(), "dir2": [0, 1, 0], "count2": ny, "spacing2": spacing_y.length_expr(), "name": format!("{prefix} Label tabs pattern")}),
             );
             tabs.push(super::reply_ref("tabs pattern", "/created_bodies"));
+        }
+        if let Some(hollow) = hollows.first().cloned() {
+            plan.push(
+                "tab hollows pattern",
+                "solid.pattern.rectangular",
+                json!({"bodies": [hollow], "dir1": [1, 0, 0], "count1": nx, "spacing1": spacing_x.length_expr(), "dir2": [0, 1, 0], "count2": ny, "spacing2": spacing_y.length_expr(), "name": format!("{prefix} Label tab hollows pattern")}),
+            );
+            hollows.push(super::reply_ref("tab hollows pattern", "/created_bodies"));
         }
     }
     // Dividers are lowered as far as the tabs.
@@ -162,7 +192,7 @@ fn compartment_cavities(
             (min_x, max_x, &y + &l)
         })
         .collect();
-    (cuts, tabs, spots)
+    (cuts, tabs, spots, hollows)
 }
 
 /// Each compartment's label text parameter: "label", or "label1", "label2"... with several.
@@ -266,11 +296,13 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             }
         }
         let mut spots = vec![];
+        let mut hollows = vec![];
         if input.bin_type == BinType::Hollow {
-            let (cuts, tabs, label_spots) = compartment_cavities(&mut plan, &prefix, input, &grid, &size_x, &size_y, &top, corner_radius);
+            let (cuts, tabs, label_spots, hollow_cuts) = compartment_cavities(&mut plan, &prefix, input, &grid, &size_x, &size_y, &top, corner_radius);
             plan.push("cavities cut", "solid.combine", json!({"target": body, "tools": flatten_targets(cuts), "operation": "cut", "name": format!("{prefix} Bin body cutouts cut")}));
             merges.extend(tabs);
             spots = label_spots;
+            hollows = hollow_cuts;
         }
         // A shelled bin is shelled once its feet and pockets are in; its lip joins after that.
         if !is_shelled {
@@ -279,6 +311,10 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             if !tools.is_empty() {
                 plan.push("lip join", "solid.combine", json!({"target": body, "tools": flatten_targets(tools), "operation": "join", "name": format!("{prefix} Bin body lip and tabs join")}));
             }
+        }
+        // Hollow tabs are cut once joined, so the walls behind them close the hollows.
+        if !hollows.is_empty() {
+            plan.push("tab hollows cut", "solid.combine", json!({"target": body, "tools": flatten_targets(hollows), "operation": "cut", "name": format!("{prefix} Label tab hollows cut")}));
         }
         // Every compartment gets its own label, also where the tabs come from a pattern.
         if input.has_tab && input.bin_type == BinType::Hollow {

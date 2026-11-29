@@ -72,6 +72,15 @@ pub enum LabelStyle {
 impl BinInput {
     /// How far the tab top is below the body top. Embossed labels stand on a tab lowered by their
     /// depth, so they keep the tab's offset (`tabTopClearance`).
+    /// Hollow tabs take the wall thickness, thick enough for an engraved label not to cut through.
+    pub fn hollow_tab_skin(&self) -> f64 {
+        if self.label_style == LabelStyle::Engraved {
+            self.wall_thickness.max(super::consts::BIN_LABEL_DEPTH + super::consts::BIN_TAB_HOLLOW_MIN_SKIN)
+        } else {
+            self.wall_thickness
+        }
+    }
+
     pub fn tab_top_clearance(&self) -> f64 {
         self.tab_top_offset + if self.label_style == LabelStyle::Embossed { super::consts::BIN_LABEL_DEPTH } else { 0.0 }
     }
