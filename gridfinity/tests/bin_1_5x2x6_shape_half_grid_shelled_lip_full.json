@@ -1,0 +1,40 @@
+{
+  "description": "1.5x2x6 shaped shelled bin on the half grid with a full lip, its shaped lip socket failed to join its bottom section. From FusionGridfinityGenerator tests/e2e/snapshots/bin_1_5x2x6_shape_half_grid_shelled_lip_full. Tolerance 0.01: SolidCraft cannot shell a bin with feet, so the plugin builds the shell from pieces; it differs from Fusion's shell around the wall junction pockets and the grooves between feet, and is always the sharp shell; at a shape's inner corners its grown pockets differ more.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 1.5,
+    "binLength": 2,
+    "binHeight": 6,
+    "isHalfGrid": true,
+    "wallThickness": 0.95,
+    "binType": "Shelled",
+    "lipType": "Full",
+    "hasCustomShape": true,
+    "shapeCells": "###/#../###/##."
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 2x1.5x6 half grid",
+          "volume_mm3": 21097.955931,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              62.5,
+              83.5,
+              40.8
+            ]
+          },
+          "area_mm2": 40449.465186
+        }
+      ]
+    },
+    "tolerance": 0.01
+  }
+}

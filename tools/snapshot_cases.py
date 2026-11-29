@@ -15,6 +15,7 @@ Usage: python3 tools/snapshot_cases.py [--fusion DIR] CASE...   (or --all for ev
 
 import argparse
 import json
+import math
 import pathlib
 import sys
 
@@ -24,6 +25,16 @@ DEFAULT_TOLERANCE = 1e-5
 
 # Fusion cases the plugin covers. Every Fusion case is in exactly one of the two lists.
 IN_SCOPE = {
+    "bin_3x3x4_l_shape_wall_3",
+    "bin_3x3x4_l_shape_wall_1_9",
+    "bin_3x3x4_l_shape_params_base_50",
+    "bin_3x3x4_l_shape_lip_notches",
+    "bin_3x3x4_l_shape_lip_full",
+    "bin_3x3x4_l_shape",
+    "bin_3x2x3_t_shape_shelled",
+    "bin_2x2x3_l_shape_half_grid",
+    "bin_2_5x2_5x3_l_shape_half_size",
+    "bin_1_5x2x6_shape_half_grid_shelled_lip_full",
     "bin_1x4x10_creases",
     "bin_1x4x10_creases_tuned",
     "baseplate_fill_area_pieces",
@@ -82,18 +93,8 @@ IN_SCOPE = {
 
 # Fusion cases v1 leaves out, with the reason.
 OUT_OF_SCOPE = {
-    "bin_1_5x2x6_shape_half_grid_shelled_lip_full": "custom shape",
-    "bin_2_5x2_5x3_l_shape_half_size": "custom shape",
     "bin_2x1x3_centered_joint_origins": "joint origins",
     "bin_2x1_base_only": "hand-written: the Fusion fingerprint lists one foot twice",
-    "bin_2x2x3_l_shape_half_grid": "custom shape",
-    "bin_3x2x3_t_shape_shelled": "custom shape",
-    "bin_3x3x4_l_shape": "custom shape",
-    "bin_3x3x4_l_shape_lip_full": "custom shape",
-    "bin_3x3x4_l_shape_lip_notches": "custom shape",
-    "bin_3x3x4_l_shape_params_base_50": "custom shape",
-    "bin_3x3x4_l_shape_wall_1_9": "custom shape",
-    "bin_3x3x4_l_shape_wall_3": "custom shape",
 }
 
 # Cases that need another tolerance, with the reason.
@@ -108,6 +109,8 @@ TOLERANCE = {
         "the same geometry; the one-compartment scoop cases match to 1e-5, this one is 1.7e-5 off in volume"
     )),
     "bin_2x1x3_shelled_notches": (5e-3, SHELL_REASON),
+    "bin_3x2x3_t_shape_shelled": (1e-2, SHELL_REASON + "; at a shape's inner corners its grown pockets differ more"),
+    "bin_1_5x2x6_shape_half_grid_shelled_lip_full": (1e-2, SHELL_REASON + "; at a shape's inner corners its grown pockets differ more"),
     "bin_2x1x3_lip_full_untrimmed_shelled_notches": (5e-3, SHELL_REASON),
 }
 
@@ -145,11 +148,24 @@ class CaseError(Exception):
 FUSION_DEFAULTS = {"baseplate": {"sizingMode": "Fill area"}}
 
 
+def shape_text(cells, settings):
+    """Fusion's shape cells as the text the plugin takes: a row of # and . per row of feet, from the
+    back row to the front one, separated by /. A half foot at the end of a row counts as one."""
+    feet_per_unit = 2 if settings.get("isHalfGrid") else 1
+    columns = math.ceil(settings.get("binWidth", 2) * feet_per_unit - 1e-6)
+    rows = math.ceil(settings.get("binLength", 3) * feet_per_unit - 1e-6)
+    filled = {(int(x), int(y)) for (x, y) in cells}
+    return "/".join("".join("#" if (x, y) in filled else "." for x in range(columns)) for y in reversed(range(rows)))
+
+
 def plugin_settings(settings, generator="bin"):
     """Fusion settings as the plugin takes them: a custom compartment layout is text, used only
     when Fusion shows it, and a setting left at a Fusion default the plugin does not share is
     written out."""
     params = dict(FUSION_DEFAULTS.get(generator, {}), **settings)
+    cells = params.pop("shapeCells", None)
+    if cells is not None:
+        params["shapeCells"] = shape_text(cells, params)
     pockets = params.pop("compartmentPockets", None)
     show = params.pop("showCompartmentsLayout", False)
     if pockets and show:

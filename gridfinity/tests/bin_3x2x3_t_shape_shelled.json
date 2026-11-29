@@ -1,0 +1,37 @@
+{
+  "description": "3x2x3 T shaped shelled bin. From FusionGridfinityGenerator tests/e2e/snapshots/bin_3x2x3_t_shape_shelled. Tolerance 0.01: SolidCraft cannot shell a bin with feet, so the plugin builds the shell from pieces; it differs from Fusion's shell around the wall junction pockets and the grooves between feet, and is always the sharp shell; at a shape's inner corners its grown pockets differ more.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 3,
+    "binLength": 2,
+    "binHeight": 3,
+    "binType": "Shelled",
+    "hasCustomShape": true,
+    "shapeCells": "###/.#."
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 2x3x3",
+          "volume_mm3": 20211.141605,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              125.5,
+              83.5,
+              19.8
+            ]
+          },
+          "area_mm2": 33215.790348
+        }
+      ]
+    },
+    "tolerance": 0.01
+  }
+}

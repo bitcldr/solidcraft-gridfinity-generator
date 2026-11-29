@@ -1,0 +1,37 @@
+{
+  "description": "L-shaped bin, base units raised to 50 mm. From FusionGridfinityGenerator tests/e2e/snapshots/bin_3x3x4_l_shape_params_base_50.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 3,
+    "binHeight": 4,
+    "hasCustomShape": true,
+    "shapeCells": "#../#../###",
+    "baseWidth": 50.0,
+    "baseLength": 50.0
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 3x3x4",
+          "volume_mm3": 85479.352687,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              149.5,
+              149.5,
+              26.8
+            ]
+          },
+          "area_mm2": 57791.218907
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

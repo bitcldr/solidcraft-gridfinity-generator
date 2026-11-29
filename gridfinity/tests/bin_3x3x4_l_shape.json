@@ -1,0 +1,35 @@
+{
+  "description": "3x3x4 L shaped hollow bin with a lip, no tab, one compartment, no holes. From FusionGridfinityGenerator tests/e2e/snapshots/bin_3x3x4_l_shape.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 3,
+    "binHeight": 4,
+    "hasCustomShape": true,
+    "shapeCells": "#../#../###"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 3x3x4",
+          "volume_mm3": 61679.909637,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              125.5,
+              125.5,
+              26.8
+            ]
+          },
+          "area_mm2": 44998.622744
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

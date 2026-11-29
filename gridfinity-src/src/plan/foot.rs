@@ -65,6 +65,22 @@ pub fn foot_body(plan: &mut Plan, shape: &FootShape) -> Value {
         }),
     );
     plan.push(format!("{name} sketch finish"), "sketch.finish", json!({}));
+    let center = [(shape.x.value + x1.value) / 2.0, (shape.y.value + y1.value) / 2.0];
+    foot_extrudes(plan, scope, name, &sketch, center, shape.z_top.map_or(0.0, |z| z.value), shape.bottom_chamfer)
+}
+
+/// A foot-shaped body on a shaped outline: the outline sketched at `z_top`, moved in by `offset`
+/// from the cell lines, then the foot's sections.
+pub fn shape_foot_body(plan: &mut Plan, scope: &str, name: &str, outline: &super::outline::ShapeOutline, offset: f64, z_top: &Dim, bottom_chamfer: bool) -> Value {
+    let sketch = format!("{scope} {name} sketch");
+    outline.sketch(plan, name, &sketch, Some(z_top), offset, 0.0);
+    foot_extrudes(plan, scope, name, &sketch, outline.inside_point(), z_top.value, bottom_chamfer)
+}
+
+/// The sections of a foot from its top sketch: 2.4 mm tapered 45° inward going down, then
+/// straight, and with `bottom_chamfer` the last 0.8 mm tapered again. `center` is a point inside
+/// the outline, for the face picks.
+fn foot_extrudes(plan: &mut Plan, scope: &str, name: &str, sketch: &str, center: [f64; 2], z0: f64, bottom_chamfer: bool) -> Value {
     let top = format!("{name} top section");
     plan.push(
         top.clone(),
@@ -75,13 +91,10 @@ pub fn foot_body(plan: &mut Plan, shape: &FootShape) -> Value {
         }),
     );
     let body = reply_ref(&top, "/created_bodies/0");
-    // Face picks: a point in the middle of the face the next section starts from.
-    let cx = (shape.x.value + x1.value) / 2.0;
-    let cy = (shape.y.value + y1.value) / 2.0;
-    let z0 = shape.z_top.map_or(0.0, |z| z.value);
+    let [cx, cy] = center;
     let mid_z = z0 - BIN_BASE_TOP_SECTION_HEIGHT;
     let lower = BIN_BASE_MID_SECTION_HEIGHT + BIN_BASE_BOTTOM_SECTION_HEIGHT;
-    let straight = if shape.bottom_chamfer { BIN_BASE_MID_SECTION_HEIGHT } else { lower };
+    let straight = if bottom_chamfer { BIN_BASE_MID_SECTION_HEIGHT } else { lower };
     plan.push(
         format!("{name} mid section"),
         "solid.extrude",
@@ -90,7 +103,7 @@ pub fn foot_body(plan: &mut Plan, shape: &FootShape) -> Value {
             "operation": "join", "targets": [body], "name": format!("{scope} {name} mid section"),
         }),
     );
-    if shape.bottom_chamfer {
+    if bottom_chamfer {
         plan.push(
             format!("{name} bottom section"),
             "solid.extrude",

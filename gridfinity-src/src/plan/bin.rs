@@ -8,7 +8,7 @@ use super::label::{LabelInput, label, outline_labels};
 use super::input::LabelStyle;
 use super::compartments::{Pocket, is_uniform, normalize};
 use super::lip::{LipInput, LipType, has_lip_bottom_chamfer, lip, lip_inner_inset, lip_support};
-use super::pockets::{PocketInput, cut_wall_junction_pockets};
+use super::pockets::{PocketInput, cut_shape_wall_junction_pockets, cut_wall_junction_pockets};
 use super::consts::{BIN_COMPARTMENT_BOTTOM_THICKNESS, BIN_CORNER_FILLET_RADIUS, format_size};
 use super::shell::{ShellInput, shell};
 use super::dim::Dim;
@@ -17,6 +17,8 @@ use super::grid::feet_per_unit;
 use super::input::{BinInput, Placement};
 use super::placement::find_placement;
 use super::creases::{FoldInput, crease_walls};
+use super::outline::ShapeOutline;
+use super::shape::foot_lines;
 use super::params::{BIN_BASE_NAME, BIN_OWN_NAMES, bin_parameters, next_free_prefix};
 use super::{Plan, reply_ref};
 use serde_json::json;
@@ -207,6 +209,44 @@ fn label_parameters(input: &BinInput) -> Vec<(String, String)> {
     (0..count).map(|i| (label_parameter_name(i, count == 1), input.label_text.clone())).collect()
 }
 
+/// The cavity of a shaped hollow bin (`createShapeCavity`): the outline moved in by the clearance
+/// and the wall, from the top down to the floor, rounded along the bottom like a plain bin's
+/// compartment. A full lip's support is taken out of it before it is cut from the body.
+fn shape_cavity(plan: &mut Plan, prefix: &str, input: &BinInput, shape: &ShapeOutline, top: &Dim, body: &serde_json::Value) {
+    use super::consts::BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS;
+    let offset = input.xy_clearance + input.wall_thickness;
+    let sketch = format!("{prefix} Cavity sketch");
+    shape.sketch(plan, "Cavity", &sketch, Some(top), offset, BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS);
+    let depth = top - &Dim::length(BIN_COMPARTMENT_BOTTOM_THICKNESS);
+    plan.push("Cavity", "solid.extrude", json!({"sketch": sketch, "distance": depth.length_expr(), "direction": "negative", "operation": "new", "name": format!("{prefix} Cavity"), "body_name": "Cavity"}));
+    let cavity = reply_ref("Cavity", "/created_bodies/0");
+    // The same radius along the floor as up the outer corners, so they meet in a round corner.
+    let radius = BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS.max(super::shape::corner_radius(true, BIN_CORNER_FILLET_RADIUS, offset));
+    let [x, y] = shape.first_side_point(offset);
+    plan.push(
+        "Cavity bottom fillet",
+        "solid.fillet",
+        json!({"edges": [[x, y, BIN_COMPARTMENT_BOTTOM_THICKNESS]], "body": cavity, "radius": format!("{} mm", super::dim::format_number(radius)), "tangent_chain": true, "name": format!("{prefix} Cavity bottom fillet")}),
+    );
+    if input.has_lip && input.lip_type == LipType::Full {
+        let lip_input = shape_lip_input(prefix, input, shape, top);
+        if let Some(support) = lip_support(plan, &lip_input, BIN_COMPARTMENT_BOTTOM_THICKNESS) {
+            plan.push("Lip support from cavity cut", "solid.combine", json!({"target": cavity, "tools": [support], "operation": "cut", "name": format!("{prefix} Lip support from cavity cut")}));
+        }
+    }
+    plan.push("Cavity cut", "solid.combine", json!({"target": body, "tools": [cavity], "operation": "cut", "name": format!("{prefix} Cavity cut")}));
+}
+
+/// A lip input for the parts of a shaped bin's lip made apart from the lip (its support).
+fn shape_lip_input<'a>(prefix: &'a str, input: &BinInput, shape: &'a ShapeOutline, top: &'a Dim) -> LipInput<'a> {
+    LipInput {
+        scope: prefix, lip_type: input.lip_type, has_notches: false, cell_width: &shape.unit_width, cell_length: &shape.unit_length,
+        columns: 0.0, rows: 0.0, grid_width: &shape.unit_width, grid_length: &shape.unit_length, width: &shape.unit_width, length: &shape.unit_length,
+        top, xy_clearance: input.xy_clearance, corner_radius: BIN_CORNER_FILLET_RADIUS - input.xy_clearance, wall_thickness: input.wall_thickness,
+        is_trimmed: input.is_lip_top_trimmed, bottom_chamfer: false, has_scoop: false, shape: Some(shape),
+    }
+}
+
 /// `existing` is the names of the design's parameters, from `parameters.list`.
 pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     let built = input.as_built();
@@ -244,12 +284,23 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     let size_y = &grid.cell_length * grid.rows - &clearance;
     let corner_radius = BIN_CORNER_FILLET_RADIUS - input.xy_clearance;
 
+    // A shaped bin: its outline on a grid of half cells when the grid or a size has halves.
+    let shape = input.shape_outline_cells().map(|cells| {
+        let div = input.outline_divisions();
+        let per_foot = div / per_unit as i64;
+        let unit = |base: &Dim| if div == 1 { base.clone() } else { base / div as f64 };
+        let (feet_x, feet_y) = (input.bin_width * per_unit, input.bin_length * per_unit);
+        ShapeOutline::new(cells, unit(&dims.base_width), unit(&dims.base_length), input.xy_clearance, (foot_lines(feet_x, per_foot), foot_lines(feet_y, per_foot)))
+    });
     let mut feet = vec![];
     if input.generate_base {
         feet = foot_grid(&mut plan, &grid);
         // The outer feet reach a clearance past the outline. The body is built inside it, so only
         // the feet are trimmed, before the join, which is far cheaper than trimming the whole bin.
-        cut_outside_rounded_rectangle(&mut plan, &prefix, "Outer clearance trim", &size_x, &size_y, corner_radius, feet.clone());
+        // A shaped bin is built over the whole grid and trimmed to its shape once joined.
+        if shape.is_none() {
+            cut_outside_rounded_rectangle(&mut plan, &prefix, "Outer clearance trim", &size_x, &size_y, corner_radius, feet.clone());
+        }
     }
     let mut bin_body = None;
     let mut body_top: Option<Dim> = None;
@@ -291,18 +342,20 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             is_trimmed: input.is_lip_top_trimmed,
             bottom_chamfer: has_lip_bottom_chamfer(input.lip_type, is_solid, input.wall_thickness),
             has_scoop: input.has_scoop,
+            shape: shape.as_ref(),
         };
         let mut lip_body = None;
         let mut merges = vec![];
         if input.has_lip {
             lip_body = Some(lip(&mut plan, &lip_input));
-            if input.lip_type == LipType::Full && input.bin_type == BinType::Hollow {
+            // A shaped bin's support is taken out of its cavity instead, see below.
+            if input.lip_type == LipType::Full && input.bin_type == BinType::Hollow && shape.is_none() {
                 merges.extend(lip_support(&mut plan, &lip_input, BIN_COMPARTMENT_BOTTOM_THICKNESS));
             }
         }
         let mut spots = vec![];
         let mut hollows = vec![];
-        if input.bin_type == BinType::Hollow {
+        if input.bin_type == BinType::Hollow && shape.is_none() {
             let (cuts, label_spots, hollow_cuts) = compartment_cavities(&mut plan, &prefix, input, &grid, &size_x, &size_y, &top, corner_radius);
             plan.push("cavities cut", "solid.combine", json!({"target": body, "tools": flatten_targets(cuts), "operation": "cut", "name": format!("{prefix} Bin body cutouts cut")}));
             spots = label_spots;
@@ -371,11 +424,35 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
                 json!({"target": body, "tools": flatten_targets(feet.clone()), "operation": "join", "name": format!("{prefix} Bin body and feet join")}),
             );
         }
+        if let Some(shape) = &shape {
+            // The body is built over the whole grid; the outline trims it down to the shape. A
+            // shelled bin's lip joins after the shell, so it is trimmed with the body.
+            let mut targets = vec![body.clone()];
+            if is_shelled {
+                targets.extend(lip_body.iter().cloned());
+            }
+            shape.trim(&mut plan, &prefix, "Outer clearance trim", json!(targets));
+        }
         bin_body = Some(body);
+    } else if let (Some(shape), true) = (&shape, input.generate_base) {
+        shape.trim(&mut plan, &prefix, "Outer clearance trim", flatten_targets(feet.clone()));
     }
     // A shelled bin needs them: its shell keeps a wall around them.
     let pockets = input.generate_base && !(input.is_preview && input.bin_type != BinType::Shelled);
-    if let (true, Some(body)) = (pockets, &bin_body) {
+    if let (true, Some(body), Some(shape)) = (pockets, &bin_body, &shape) {
+        // Shaped bins need them at the inner corners too.
+        cut_shape_wall_junction_pockets(&mut plan, &PocketInput {
+            scope: &prefix,
+            cell_width: &grid.cell_width,
+            cell_length: &grid.cell_length,
+            columns: grid.columns,
+            rows: grid.rows,
+            xy_clearance: input.xy_clearance,
+            corner_radius: BIN_CORNER_FILLET_RADIUS,
+            name: "Wall junction pocket",
+            grow: 0.0,
+        }, shape, body);
+    } else if let (true, Some(body)) = (pockets, &bin_body) {
         // Curve up the gaps between feet along the walls instead of leaving flat overhangs.
         cut_wall_junction_pockets(&mut plan, &PocketInput {
             scope: &prefix,
@@ -388,6 +465,9 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             name: "Wall junction pocket",
             grow: 0.0,
         }, body);
+    }
+    if let (Some(shape), Some(body), Some(top), true) = (&shape, &bin_body, &body_top, input.bin_type == BinType::Hollow) {
+        shape_cavity(&mut plan, &prefix, input, shape, top, body);
     }
     let fold_input = body_top.as_ref().map(|top| FoldInput {
         scope: &prefix,
@@ -414,6 +494,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             corner_radius,
             wall_thickness: input.wall_thickness,
             has_feet: input.generate_base,
+            shape: shape.as_ref(),
         }, body);
         if let Some(lip) = lip_body {
             let lip_input = LipInput {
@@ -421,6 +502,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
                 columns: grid.columns, rows: grid.rows, grid_width: &(&grid.cell_width * grid.columns), grid_length: &(&grid.cell_length * grid.rows),
                 width: &size_x, length: &size_y, top: &top, xy_clearance: input.xy_clearance, corner_radius,
                 wall_thickness: input.wall_thickness, is_trimmed: input.is_lip_top_trimmed, bottom_chamfer: false, has_scoop: false,
+                shape: shape.as_ref(),
             };
             let mut tools = vec![lip];
             if input.lip_type == LipType::Full {

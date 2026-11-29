@@ -16,9 +16,11 @@ pub mod label;
 pub mod layout;
 pub mod input;
 pub mod lip;
+pub mod outline;
 pub mod params;
 pub mod placement;
 pub mod pockets;
+pub mod shape;
 pub mod shell;
 pub mod tab;
 

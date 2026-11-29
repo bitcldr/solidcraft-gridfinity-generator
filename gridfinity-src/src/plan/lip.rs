@@ -8,8 +8,9 @@ use super::consts::{
     BIN_LIP_EXTRA_HEIGHT, BIN_LIP_SUPPORT_WALL_HEIGHT, BIN_LIP_TOP_RECESS_HEIGHT, BIN_LIP_WALL_THICKNESS, LIP_SHARP_TOP_STEP,
 };
 use super::dim::{Dim, format_number};
-use super::foot::{FootShape, flatten_targets, foot_body};
-use super::pockets::{Junctions, place_at_wall_junctions};
+use super::foot::{FootShape, flatten_targets, foot_body, shape_foot_body};
+use super::outline::ShapeOutline;
+use super::pockets::{Junctions, place_at_shape_junctions, place_at_wall_junctions};
 use super::{Plan, reply_ref};
 use serde_json::{Value, json};
 
@@ -71,6 +72,9 @@ pub struct LipInput<'a> {
     pub bottom_chamfer: bool,
     /// A scoop runs up into the lip at the front, so the chamfer leaves the front wall out.
     pub has_scoop: bool,
+    /// A shaped bin's outline: the socket, the notches, the middle cutout, the bottom chamfer and
+    /// the support follow it. The lip body itself is the whole grid, trimmed with the bin.
+    pub shape: Option<&'a ShapeOutline>,
 }
 
 /// Whether the inside of the walls widens into the lip: a light lip on a hollow or shelled bin
@@ -112,7 +116,10 @@ pub fn lip(plan: &mut Plan, input: &LipInput) -> Value {
     let socket_width = input.grid_width + &Dim::length(input.xy_clearance * 2.0);
     let socket_length = input.grid_length + &Dim::length(input.xy_clearance * 2.0);
     let socket_top = input.top + &lip_socket_top(input.xy_clearance);
-    let socket = foot_body(plan, &FootShape {
+    let socket = if let Some(shape) = input.shape {
+        // Like the plain one it starts a clearance outside the cell lines.
+        shape_foot_body(plan, scope, "Lip cutout", shape, -input.xy_clearance, &socket_top, input.lip_type == LipType::Full)
+    } else { foot_body(plan, &FootShape {
         scope,
         name: "Lip cutout",
         x: &socket_x,
@@ -122,7 +129,7 @@ pub fn lip(plan: &mut Plan, input: &LipInput) -> Value {
         z_top: Some(&socket_top),
         radius: input.corner_radius + input.xy_clearance * 2.0,
         bottom_chamfer: input.lip_type == LipType::Full,
-    });
+    }) };
     tools.push(socket.clone());
 
     if input.has_notches {
@@ -136,17 +143,24 @@ pub fn lip(plan: &mut Plan, input: &LipInput) -> Value {
             rows: input.rows,
             xy_clearance: input.xy_clearance,
         };
-        let notches = place_at_wall_junctions(plan, &at, |plan, jx, jy| lip_notch(plan, input, jx, jy));
+        let notches = match input.shape {
+            Some(shape) => place_at_shape_junctions(plan, scope, "Lip notch", shape, |plan, jx, jy, open, name| lip_notch(plan, input, jx, jy, open, name)),
+            None => place_at_wall_junctions(plan, &at, |plan, jx, jy| lip_notch(plan, input, jx, jy, None, "Lip notch")),
+        };
         if !notches.is_empty() {
             plan.push("lip notches cut", "solid.combine", json!({"target": socket, "tools": flatten_targets(notches), "operation": "cut", "name": format!("{scope} Lip notches cut")}));
         }
         // The inside of the lip wall between the notches. Fusion leaves the lip its own wall
         // thickness here, whatever the bin's walls.
-        let inset = Dim::length(BIN_LIP_WALL_THICKNESS - input.xy_clearance);
-        let x1 = input.width - &inset;
-        let y1 = input.length - &inset;
-        let radius = input.corner_radius - BIN_LIP_WALL_THICKNESS + input.xy_clearance;
-        rounded_sketch(plan, "lip middle cutout", &format!("{scope} Lip middle cutout sketch"), input.top, [&inset, &inset], [&x1, &y1], radius);
+        if let Some(shape) = input.shape {
+            shape.sketch(plan, "lip middle cutout", &format!("{scope} Lip middle cutout sketch"), Some(input.top), BIN_LIP_WALL_THICKNESS, BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS);
+        } else {
+            let inset = Dim::length(BIN_LIP_WALL_THICKNESS - input.xy_clearance);
+            let x1 = input.width - &inset;
+            let y1 = input.length - &inset;
+            let radius = input.corner_radius - BIN_LIP_WALL_THICKNESS + input.xy_clearance;
+            rounded_sketch(plan, "lip middle cutout", &format!("{scope} Lip middle cutout sketch"), input.top, [&inset, &inset], [&x1, &y1], radius);
+        }
         plan.push(
             "lip middle cutout",
             "solid.extrude",
@@ -167,7 +181,19 @@ pub fn lip(plan: &mut Plan, input: &LipInput) -> Value {
         tools.push(reply_ref("lip top trim", "/created_bodies/0"));
     }
 
-    if input.bottom_chamfer {
+    if let (true, Some(shape)) = (input.bottom_chamfer, input.shape) {
+        // The inside of the walls narrowing at 45° into the lip, as tall as a plain bin's, a hair
+        // less: the taper would close the outer corner arcs to points.
+        let offset = input.xy_clearance + input.wall_thickness;
+        let height = BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS.max(super::shape::corner_radius(true, BIN_CORNER_FILLET_RADIUS, offset)) - 0.001;
+        shape.sketch(plan, "lip bottom chamfer", &format!("{scope} Lip bottom chamfer sketch"), Some(input.top), offset, BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS);
+        plan.push(
+            "lip bottom chamfer",
+            "solid.extrude",
+            json!({"sketch": format!("{scope} Lip bottom chamfer sketch"), "distance": format!("{} mm", format_number(height)), "taper": "-45 deg", "operation": "new", "name": format!("{scope} Lip bottom chamfer"), "body_name": "Lip bottom chamfer"}),
+        );
+        tools.push(reply_ref("lip bottom chamfer", "/created_bodies/0"));
+    } else if input.bottom_chamfer {
         // A rounded block as tall as its corner radius, its top edges chamfered all the way down:
         // a 45° taper whose corners close to points.
         let size = BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS.max(input.corner_radius - input.wall_thickness);
@@ -208,7 +234,7 @@ pub fn lip(plan: &mut Plan, input: &LipInput) -> Value {
 /// The part of the lip socket where two feet of a bin stacked on top meet (`createLipNotch`): a
 /// box around the junction less the socket corners of the feet around it. Cut from the socket, it
 /// leaves the lip standing between the feet.
-fn lip_notch(plan: &mut Plan, input: &LipInput, jx: &Dim, jy: &Dim) -> Value {
+fn lip_notch(plan: &mut Plan, input: &LipInput, jx: &Dim, jy: &Dim, open: Option<(i64, i64)>, name: &str) -> Value {
     let scope = input.scope;
     let clearance = Dim::length(input.xy_clearance).as_expression();
     // The bin corners are the bin corner radius in from the outline, a clearance in from the grid lines.
@@ -223,48 +249,77 @@ fn lip_notch(plan: &mut Plan, input: &LipInput, jx: &Dim, jy: &Dim) -> Value {
     let z = &(input.top + &lip_socket_top(input.xy_clearance)) - &top_section;
     let side = &corner_offset * 2.0;
 
-    let box_sketch = format!("{scope} Lip notch sketch");
-    plan.push("notch box sketch", "sketch.create", json!({"plane": "XY", "offset": z.length_expr(), "name": box_sketch}));
+    let box_sketch = format!("{scope} {name} sketch");
+    plan.push(format!("{name} box sketch"), "sketch.create", json!({"plane": "XY", "offset": z.length_expr(), "name": box_sketch}));
     plan.push(
-        "notch box outline",
+        format!("{name} box outline"),
         "sketch.rectangle.two_point",
         json!({"p0": [cx.length_expr(), cy.length_expr()], "p1": [(&cx + &side).length_expr(), (&cy + &side).length_expr()]}),
     );
-    plan.push("notch box sketch finish", "sketch.finish", json!({}));
+    plan.push(format!("{name} box sketch finish"), "sketch.finish", json!({}));
     // Down to the socket bottom and past the socket top.
     plan.push(
-        "notch box",
+        format!("{name} box"),
         "solid.extrude",
-        json!({"sketch": box_sketch, "distance": (&top_section * 1.5).length_expr(), "distance2": lower.length_expr(), "operation": "new", "name": format!("{scope} Lip notch box"), "body_name": "Lip notch"}),
+        json!({"sketch": box_sketch, "distance": (&top_section * 1.5).length_expr(), "distance2": lower.length_expr(), "operation": "new", "name": format!("{scope} {name} box"), "body_name": name}),
     );
-    let notch = reply_ref("notch box", "/created_bodies/0");
+    let notch = reply_ref(&format!("{name} box"), "/created_bodies/0");
 
-    let cone_sketch = format!("{scope} Lip notch cone sketch");
-    plan.push("notch cone sketch", "sketch.create", json!({"plane": "XY", "offset": z.length_expr(), "name": cone_sketch}));
-    plan.push("notch cone circle", "sketch.circle.center", json!({"center": [cx.length_expr(), cy.length_expr()], "radius": cone_radius.length_expr()}));
-    plan.push("notch cone sketch finish", "sketch.finish", json!({}));
+    let cone_sketch = format!("{scope} {name} cone sketch");
+    plan.push(format!("{name} cone sketch"), "sketch.create", json!({"plane": "XY", "offset": z.length_expr(), "name": cone_sketch}));
+    plan.push(format!("{name} cone circle"), "sketch.circle.center", json!({"center": [cx.length_expr(), cy.length_expr()], "radius": cone_radius.length_expr()}));
+    plan.push(format!("{name} cone sketch finish"), "sketch.finish", json!({}));
     // Widening upwards like the socket corner, and straight below like the socket, past the box bottom.
     // (A taper takes one side only, so the straight part is a second extrude from the cone's base.)
     plan.push(
-        "notch cone",
+        format!("{name} cone"),
         "solid.extrude",
-        json!({"sketch": cone_sketch, "distance": (&top_section * 2.0).length_expr(), "taper": "45 deg", "operation": "new", "name": format!("{scope} Lip notch cone"), "body_name": "Lip notch cone"}),
+        json!({"sketch": cone_sketch, "distance": (&top_section * 2.0).length_expr(), "taper": "45 deg", "operation": "new", "name": format!("{scope} {name} cone"), "body_name": "Lip notch cone"}),
     );
-    let cone = reply_ref("notch cone", "/created_bodies/0");
+    let cone = reply_ref(&format!("{name} cone"), "/created_bodies/0");
     plan.push(
-        "notch cone bottom",
+        format!("{name} cone bottom"),
         "solid.extrude",
-        json!({"face": super::dim::pick([cx.value, cy.value, z.value]), "face_body": cone, "distance": (&lower + &top_section).length_expr(), "operation": "join", "targets": [cone], "name": format!("{scope} Lip notch cone bottom")}),
+        json!({"face": super::dim::pick([cx.value, cy.value, z.value]), "face_body": cone, "distance": (&lower + &top_section).length_expr(), "operation": "join", "targets": [cone], "name": format!("{scope} {name} cone bottom")}),
     );
+    let cones = match open {
+        None => {
+            plan.push(
+                format!("{name} cones pattern"),
+                "solid.pattern.rectangular",
+                json!({"bodies": [cone.clone()], "dir1": [1, 0, 0], "count1": 2, "spacing1": side.length_expr(), "dir2": [0, 1, 0], "count2": 2, "spacing2": side.length_expr(), "name": format!("{scope} {name} cones pattern")}),
+            );
+            flatten_targets(vec![cone, reply_ref(&format!("{name} cones pattern"), "/created_bodies")])
+        }
+        Some(open) => {
+            // The other three corners, one cone each; the one at the open side has no foot.
+            let mut cones = vec![];
+            for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                if (i * 2 - 1, j * 2 - 1) == open {
+                    continue;
+                }
+                if (i, j) == (0, 0) {
+                    cones.push(cone.clone());
+                    continue;
+                }
+                let step = format!("{name} cone {i}{j}");
+                plan.push(
+                    step.clone(),
+                    "solid.move",
+                    json!({"bodies": [cone.clone()], "translate": [(&side * i as f64).length_expr(), (&side * j as f64).length_expr(), "0 mm"], "copy": true, "name": format!("{scope} {step}")}),
+                );
+                cones.push(reply_ref(&step, "/created_bodies/0"));
+            }
+            if open == (-1, -1) {
+                plan.push(format!("{name} open cone remove"), "solid.remove", json!({"bodies": [cone], "name": format!("{scope} {name} open cone remove")}));
+            }
+            json!(cones)
+        }
+    };
     plan.push(
-        "notch cones pattern",
-        "solid.pattern.rectangular",
-        json!({"bodies": [cone.clone()], "dir1": [1, 0, 0], "count1": 2, "spacing1": side.length_expr(), "dir2": [0, 1, 0], "count2": 2, "spacing2": side.length_expr(), "name": format!("{scope} Lip notch cones pattern")}),
-    );
-    plan.push(
-        "notch shape",
+        format!("{name} shape"),
         "solid.combine",
-        json!({"target": notch, "tools": flatten_targets(vec![cone, reply_ref("notch cones pattern", "/created_bodies")]), "operation": "cut", "name": format!("{scope} Lip notch shape")}),
+        json!({"target": notch, "tools": cones, "operation": "cut", "name": format!("{scope} {name} shape")}),
     );
     notch
 }
@@ -287,6 +342,10 @@ pub fn lip_support(plan: &mut Plan, input: &LipInput, floor_z: f64) -> Option<Va
     // Outlines a clearance before the origin, moved in by the offset; corners stay concentric
     // with the bin's.
     let outline = |plan: &mut Plan, step: &str, sketch: &str, z: &Dim, offset: f64| {
+        if let Some(shape) = input.shape {
+            shape.sketch(plan, step, sketch, Some(z), offset, 0.0);
+            return;
+        }
         let start = Dim::length(-c + offset);
         let x1 = &(input.grid_width - &Dim::length(c)) - &Dim::length(offset);
         let y1 = &(input.grid_length - &Dim::length(c)) - &Dim::length(offset);
@@ -324,6 +383,10 @@ pub fn lip_support(plan: &mut Plan, input: &LipInput, floor_z: f64) -> Option<Va
 }
 
 fn pick_center(input: &LipInput, z: f64) -> Value {
+    if let Some(shape) = input.shape {
+        let [x, y] = shape.inside_point();
+        return super::dim::pick([x, y, z]);
+    }
     super::dim::pick([input.width.value / 2.0, input.length.value / 2.0, z])
 }
 
@@ -355,7 +418,7 @@ mod tests {
         LipInput {
             scope: "gfBin1", lip_type: LipType::Full, has_notches: notches, cell_width: gw, cell_length: gl, columns: 2.0, rows: 1.0,
             grid_width: gw, grid_length: gl, width: w, length: l, top, xy_clearance: 0.25, corner_radius: 3.75, wall_thickness: 1.2,
-            is_trimmed: true, bottom_chamfer: false, has_scoop: false,
+            is_trimmed: true, bottom_chamfer: false, has_scoop: false, shape: None,
         }
     }
 
@@ -367,7 +430,7 @@ mod tests {
         let mut plan = Plan::default();
         lip(&mut plan, &full_input(&gw, &gl, &w, &l, &top, true));
         assert!(plan.steps.iter().any(|s| s.name == "Lip cutout bottom section"));
-        let cone = plan.steps.iter().find(|s| s.name == "notch cone circle").unwrap();
+        let cone = plan.steps.iter().find(|s| s.name == "Lip notch cone circle").unwrap();
         assert_eq!(cone.args["radius"], "((3.75 mm + 0.25 mm) + 0.25 mm) - 2.4 mm");
         assert!(plan.steps.iter().any(|s| s.name == "lip notches cut"));
         let middle = plan.steps.iter().find(|s| s.name == "lip middle cutout outline").unwrap();
@@ -421,7 +484,7 @@ mod tests {
         let top = Dim::parameter("top", 16.0);
         lip(&mut plan, &LipInput {
             scope: "gfBin1", lip_type: LipType::Light, has_notches: false, cell_width: &gw, cell_length: &gl, columns: 1.0, rows: 1.0, grid_width: &gw, grid_length: &gl, width: &w, length: &l, top: &top,
-            xy_clearance: 0.25, corner_radius: 3.75, wall_thickness: 1.2, is_trimmed: true, bottom_chamfer: true, has_scoop: false,
+            xy_clearance: 0.25, corner_radius: 3.75, wall_thickness: 1.2, is_trimmed: true, bottom_chamfer: true, has_scoop: false, shape: None,
         });
         let socket = plan.steps.iter().find(|s| s.name == "Lip cutout rectangle").unwrap();
         assert_eq!(socket.args["p0"], json!(["-0.5 mm", "-0.5 mm"]));

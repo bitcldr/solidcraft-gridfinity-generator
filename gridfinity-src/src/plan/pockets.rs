@@ -8,6 +8,7 @@
 
 use super::dim::Dim;
 use super::foot::flatten_targets;
+use super::outline::{ShapeOutline, grid_line};
 use super::{Plan, reply_ref};
 use serde_json::{Value, json};
 
@@ -36,6 +37,12 @@ pub fn junctions(cells: f64) -> u32 {
 
 /// Adds the cutter at the junction (`jx`, `jy`). Returns a reference to its body.
 fn cutter(plan: &mut Plan, input: &PocketInput, jx: &Dim, jy: &Dim) -> Value {
+    open_cutter(plan, input, jx, jy, None)
+}
+
+/// The cutter with the cone on the `open` side left out: at an inner corner of a shaped bin, the
+/// direction of the empty cell, which has no foot to curve around.
+pub fn open_cutter(plan: &mut Plan, input: &PocketInput, jx: &Dim, jy: &Dim, open: Option<(i64, i64)>) -> Value {
     let (scope, name) = (input.scope, input.name);
     let corner_offset = Dim::length(input.corner_radius).as_expression();
     let clearance = Dim::length(input.xy_clearance).as_expression();
@@ -91,6 +98,38 @@ fn cutter(plan: &mut Plan, input: &PocketInput, jx: &Dim, jy: &Dim) -> Value {
         json!({"sketch": cone_sketch, "distance": cone_height.length_expr(), "taper": "45 deg", "operation": "new", "name": format!("{scope} {name} cone"), "body_name": format!("{name} cone")}),
     );
     let cone = reply_ref(&format!("{name} cone"), "/created_bodies/0");
+    if let Some(open) = open {
+        // The other three foot corners, one cone each: the first is made above, at (0, 0).
+        let mut cones = vec![];
+        for (i, j) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+            let on_open_side = (i * 2 - 1) == open.0 && (j * 2 - 1) == open.1;
+            if on_open_side {
+                continue;
+            }
+            if (i, j) == (0, 0) {
+                cones.push(cone.clone());
+                continue;
+            }
+            let step = format!("{name} cone {i}{j}");
+            plan.push(
+                step.clone(),
+                "solid.move",
+                json!({"bodies": [cone.clone()], "translate": [(&side * i as f64).length_expr(), (&side * j as f64).length_expr(), "0 mm"], "copy": true, "name": format!("{scope} {step}")}),
+            );
+            cones.push(reply_ref(&step, "/created_bodies/0"));
+        }
+        if (0 * 2 - 1, 0 * 2 - 1) == open {
+            // The first cone is on the open side: its copies are made, then it goes.
+            cones.retain(|c| c != &cone);
+            plan.push(format!("{name} open cone remove"), "solid.remove", json!({"bodies": [cone.clone()], "name": format!("{scope} {name} open cone remove")}));
+        }
+        plan.push(
+            format!("{name} shape"),
+            "solid.combine",
+            json!({"target": pocket, "tools": cones, "operation": "cut", "name": format!("{scope} {name} shape")}),
+        );
+        return pocket;
+    }
     plan.push(
         format!("{name} cones pattern"),
         "solid.pattern.rectangular",
@@ -177,6 +216,62 @@ pub fn place_at_wall_junctions(plan: &mut Plan, at: &Junctions, make: impl FnOnc
         bodies.push(reply_ref(&pattern, "/created_bodies"));
     }
     bodies
+}
+
+/// A body at every point of a shaped bin's outline where feet meet (`placeAtShapeWallJunctions`):
+/// `make` builds one at the grid origin, which is copied and moved by base units to each side
+/// junction, and inner corners get one each, made with the direction of the empty cell beside them.
+/// `make` gets the junction, the open side and a name of its own for its steps.
+pub fn place_at_shape_junctions(
+    plan: &mut Plan,
+    scope: &str,
+    name: &str,
+    shape: &ShapeOutline,
+    mut make: impl FnMut(&mut Plan, &Dim, &Dim, Option<(i64, i64)>, &str) -> Value,
+) -> Vec<Value> {
+    let (sides, inner) = shape.junctions();
+    let c = shape.xy_clearance;
+    let mut bodies = vec![];
+    if !sides.is_empty() {
+        let origin = Dim::length(-c);
+        let source = make(plan, &origin, &origin, None, name);
+        let last = sides.len() - 1;
+        for (i, &(x, y)) in sides.iter().enumerate() {
+            let body = if i == last {
+                source.clone()
+            } else {
+                let copy = format!("{name} copy {}", i + 1);
+                plan.push(copy.clone(), "component.copy_bodies", json!({"bodies": [source.clone()]}));
+                reply_ref(&copy, "/bodies/0")
+            };
+            if (x, y) != (0, 0) {
+                let step = format!("{name} move to {x}, {y}");
+                plan.push(
+                    step.clone(),
+                    "solid.move",
+                    json!({"bodies": [body.clone()], "translate": [grid_line(&shape.unit_width, x, 0.0).length_expr(), grid_line(&shape.unit_length, y, 0.0).length_expr(), "0 mm"], "name": format!("{scope} {step}")}),
+                );
+            }
+            bodies.push(body);
+        }
+    }
+    for ((x, y), open) in inner {
+        let jx = grid_line(&shape.unit_width, x, -c);
+        let jy = grid_line(&shape.unit_length, y, -c);
+        bodies.push(make(plan, &jx, &jy, Some(open), &format!("{name} at {x}, {y}")));
+    }
+    bodies
+}
+
+/// The pockets of a shaped bin, cut from `body`.
+pub fn cut_shape_wall_junction_pockets(plan: &mut Plan, input: &PocketInput, shape: &ShapeOutline, body: &Value) {
+    let cutters = place_at_shape_junctions(plan, input.scope, input.name, shape, |plan, jx, jy, open, name| {
+        open_cutter(plan, &PocketInput { name, ..*input }, jx, jy, open)
+    });
+    if cutters.is_empty() {
+        return;
+    }
+    plan.push("pockets cut", "solid.combine", json!({"target": body, "tools": flatten_targets(cutters), "operation": "cut", "name": format!("{} Wall junction pockets cut", input.scope)}));
 }
 
 /// Adds the pockets and cuts them from `body`. Adds nothing for a bin one cell wide and long.

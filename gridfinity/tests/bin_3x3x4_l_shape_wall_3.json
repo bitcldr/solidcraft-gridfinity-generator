@@ -1,0 +1,36 @@
+{
+  "description": "3x3x4 L shaped bin with 3 mm walls, thicker than the lip. From FusionGridfinityGenerator tests/e2e/snapshots/bin_3x3x4_l_shape_wall_3.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 3,
+    "binHeight": 4,
+    "wallThickness": 3.0,
+    "hasCustomShape": true,
+    "shapeCells": "#../#../###"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 3x3x4",
+          "volume_mm3": 80503.947101,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              125.5,
+              125.5,
+              26.8
+            ]
+          },
+          "area_mm2": 44376.610165
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

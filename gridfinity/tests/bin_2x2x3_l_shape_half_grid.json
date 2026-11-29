@@ -1,0 +1,36 @@
+{
+  "description": "2x2x3 L shaped bin on the half grid, drawn in half feet. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x2x3_l_shape_half_grid.",
+  "entry": "bin",
+  "params": {
+    "binLength": 2,
+    "binHeight": 3,
+    "isHalfGrid": true,
+    "hasCustomShape": true,
+    "shapeCells": "##../##../####/####"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 2x2x3 half grid",
+          "volume_mm3": 31015.070421,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              83.5,
+              83.5,
+              19.8
+            ]
+          },
+          "area_mm2": 24908.71612
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

@@ -37,6 +37,10 @@ pub struct BinInput {
     pub is_half_grid: bool,
     pub generate_base: bool,
     pub generate_body: bool,
+    /// Builds the bin on the cells of `shape_cells` only, an L or T shape for example.
+    pub has_custom_shape: bool,
+    /// The cells, in feet, from the front left corner; see `shape.rs` for the text the dialog takes.
+    pub shape_cells: Vec<super::shape::Cell>,
     /// Folds long walls in along creases, to stiffen them.
     pub has_creases: bool,
     /// How far the creases fold in, mm.
@@ -99,17 +103,49 @@ impl BinInput {
     /// How far the tab top is below the body top. Embossed labels stand on a tab lowered by their
     /// depth, so they keep the tab's offset (`tabTopClearance`).
     /// Hollow tabs take the wall thickness, thick enough for an engraved label not to cut through.
+    /// Feet along X and Y, a half foot counting as one: the grid a shape is drawn on.
+    pub fn feet_grid_size(&self) -> (i64, i64) {
+        let per_unit = super::grid::feet_per_unit(self.is_half_grid) as f64;
+        (super::grid::foot_spans(self.bin_width * per_unit).len() as i64, super::grid::foot_spans(self.bin_length * per_unit).len() as i64)
+    }
+
+    /// Outline grid cells along a base unit: half cells when the grid or a size has halves.
+    pub fn outline_divisions(&self) -> i64 {
+        let whole = |v: f64| v.fract() == 0.0;
+        if self.is_half_grid || !(whole(self.bin_width) && whole(self.bin_length)) { 2 } else { 1 }
+    }
+
+    /// The feet of a custom shape that leaves cells out; none for a plain bin.
+    pub fn shape_feet(&self) -> Option<Vec<super::shape::Cell>> {
+        if !self.has_custom_shape {
+            return None;
+        }
+        let (columns, rows) = self.feet_grid_size();
+        let cells = super::shape::normalize(&self.shape_cells, columns, rows);
+        (!super::shape::is_rectangle(&cells, columns, rows)).then_some(cells)
+    }
+
+    /// The cells of the shape's outline grid (`outline_divisions` to a base unit).
+    pub fn shape_outline_cells(&self) -> Option<Vec<super::shape::Cell>> {
+        let per_unit = super::grid::feet_per_unit(self.is_half_grid) as i64;
+        let per_foot = self.outline_divisions() / per_unit;
+        self.shape_feet().map(|feet| super::shape::foot_shape_to_outline(&feet, self.bin_width * per_unit as f64, self.bin_length * per_unit as f64, per_foot))
+    }
+
     /// The creased walls with their panel count, none when the bin gets no creases.
     pub fn crease_sides(&self) -> Vec<(super::creases::WallSide, u32)> {
         if !self.generate_body || !self.has_creases || self.bin_type == BinType::Solid || self.bin_height < self.crease_min_height {
             return vec![];
         }
+        let shaped = self.shape_outline_cells();
         // The scoop braces the front wall already.
-        let skip_front = self.has_scoop && self.bin_type == BinType::Hollow;
+        let skip_front = self.has_scoop && self.bin_type == BinType::Hollow && shaped.is_none();
         // In outline cells: half cells when the grid or a size has halves.
-        let whole = |v: f64| v.fract() == 0.0;
-        let div = if self.is_half_grid || !(whole(self.bin_width) && whole(self.bin_length)) { 2.0 } else { 1.0 };
-        let sides = super::creases::rectangle_sides((self.bin_width * div) as i64, (self.bin_length * div) as i64);
+        let div = self.outline_divisions() as f64;
+        let sides = match &shaped {
+            Some(cells) => super::creases::shape_sides(&super::shape::outline(cells)),
+            None => super::creases::rectangle_sides((self.bin_width * div) as i64, (self.bin_length * div) as i64),
+        };
         super::creases::crease_layout(&sides, self.base_width / div, self.base_length / div, self.crease_min_length * div, self.crease_max_panel_length * div, skip_front)
     }
 
@@ -117,6 +153,15 @@ impl BinInput {
     /// tab hollows. The input as the bin is built.
     pub fn as_built(&self) -> BinInput {
         let mut input = self.clone();
+        if self.shape_feet().is_some() {
+            // A shaped bin has one cavity, and no scoop or tab yet, as in Fusion.
+            input.compartments_x = 1;
+            input.compartments_y = 1;
+            input.compartment_pockets = vec![];
+            input.has_scoop = false;
+            input.has_tab = false;
+            input.is_tab_hollow = false;
+        }
         if !self.crease_sides().is_empty() {
             input.compartments_x = 1;
             input.compartments_y = 1;
@@ -152,6 +197,8 @@ impl Default for BinInput {
             is_half_grid: false,
             generate_base: true,
             generate_body: true,
+            has_custom_shape: false,
+            shape_cells: vec![],
             has_creases: true,
             crease_depth: 2.0,
             crease_min_length: 2.85,
@@ -289,6 +336,8 @@ impl BinInput {
             is_half_grid: r.boolean("isHalfGrid", d.is_half_grid)?,
             generate_base: r.boolean("generateBase", d.generate_base)?,
             generate_body: r.boolean("generateBody", d.generate_body)?,
+            has_custom_shape: r.boolean("hasCustomShape", d.has_custom_shape)?,
+            shape_cells: super::shape::parse(&r.text("shapeCells", "")?).map_err(|e| PlanError::invalid("shapeCells", e))?,
             has_creases: r.boolean("hasCreases", d.has_creases)?,
             crease_depth: positive("creaseDepth", r.number("creaseDepth", d.crease_depth)?)?,
             crease_min_length: positive("creaseMinLength", r.number("creaseMinLength", d.crease_min_length)?)?,
@@ -342,6 +391,13 @@ impl BinInput {
         let narrowest = (input.base_width * input.bin_width).min(input.base_length * input.bin_length) - input.xy_clearance * 2.0;
         if input.bin_type != BinType::Solid && input.generate_body && narrowest - input.wall_thickness * 2.0 <= 2.0 * BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS {
             return Err(PlanError::invalid("wallThickness", format!("walls of {} mm leave no room inside the bin", input.wall_thickness)));
+        }
+        if input.has_custom_shape {
+            let (columns, rows) = input.feet_grid_size();
+            let cells = super::shape::normalize(&input.shape_cells, columns, rows);
+            if let Some(error) = super::shape::shape_error(&cells) {
+                return Err(PlanError::invalid("shapeCells", error));
+            }
         }
         if !input.generate_base && !input.generate_body {
             return Err(PlanError::invalid("generateBody", "a bin needs its base, its body or both"));

@@ -48,6 +48,22 @@ pub fn rectangle_sides(columns: i64, rows: i64) -> Vec<WallSide> {
     ]
 }
 
+/// The sides around a shape's outline corners (`wallSides`): the outline runs counterclockwise,
+/// the inside on its left.
+pub fn shape_sides(corners: &[super::shape::Corner]) -> Vec<WallSide> {
+    let n = corners.len();
+    (0..n)
+        .map(|i| {
+            let (c, next) = (corners[i], corners[(i + 1) % n]);
+            if c.y == next.y {
+                WallSide { axis: 'x', line: c.y, inward: if next.x > c.x { 1 } else { -1 }, start: c.x.min(next.x), end: c.x.max(next.x) }
+            } else {
+                WallSide { axis: 'y', line: c.x, inward: if next.y < c.y { 1 } else { -1 }, start: c.y.min(next.y), end: c.y.max(next.y) }
+            }
+        })
+        .collect()
+}
+
 /// The creased sides with their panel count, none when the longest wall is shorter than
 /// `min_length` cells. Every wall is split into as few even panels as keep them under
 /// `max_panel_length` cells, which sets the panel length of the longest; walls as long as that panel
@@ -208,6 +224,12 @@ mod tests {
         // 1 by 4: the two long walls, in one panel each.
         let creased = layout(1, 4, 2.85, 4.75, false);
         assert_eq!(creased.iter().map(|(s, n)| (s.axis, s.line, *n)).collect::<Vec<_>>(), [('y', 1, 1), ('y', 0, 1)]);
+    }
+
+    #[test]
+    fn a_rectangle_outline_gives_the_rectangle_sides() {
+        let corners = crate::plan::shape::outline(&crate::plan::shape::rectangle(3, 2));
+        assert_eq!(shape_sides(&corners), rectangle_sides(3, 2));
     }
 
     #[test]

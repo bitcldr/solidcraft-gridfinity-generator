@@ -1,0 +1,36 @@
+{
+  "description": "2.5x2.5x3 L shaped bin on the whole grid, its arms end in half feet. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2_5x2_5x3_l_shape_half_size.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 2.5,
+    "binLength": 2.5,
+    "binHeight": 3,
+    "hasCustomShape": true,
+    "shapeCells": "#../#../###"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 2.5x2.5x3",
+          "volume_mm3": 45666.146371,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              104.5,
+              104.5,
+              19.8
+            ]
+          },
+          "area_mm2": 31231.106799
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

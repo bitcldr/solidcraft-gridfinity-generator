@@ -1,0 +1,36 @@
+{
+  "description": "3x3x4 L shaped bin with lip notches. From FusionGridfinityGenerator tests/e2e/snapshots/bin_3x3x4_l_shape_lip_notches.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 3,
+    "binHeight": 4,
+    "hasLipNotches": true,
+    "hasCustomShape": true,
+    "shapeCells": "#../#../###"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 3x3x4",
+          "volume_mm3": 61712.331544,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              125.5,
+              125.5,
+              26.8
+            ]
+          },
+          "area_mm2": 45027.476984
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

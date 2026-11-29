@@ -15,7 +15,8 @@ use super::consts::{BIN_BASE_BOTTOM_SECTION_HEIGHT, BIN_BASE_MID_SECTION_HEIGHT,
 use super::dim::{Dim, format_number, pick};
 use super::foot::{FootGrid, flatten_targets, foot_grid_with};
 use super::lip::rounded_sketch;
-use super::pockets::{PocketInput, wall_junction_cutters};
+use super::outline::ShapeOutline;
+use super::pockets::{PocketInput, open_cutter, place_at_shape_junctions, wall_junction_cutters};
 use super::{Plan, reply_ref};
 use serde_json::{Value, json};
 
@@ -29,6 +30,8 @@ pub struct ShellInput<'a> {
     pub corner_radius: f64,
     pub wall_thickness: f64,
     pub has_feet: bool,
+    /// A shaped bin's outline: the inside, the cut back and the pockets follow it.
+    pub shape: Option<&'a ShapeOutline>,
 }
 
 /// The thickest wall the inner feet can take: their mid section corners close at 1.6 mm.
@@ -95,7 +98,11 @@ pub fn shell(plan: &mut Plan, input: &ShellInput, body: &Value) {
 
     // The body's inside, from where the inner feet meet (or the floor) up past the top.
     let sketch = format!("{scope} Shell inside sketch");
-    rounded_sketch(plan, "shell inside", &sketch, &start, [&w, &w], [&x1, &y1], inside_radius);
+    let inset = input.grid.xy_clearance + wall;
+    match input.shape {
+        Some(shape) => shape.sketch(plan, "shell inside", &sketch, Some(&start), inset, 0.0),
+        None => rounded_sketch(plan, "shell inside", &sketch, &start, [&w, &w], [&x1, &y1], inside_radius),
+    }
     let height = &(input.top - &start) + &Dim::length(1.0);
     plan.push(
         "shell inside",
@@ -111,7 +118,11 @@ pub fn shell(plan: &mut Plan, input: &ShellInput, body: &Value) {
         // Cut back to the outline moved in by the wall.
         let outline = format!("{scope} Shell outline sketch");
         let bottom = Dim::length(-6.0);
-        rounded_sketch(plan, "shell outline", &outline, &bottom, [&w, &w], [&x1, &y1], inside_radius);
+        // Inner feet under cells a shape leaves out lie outside it, and go.
+        match input.shape {
+            Some(shape) => shape.sketch(plan, "shell outline", &outline, Some(&bottom), inset, 0.0),
+            None => rounded_sketch(plan, "shell outline", &outline, &bottom, [&w, &w], [&x1, &y1], inside_radius),
+        }
         plan.push(
             "shell outline",
             "solid.extrude",
@@ -120,7 +131,7 @@ pub fn shell(plan: &mut Plan, input: &ShellInput, body: &Value) {
         plan.push("shell outline trim", "solid.combine", json!({"target": cavity, "tools": [reply_ref("shell outline", "/created_bodies/0")], "operation": "intersect", "name": format!("{scope} Shell outline trim")}));
 
         // The wall follows the wall junction pockets.
-        let pockets = wall_junction_cutters(plan, &PocketInput {
+        let pocket = PocketInput {
             scope,
             cell_width: &input.grid.cell_width,
             cell_length: &input.grid.cell_length,
@@ -130,7 +141,11 @@ pub fn shell(plan: &mut Plan, input: &ShellInput, body: &Value) {
             corner_radius: BIN_CORNER_FILLET_RADIUS,
             name: "Shell pocket",
             grow: wall,
-        });
+        };
+        let pockets = match input.shape {
+            Some(shape) => place_at_shape_junctions(plan, scope, "Shell pocket", shape, |plan, jx, jy, open, name| open_cutter(plan, &PocketInput { name, ..pocket }, jx, jy, open)),
+            None => wall_junction_cutters(plan, &pocket),
+        };
         if !pockets.is_empty() {
             plan.push("shell pockets cut", "solid.combine", json!({"target": cavity, "tools": flatten_targets(pockets), "operation": "cut", "name": format!("{scope} Shell pockets cut")}));
         }
@@ -164,7 +179,7 @@ mod tests {
         let (w, l) = (Dim::parameter("W", 42.0) * 2.0 - Dim::length(0.5), Dim::parameter("L", 42.0) - Dim::length(0.5));
         let top = Dim::parameter("top", 16.0);
         let mut plan = Plan::default();
-        shell(&mut plan, &ShellInput { scope: "gfBin1", grid: &grid, width: &w, length: &l, top: &top, corner_radius: 3.75, wall_thickness: 1.2, has_feet: true }, &json!("Bin"));
+        shell(&mut plan, &ShellInput { scope: "gfBin1", grid: &grid, width: &w, length: &l, top: &top, corner_radius: 3.75, wall_thickness: 1.2, has_feet: true, shape: None }, &json!("Bin"));
         let rect = plan.steps.iter().find(|s| s.name == "Inner foot outline").unwrap();
         assert_eq!(rect.args["radius"], "2.302944 mm");
         let inside = plan.steps.iter().find(|s| s.name == "shell inside sketch").unwrap();

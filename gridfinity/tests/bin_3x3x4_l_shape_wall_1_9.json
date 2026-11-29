@@ -1,0 +1,36 @@
+{
+  "description": "3x3x4 L shaped bin with 1.9 mm walls, flush with the inside of the lip, its chamfer under the lip follows the shape. From FusionGridfinityGenerator tests/e2e/snapshots/bin_3x3x4_l_shape_wall_1_9.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 3,
+    "binHeight": 4,
+    "wallThickness": 1.9,
+    "hasCustomShape": true,
+    "shapeCells": "#../#../###"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 3x3x4",
+          "volume_mm3": 68906.268325,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              125.5,
+              125.5,
+              26.8
+            ]
+          },
+          "area_mm2": 44573.234579
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

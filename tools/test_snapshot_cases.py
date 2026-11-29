@@ -39,6 +39,13 @@ class PluginSettings(unittest.TestCase):
         self.assertEqual(params, {})
 
 
+    def test_shape_cells_become_rows_of_text_from_the_back(self):
+        params = sc.plugin_settings({"binWidth": 3, "hasCustomShape": True, "shapeCells": [[0, 0], [1, 0], [2, 0], [0, 1], [0, 2]]})
+        self.assertEqual(params["shapeCells"], "#../#../###")
+        # A half foot at the end of a row is one column.
+        params = sc.plugin_settings({"binWidth": 2.5, "binLength": 1, "shapeCells": [[0, 0], [2, 0]]})
+        self.assertEqual(params["shapeCells"], "#.#")
+
     def test_a_baseplate_takes_the_fusion_sizing_default(self):
         self.assertEqual(sc.plugin_settings({"plateLength": 2}, "baseplate"), {"sizingMode": "Fill area", "plateLength": 2})
         self.assertEqual(sc.plugin_settings({"sizingMode": "Grid units"}, "baseplate"), {"sizingMode": "Grid units"})
@@ -76,7 +83,7 @@ class MakeCase(unittest.TestCase):
 
     def test_out_of_scope_case_fails(self):
         with self.assertRaises(sc.CaseError):
-            sc.make_case("bin_3x3x4_l_shape", pathlib.Path("/nonexistent"))
+            sc.make_case("bin_2x1_base_only", pathlib.Path("/nonexistent"))
 
     def test_unlisted_case_fails(self):
         with self.assertRaises(sc.CaseError):
