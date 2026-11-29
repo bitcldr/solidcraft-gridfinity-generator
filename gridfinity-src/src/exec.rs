@@ -1,0 +1,114 @@
+//! Runs a plan's steps in order. The command runner is a trait so the substitution and error
+//! mapping are tested without SolidCraft.
+
+use crate::plan::{Plan, PlanError};
+use serde_json::Value;
+use std::collections::HashMap;
+
+pub trait Runner {
+    /// Runs one SolidCraft command; `Err` holds SolidCraft's message.
+    fn run(&mut self, command: &str, args: &str) -> Result<String, String>;
+}
+
+/// What a finished run gives back: each step's reply by step name, and the command count.
+#[derive(Debug, Default)]
+pub struct Outcome {
+    pub replies: HashMap<String, Value>,
+    pub commands: usize,
+}
+
+pub fn execute(plan: &Plan, runner: &mut impl Runner) -> Result<Outcome, PlanError> {
+    let mut outcome = Outcome::default();
+    for step in &plan.steps {
+        let args = substitute(&step.args, &outcome.replies).map_err(|message| PlanError::CommandFailed {
+            step: step.name.clone(),
+            command: step.command.clone(),
+            message,
+        })?;
+        let reply = runner.run(&step.command, &args.to_string()).map_err(|message| PlanError::CommandFailed {
+            step: step.name.clone(),
+            command: step.command.clone(),
+            message,
+        })?;
+        outcome.commands += 1;
+        let reply: Value = serde_json::from_str(&reply).unwrap_or(Value::String(reply));
+        outcome.replies.insert(step.name.clone(), reply);
+    }
+    Ok(outcome)
+}
+
+/// Replaces every `{"$reply": step, "pointer": p}` object with that value from the step's reply.
+fn substitute(value: &Value, replies: &HashMap<String, Value>) -> Result<Value, String> {
+    match value {
+        Value::Object(map) => {
+            if let (Some(Value::String(step)), Some(Value::String(pointer))) = (map.get("$reply"), map.get("pointer")) {
+                let reply = replies.get(step).ok_or_else(|| format!("no earlier step named `{step}`"))?;
+                return reply
+                    .pointer(pointer)
+                    .cloned()
+                    .ok_or_else(|| format!("the reply of `{step}` has nothing at `{pointer}`: {reply}"));
+            }
+            map.iter()
+                .map(|(k, v)| Ok((k.clone(), substitute(v, replies)?)))
+                .collect::<Result<_, String>>()
+                .map(Value::Object)
+        }
+        Value::Array(items) => items.iter().map(|v| substitute(v, replies)).collect::<Result<_, _>>().map(Value::Array),
+        other => Ok(other.clone()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::plan::reply_ref;
+    use serde_json::json;
+
+    /// Records calls and answers from a script of replies.
+    struct Fake {
+        calls: Vec<(String, Value)>,
+        replies: Vec<Result<String, String>>,
+    }
+
+    impl Runner for Fake {
+        fn run(&mut self, command: &str, args: &str) -> Result<String, String> {
+            self.calls.push((command.into(), serde_json::from_str(args).unwrap()));
+            self.replies.remove(0)
+        }
+    }
+
+    #[test]
+    fn substitutes_values_from_earlier_replies() {
+        let mut plan = Plan::default();
+        plan.push("sketch", "sketch.create", json!({"plane": "XY"}));
+        plan.push("extrude", "solid.extrude", json!({"sketch": reply_ref("sketch", "/sketch"), "distance": "5 mm"}));
+        let mut fake = Fake { calls: vec![], replies: vec![Ok(r#"{"sketch": 3}"#.into()), Ok("{}".into())] };
+        let outcome = execute(&plan, &mut fake).unwrap();
+        assert_eq!(outcome.commands, 2);
+        assert_eq!(fake.calls[1].1, json!({"sketch": 3, "distance": "5 mm"}));
+        assert_eq!(outcome.replies["sketch"], json!({"sketch": 3}));
+    }
+
+    #[test]
+    fn a_failed_command_names_the_step() {
+        let mut plan = Plan::default();
+        plan.push("foot", "solid.extrude", json!({}));
+        let mut fake = Fake { calls: vec![], replies: vec![Err("no profile".into())] };
+        let err = execute(&plan, &mut fake).unwrap_err();
+        assert_eq!(
+            err,
+            PlanError::CommandFailed { step: "foot".into(), command: "solid.extrude".into(), message: "no profile".into() }
+        );
+    }
+
+    #[test]
+    fn a_missing_reply_value_fails_before_running() {
+        let mut plan = Plan::default();
+        plan.push("a", "x.a", json!({}));
+        plan.push("b", "x.b", json!({"id": reply_ref("a", "/missing")}));
+        let mut fake = Fake { calls: vec![], replies: vec![Ok("{}".into())] };
+        let err = execute(&plan, &mut fake).unwrap_err();
+        assert!(matches!(err, PlanError::CommandFailed { ref step, .. } if step == "b"));
+        assert_eq!(fake.calls.len(), 1);
+    }
+}

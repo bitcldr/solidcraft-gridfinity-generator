@@ -1,28 +1,68 @@
-wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
+pub mod exec;
+pub mod plan;
 
-use craft::plugin::commands;
-use craft::plugin::types::{FieldFailure, PluginError};
-use exports::craft::plugin::entry::Guest;
-use serde_json::{Value, json};
+#[cfg(target_arch = "wasm32")]
+mod component {
+    wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
 
-struct Plugin;
+    use crate::exec::{Runner, execute};
+    use crate::plan::{Plan, PlanError, input::BinInput};
+    use craft::plugin::commands;
+    use craft::plugin::types::{CommandFailure, FieldFailure, PluginError};
+    use exports::craft::plugin::entry::Guest;
+    use serde_json::{Value, json};
 
-impl Guest for Plugin {
-    fn execute(entry: String, params: String) -> Result<String, PluginError> {
-        let _params: Value = serde_json::from_str(&params).map_err(|e| invalid("params", e))?;
-        match entry.as_str() {
-            "bin" => {
-                let args = json!({"length": 42, "width": 42, "height": 7});
-                commands::run("solid.box", &args.to_string())?;
-                Ok(json!({"bodies": 1}).to_string())
-            }
-            _ => Err(invalid("entry", format!("no entry `{entry}`"))),
+    /// Runs commands on the host. A host error that is not a command failure (a refused
+    /// permission, an exhausted budget, a cancel) is kept, so the plugin returns it unchanged.
+    #[derive(Default)]
+    struct Host {
+        passthrough: Option<PluginError>,
+    }
+
+    impl Runner for Host {
+        fn run(&mut self, command: &str, args: &str) -> Result<String, String> {
+            commands::run(command, args).map_err(|e| match e {
+                PluginError::CommandFailed(f) => f.reason,
+                other => {
+                    let text = format!("{other:?}");
+                    self.passthrough = Some(other);
+                    text
+                }
+            })
         }
     }
-}
 
-fn invalid(field: &str, reason: impl ToString) -> PluginError {
-    PluginError::InvalidInput(FieldFailure { field: field.into(), reason: reason.to_string() })
-}
+    fn run_plan(plan: &Plan) -> Result<Value, PluginError> {
+        let mut host = Host::default();
+        let outcome = execute(plan, &mut host).map_err(|e| host.passthrough.take().unwrap_or_else(|| to_error(e)))?;
+        Ok(json!({"commands": outcome.commands}))
+    }
 
-export!(Plugin);
+    struct Plugin;
+
+    impl Guest for Plugin {
+        fn execute(entry: String, params: String) -> Result<String, PluginError> {
+            let params: Value = serde_json::from_str(&params).map_err(|e| to_error(PlanError::invalid("params", e.to_string())))?;
+            match entry.as_str() {
+                "bin" => {
+                    let _input = BinInput::parse(&params).map_err(to_error)?;
+                    let mut plan = Plan::default();
+                    plan.push("box", "solid.box", json!({"length": "42 mm", "width": "42 mm", "height": "7 mm"}));
+                    Ok(run_plan(&plan)?.to_string())
+                }
+                _ => Err(to_error(PlanError::invalid("entry", format!("no entry `{entry}`")))),
+            }
+        }
+    }
+
+    fn to_error(err: PlanError) -> PluginError {
+        match err {
+            PlanError::InvalidInput { field, reason } => PluginError::InvalidInput(FieldFailure { field, reason }),
+            PlanError::CommandFailed { step, command, message } => {
+                PluginError::CommandFailed(CommandFailure { command, reason: format!("{step}: {message}") })
+            }
+        }
+    }
+
+    export!(Plugin);
+}
