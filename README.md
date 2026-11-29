@@ -24,7 +24,7 @@ tools/package.sh
 ```
 
 1. In SolidCraft, open Preferences › Plugins and choose Install plugin….
-2. Pick `gridfinity.zip`.
+2. Pick `dist/gridfinity-<version>.zip`.
 3. Click Install.
 
 The Model tab then has a Gridfinity Generator group with two buttons, Bin and Baseplate. To update the plugin, run `tools/package.sh` again and install the new zip.

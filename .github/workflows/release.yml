@@ -1,0 +1,37 @@
+name: Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  test:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: package
+          path: dist
+
+      - name: The tag names the manifest version
+        run: |
+          version=$(python3 -c "import json; print(json.load(open('gridfinity/plugin.json'))['version'])")
+          if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
+            echo "The tag ${GITHUB_REF_NAME} does not match version ${version} in gridfinity/plugin.json" >&2
+            exit 1
+          fi
+          test -f "dist/gridfinity-${version}.zip"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" dist/gridfinity-*.zip --title "${GITHUB_REF_NAME}" --generate-notes --verify-tag

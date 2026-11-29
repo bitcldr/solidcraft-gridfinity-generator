@@ -5,3 +5,4 @@ gridfinity/gridfinity.wasm
 __pycache__/
 gridfinity.zip
 docs/
+dist/

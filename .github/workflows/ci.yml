@@ -1,0 +1,64 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_call:
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    env:
+      SOLIDCRAFT_VERSION: 0.51.2
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust with the WebAssembly target
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - name: wasm-tools
+        uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-tools@1.263.0
+
+      - name: Arial, for the label cases
+        run: |
+          echo "ttf-mscorefonts-installer msttcorefonts/accept-mscorefonts-eula select true" | sudo debconf-set-selections
+          sudo apt-get update
+          sudo apt-get install -y ttf-mscorefonts-installer fontconfig
+          fc-cache -f
+          fc-match Arial
+
+      - name: solidcraft-cli
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          name="solidcraft-${SOLIDCRAFT_VERSION}-linux-x86_64"
+          cd "$RUNNER_TEMP"
+          gh release download "v${SOLIDCRAFT_VERSION}" --repo tangency-labs/solidcraft --pattern "${name}.tar.gz" --pattern SHA256SUMS.txt
+          grep " ${name}.tar.gz\$" SHA256SUMS.txt | sha256sum -c -
+          tar xzf "${name}.tar.gz"
+          echo "$RUNNER_TEMP/${name}/bin" >> "$GITHUB_PATH"
+
+      - name: Unit tests
+        run: cargo test --manifest-path gridfinity-src/Cargo.toml
+
+      - name: Case generator tests
+        run: python3 -m unittest tools/test_snapshot_cases.py
+
+      - name: Build and check the package
+        run: tools/package.sh
+
+      - name: Plugin cases
+        run: solidcraft-cli plugin test gridfinity --require-cases
+
+      - name: Scenarios
+        run: tools/scenario.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package
+          path: dist/*.zip
