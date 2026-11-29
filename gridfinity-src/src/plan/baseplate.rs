@@ -725,7 +725,8 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
     parameters.add_to(&mut plan);
     plan.anchor = Some(dims.base_width.expression.clone());
     let name = shape.name.clone();
-    plan.push("component", "component.create", json!({"name": name, "parent": 0}));
+    // The component is named for the plate's size; its bodies keep Fusion's names.
+    plan.push("component", "component.create", json!({"name": name.replacen("Gridfinity baseplate", "Baseplate", 1), "parent": 0}));
 
     let (w, l) = (&dims.base_width, &dims.base_length);
     let c = input.xy_clearance;

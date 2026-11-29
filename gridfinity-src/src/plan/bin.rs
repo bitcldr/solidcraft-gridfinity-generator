@@ -262,7 +262,9 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     parameters.add_to(&mut plan);
     plan.anchor = Some(dims.base_width.expression.clone());
     // Under the design root, not under whatever component is active.
-    plan.push("component", "component.create", json!({"name": format!("Gridfinity bin {prefix}"), "parent": 0}));
+    // The component is named for the bin's size; the body keeps Fusion's name.
+    let component = bin_name(input).replacen("Gridfinity bin", "Bin", 1);
+    plan.push("component", "component.create", json!({"name": component, "parent": 0}));
 
     let per_unit = feet_per_unit(input.is_half_grid) as f64;
     let (cell_width, cell_length) = if input.is_half_grid {
