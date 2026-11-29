@@ -2,25 +2,18 @@ name: Release
 
 on:
   push:
-    tags: ['v*']
+    tags: ['v[0-9]*']
 
+# Read only by default: only the release job may publish.
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  test:
-    uses: ./.github/workflows/ci.yml
-
-  release:
-    needs: test
+  # Before the long test job, so a tag that does not match the manifest fails at once.
+  version:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
-
-      - uses: actions/download-artifact@v8
-        with:
-          name: package
-          path: dist
 
       - name: The tag names the manifest version
         run: |
@@ -29,9 +22,33 @@ jobs:
             echo "The tag ${GITHUB_REF_NAME} does not match version ${version} in gridfinity/plugin.json" >&2
             exit 1
           fi
-          test -f "dist/gridfinity-${version}.zip"
+
+  test:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: test
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: package
+          path: dist
 
       - name: Publish the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "${GITHUB_REF_NAME}" dist/gridfinity-*.zip --title "${GITHUB_REF_NAME}" --generate-notes --verify-tag
+        run: |
+          zip="dist/gridfinity-${GITHUB_REF_NAME#v}.zip"
+          test -f "$zip"
+          # A rerun after a failed upload finds the release already there: replace its zip.
+          if gh release view "${GITHUB_REF_NAME}" >/dev/null 2>&1; then
+            gh release upload "${GITHUB_REF_NAME}" "$zip" --clobber
+          else
+            gh release create "${GITHUB_REF_NAME}" "$zip" --title "${GITHUB_REF_NAME}" --generate-notes --verify-tag
+          fi

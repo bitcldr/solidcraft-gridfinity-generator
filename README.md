@@ -63,16 +63,17 @@ SolidCraft also runs this step before a script or an MCP call. If such a call le
 
 ## Build and test
 
-You need Rust with the `wasm32-unknown-unknown` target, `wasm-tools` and `solidcraft-cli` 0.51.2. The label cases need the Arial font.
+The toolchain is pinned in `mise.toml` and `mise.lock`: Rust with the `wasm32-unknown-unknown` target, `wasm-tools`, Python, `actionlint` and `shellcheck`. Install [mise](https://mise.jdx.dev), then run `mise install` in this folder. You also need `solidcraft-cli` 0.51.2, which comes with SolidCraft. The label cases need the Arial font.
 
 ```sh
-tools/package.sh                                  # build, zip to dist/ and check the zip
-cargo test --manifest-path gridfinity-src/Cargo.toml
-solidcraft-cli plugin test gridfinity --require-cases
-tools/scenario.sh                                 # runs that change parameters or run twice
-python3 -m unittest tools/test_snapshot_cases.py
+mise run check      # everything CI runs, about 10 minutes
+mise run package    # build, zip to dist/ and check the zip
+mise run unit       # unit tests
+mise run cases      # every plugin case on the real host
+mise run scenarios  # runs that change parameters or run twice
+mise tasks          # all the tasks
 ```
 
-The CI workflow runs these steps on every push. A tag `v<version>` that matches `version` in `gridfinity/plugin.json` publishes a release with the zip.
+CI runs the same tasks on every push, with the toolchain from `mise.lock`. A tag `v<version>` that matches `version` in `gridfinity/plugin.json` publishes a release with the zip.
 
 The plugin cases in `gridfinity/tests/` come from the Fusion add-in's snapshots: `python3 tools/snapshot_cases.py --all` writes them again. The entry icons in `gridfinity/icons/` come from `tools/make_icons.py`.

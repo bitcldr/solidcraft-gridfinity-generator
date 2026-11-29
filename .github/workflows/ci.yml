@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_call:
 
+# Read only: a release grants its own job the right to publish.
+permissions:
+  contents: read
+
 # A newer push to the same branch replaces a run still going.
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -19,15 +23,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Rust with the WebAssembly target
-        uses: dtolnay/rust-toolchain@stable
+      # The toolchain of mise.toml and mise.lock: Rust with the WebAssembly target, wasm-tools,
+      # Python, actionlint and shellcheck, each checked against the lock file's checksum.
+      - name: Toolchain
+        uses: jdx/mise-action@3277a0f272901982804abc53abd93520db809be4 # v5.4.0
         with:
-          targets: wasm32-unknown-unknown
-
-      - name: wasm-tools
-        uses: taiki-e/install-action@v2
-        with:
-          tool: wasm-tools@1.263.0
+          version: 2026.11.14
 
       - name: Arial, for the label cases
         run: |
@@ -54,20 +55,23 @@ jobs:
           tar xzf "${name}.tar.gz"
           echo "$RUNNER_TEMP/${name}/bin" >> "$GITHUB_PATH"
 
+      - name: Lint the workflows
+        run: mise run lint
+
       - name: Unit tests
-        run: cargo test --manifest-path gridfinity-src/Cargo.toml
+        run: mise run unit
 
       - name: Case generator tests
-        run: python3 -m unittest tools/test_snapshot_cases.py
+        run: mise run generator
 
       - name: Build and check the package
-        run: tools/package.sh
+        run: mise run package
 
       - name: Plugin cases
-        run: solidcraft-cli plugin test gridfinity --require-cases
+        run: mise run cases
 
       - name: Scenarios
-        run: tools/scenario.sh
+        run: mise run scenarios
 
       - uses: actions/upload-artifact@v7
         with:

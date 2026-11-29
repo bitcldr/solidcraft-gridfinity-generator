@@ -1,0 +1,50 @@
+# The toolchain, the same on every machine and in CI (`mise install`), and the project's tasks
+# (`mise run <task>`; `mise tasks` lists them). solidcraft-cli is not here: install SolidCraft
+# 0.51.2, which brings it (CI takes it from the Linux release tarball).
+
+[tools]
+rust = { version = "1.100.0", targets = "wasm32-unknown-unknown" }
+wasm-tools = "1.263.0"
+python = "3.14.10"
+actionlint = "1.7.12"
+shellcheck = "0.10.0"
+
+[tasks.build]
+description = "Build gridfinity/gridfinity.wasm"
+run = "tools/build.sh"
+
+[tasks.package]
+description = "Build, zip to dist/gridfinity-<version>.zip and check the zip"
+run = "tools/package.sh"
+
+[tasks.unit]
+description = "Unit tests"
+run = "cargo test --manifest-path gridfinity-src/Cargo.toml"
+
+[tasks.generator]
+description = "Case generator tests"
+run = "python3 -m unittest tools/test_snapshot_cases.py"
+
+[tasks.cases]
+description = "Every plugin case on the real host (about 6 minutes)"
+depends = ["build"]
+run = "solidcraft-cli plugin test gridfinity --require-cases"
+
+[tasks.scenarios]
+description = "Every scenario (about 3 minutes)"
+depends = ["build"]
+run = "tools/scenario.sh"
+
+[tasks.lint]
+description = "Lint the GitHub workflows"
+run = "actionlint"
+
+[tasks.check]
+description = "Everything CI runs, in its order"
+run = [
+  { task = "unit" },
+  { task = "generator" },
+  { task = "package" },
+  { task = "cases" },
+  { task = "scenarios" },
+]
