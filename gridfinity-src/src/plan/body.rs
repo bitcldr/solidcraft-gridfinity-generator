@@ -1,7 +1,7 @@
 //! The bin body (port of `binBodyGenerator.createGridfinityBinBody`). Later tasks add the lip,
 //! the cut-out, compartments, scoop and tab.
 
-use super::consts::{BIN_BASE_HEIGHT, BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS, BIN_COMPARTMENT_BOTTOM_THICKNESS};
+use super::consts::{BIN_BASE_HEIGHT, BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS, BIN_COMPARTMENT_BOTTOM_THICKNESS, BIN_SCOOP_TOP_MARGIN};
 use super::lip::rounded_sketch;
 use super::dim::{Dim, format_number, pick};
 use super::{Plan, reply_ref};
@@ -68,12 +68,17 @@ pub struct CavityInput<'a> {
     /// Depth from the top; `None` down to the floor.
     pub depth: Option<Dim>,
     pub bottom_fillet: bool,
+    /// A scoop along the front wall, rounded up to this radius at most.
+    pub scoop: Option<f64>,
 }
 
 /// Adds a compartment cavity (`createGridfinityBinBodyCutout` without scoop): a rounded rectangle
 /// at the body top, cut down to the floor, its floor edge rounded as its corners. Returns a
 /// reference to the cavity body, to cut from the bin body.
 pub fn cavity(plan: &mut Plan, input: &CavityInput) -> Value {
+    if let Some(scoop_max) = input.scoop {
+        return scooped_cavity(plan, input, scoop_max);
+    }
     let (scope, name) = (input.scope, input.name);
     let sketch = format!("{scope} {name} sketch");
     let depth = input.depth.clone().unwrap_or_else(|| input.top - &Dim::length(BIN_COMPARTMENT_BOTTOM_THICKNESS));
@@ -121,6 +126,76 @@ pub fn cavity(plan: &mut Plan, input: &CavityInput) -> Value {
     body
 }
 
+/// A cavity with a scoop along its front wall, built in Fusion's order so the rounds meet the same
+/// way: a sharp block, the scoop round on the front floor edge, the corner rounds, then the floor
+/// round from the back edge on.
+fn scooped_cavity(plan: &mut Plan, input: &CavityInput, scoop_max: f64) -> Value {
+    let (scope, name) = (input.scope, input.name);
+    let sketch = format!("{scope} {name} sketch");
+    let depth = input.depth.clone().unwrap_or_else(|| input.top - &Dim::length(BIN_COMPARTMENT_BOTTOM_THICKNESS));
+    let margin = Dim::length(BIN_SCOOP_TOP_MARGIN);
+    // No deeper than the cavity less a margin, and as round as its corners at least; expressions
+    // of the depth, so they still fit when the height changes.
+    let scoop = Dim::max(&Dim::min(&Dim::length(scoop_max), &(&depth - &margin)), &Dim::length(input.radius));
+    // A scoop rounder than the cavity is deep takes the whole front wall: Fusion runs it up to
+    // the top edge of the wall. As for the floor round, the block is made deeper at the front and
+    // taller, and cut back to the top afterwards.
+    let (grow, extension) = if scoop.value - depth.value > -1e-9 {
+        let (r, h) = (scoop.value, depth.value);
+        (r - (r * r - (r - h) * (r - h)).sqrt(), Some(r - h + 0.5))
+    } else {
+        (0.0, None)
+    };
+    let y_front = input.y - &Dim::length(grow);
+    let x1 = input.x + input.width;
+    let y1 = input.y + input.length;
+    rounded_sketch(plan, name, &sketch, input.top, [input.x, &y_front], [&x1, &y1], 0.0);
+    let mut extrude = json!({"sketch": sketch, "distance": depth.length_expr(), "direction": "negative", "operation": "new", "name": format!("{scope} {name}"), "body_name": name});
+    if let Some(up) = extension {
+        extrude["distance2"] = json!(format!("{} mm", format_number(up)));
+    }
+    plan.push(format!("{name} extrude"), "solid.extrude", extrude);
+    let body = reply_ref(&format!("{name} extrude"), "/created_bodies/0");
+    let (x0, y0) = (input.x.value, y_front.value);
+    let cx = (x0 + x1.value) / 2.0;
+    let floor = input.top.value - depth.value;
+    plan.push(
+        format!("{name} scoop"),
+        "solid.fillet",
+        json!({"edges": [pick([cx, y0, floor])], "body": body, "radius": scoop.length_expr(), "tangent_chain": false, "name": format!("{scope} {name} scoop")}),
+    );
+    let mid = (floor + input.top.value) / 2.0;
+    let mut corners = vec![pick([x0, y1.value, mid]), pick([x1.value, y1.value, mid])];
+    if extension.is_none() {
+        // The front corners stand above the scoop.
+        let above = (floor + scoop.value + input.top.value) / 2.0;
+        corners.push(pick([x0, y0, above]));
+        corners.push(pick([x1.value, y0, above]));
+    }
+    plan.push(
+        format!("{name} corner fillets"),
+        "solid.fillet",
+        json!({"edges": corners, "body": body, "radius": format!("{} mm", format_number(input.radius)), "name": format!("{scope} {name} corner fillets")}),
+    );
+    if input.bottom_fillet {
+        // Opposite the scoop the floor round is no deeper than the cavity either.
+        let floor_radius = Dim::min(&Dim::length(input.radius), &(&depth - &margin));
+        plan.push(
+            format!("{name} bottom fillet"),
+            "solid.fillet",
+            json!({"edges": [pick([cx, y1.value, floor])], "body": body, "radius": floor_radius.length_expr(), "name": format!("{scope} {name} bottom fillet")}),
+        );
+    }
+    if let Some(up) = extension {
+        plan.push(
+            format!("{name} top trim"),
+            "solid.extrude",
+            json!({"sketch": sketch, "distance": format!("{} mm", format_number(up)), "operation": "cut", "targets": [body], "name": format!("{scope} {name} top trim")}),
+        );
+    }
+    body
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -150,7 +225,7 @@ mod tests {
         let mut plan = Plan::default();
         let (x, w) = (Dim::length(1.2), Dim::parameter("w", 39.1));
         let top = Dim::parameter("top", 16.0);
-        cavity(&mut plan, &CavityInput { scope: "gfBin1", name: "Compartment cavity", x: &x, y: &x, width: &w, length: &w, top: &top, radius: 2.55, depth: None, bottom_fillet: true });
+        cavity(&mut plan, &CavityInput { scope: "gfBin1", name: "Compartment cavity", x: &x, y: &x, width: &w, length: &w, top: &top, radius: 2.55, depth: None, bottom_fillet: true, scoop: None });
         assert_eq!(plan.commands(), ["sketch.create", "sketch.rectangle.rounded", "sketch.finish", "solid.extrude", "solid.fillet"]);
         assert_eq!(plan.steps[3].args["distance"], "top - 1 mm");
         assert_eq!(plan.steps[4].args["edges"], json!([[20.75, 40.3, 1.0]]));
@@ -161,11 +236,26 @@ mod tests {
         let mut plan = Plan::default();
         let (x, w) = (Dim::length(1.2), Dim::parameter("w", 39.1));
         let top = Dim::parameter("top", 2.0);
-        cavity(&mut plan, &CavityInput { scope: "gfBin1", name: "Compartment cavity", x: &x, y: &x, width: &w, length: &w, top: &top, radius: 2.55, depth: None, bottom_fillet: true });
+        cavity(&mut plan, &CavityInput { scope: "gfBin1", name: "Compartment cavity", x: &x, y: &x, width: &w, length: &w, top: &top, radius: 2.55, depth: None, bottom_fillet: true, scoop: None });
         assert_eq!(plan.steps[3].args["distance2"], "2.05 mm");
         let trim = plan.steps.last().unwrap();
         assert_eq!(trim.args["operation"], "cut");
         assert_eq!(trim.args["distance"], "2.05 mm");
+    }
+
+    #[test]
+    fn a_scoop_rounds_the_front_floor_edge_first() {
+        let mut plan = Plan::default();
+        let (x, w) = (Dim::length(1.2), Dim::parameter("w", 39.1));
+        let top = Dim::parameter("top", 16.0);
+        cavity(&mut plan, &CavityInput { scope: "gfBin1", name: "Compartment cavity", x: &x, y: &x, width: &w, length: &w, top: &top, radius: 2.55, depth: None, bottom_fillet: true, scoop: Some(25.0) });
+        let names: Vec<&str> = plan.steps.iter().filter(|s| s.command == "solid.fillet").map(|s| s.name.as_str()).collect();
+        assert_eq!(names, ["Compartment cavity scoop", "Compartment cavity corner fillets", "Compartment cavity bottom fillet"]);
+        let scoop = plan.steps.iter().find(|s| s.name == "Compartment cavity scoop").unwrap();
+        assert_eq!(scoop.args["radius"], "max(min(25 mm, (top - 1 mm) - 0.1 mm), 2.55 mm)");
+        assert_eq!(scoop.args["tangent_chain"], false);
+        let floor = plan.steps.iter().find(|s| s.name == "Compartment cavity bottom fillet").unwrap();
+        assert_eq!(floor.args["radius"], "min(2.55 mm, (top - 1 mm) - 0.1 mm)");
     }
 
     #[test]

@@ -1,0 +1,36 @@
+{
+  "description": "2x1x3 bin with 3 mm walls, thicker than the lip, a scoop and 2 compartments, placed against the lip. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x1x3_wall_3_scoop_compartments. Tolerance 5e-05: Fusion copies the first compartment's cut with its optimized pattern, which assumes every copy meets the same geometry; the one-compartment scoop cases match to 1e-5, this one is 1.7e-5 off in volume.",
+  "entry": "bin",
+  "params": {
+    "binLength": 1,
+    "binHeight": 3,
+    "wallThickness": 3.0,
+    "hasScoop": true,
+    "compartmentsX": 2
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x2x3",
+          "volume_mm3": 34168.959313,
+          "area_mm2": 16876.98066,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              83.5,
+              41.5,
+              19.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 5e-05
+  }
+}

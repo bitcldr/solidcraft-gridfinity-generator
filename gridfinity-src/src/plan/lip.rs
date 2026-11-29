@@ -69,6 +69,8 @@ pub struct LipInput<'a> {
     pub is_trimmed: bool,
     /// The chamfer that widens the walls into the lip (light lip of a hollow bin with thin walls).
     pub bottom_chamfer: bool,
+    /// A scoop runs up into the lip at the front, so the chamfer leaves the front wall out.
+    pub has_scoop: bool,
 }
 
 /// Whether the inside of the walls widens into the lip: a light lip on a hollow or shelled bin
@@ -172,13 +174,31 @@ pub fn lip(plan: &mut Plan, input: &LipInput) -> Value {
         let wall = Dim::length(input.wall_thickness);
         let x1 = input.width - &wall;
         let y1 = input.length - &wall;
-        rounded_sketch(plan, "lip bottom chamfer", &format!("{scope} Lip bottom chamfer sketch"), input.top, [&wall, &wall], [&x1, &y1], size);
+        // With a scoop the box starts at the inside of the lip, and its front stays upright: the
+        // chamfered block starts further forward and is cut back to the box.
+        let y0 = if input.has_scoop { Dim::length(BIN_LIP_WALL_THICKNESS - input.xy_clearance) } else { wall.clone() };
+        let y_taper = if input.has_scoop { &y0 - &Dim::length(size) } else { y0.clone() };
+        rounded_sketch(plan, "lip bottom chamfer", &format!("{scope} Lip bottom chamfer sketch"), input.top, [&wall, &y_taper], [&x1, &y1], size);
         plan.push(
             "lip bottom chamfer",
             "solid.extrude",
             json!({"sketch": format!("{scope} Lip bottom chamfer sketch"), "distance": format!("{} mm", format_number(size)), "taper": "-45 deg", "operation": "new", "name": format!("{scope} Lip bottom chamfer"), "body_name": "Lip bottom chamfer"}),
         );
-        tools.push(reply_ref("lip bottom chamfer", "/created_bodies/0"));
+        let chamfer = reply_ref("lip bottom chamfer", "/created_bodies/0");
+        if input.has_scoop {
+            rounded_sketch(plan, "lip bottom chamfer box", &format!("{scope} Lip bottom chamfer box sketch"), input.top, [&wall, &y0], [&x1, &y1], size);
+            plan.push(
+                "lip bottom chamfer box",
+                "solid.extrude",
+                json!({"sketch": format!("{scope} Lip bottom chamfer box sketch"), "distance": format!("{} mm", format_number(size)), "operation": "new", "name": format!("{scope} Lip bottom chamfer box"), "body_name": "Lip bottom chamfer box"}),
+            );
+            plan.push(
+                "lip bottom chamfer front",
+                "solid.combine",
+                json!({"target": chamfer, "tools": [reply_ref("lip bottom chamfer box", "/created_bodies/0")], "operation": "intersect", "name": format!("{scope} Lip bottom chamfer front")}),
+            );
+        }
+        tools.push(chamfer);
     }
 
     plan.push("lip cut", "solid.combine", json!({"target": lip, "tools": tools, "operation": "cut", "name": format!("{scope} Lip cutouts cut")}));
@@ -335,7 +355,7 @@ mod tests {
         LipInput {
             scope: "gfBin1", lip_type: LipType::Full, has_notches: notches, cell_width: gw, cell_length: gl, columns: 2.0, rows: 1.0,
             grid_width: gw, grid_length: gl, width: w, length: l, top, xy_clearance: 0.25, corner_radius: 3.75, wall_thickness: 1.2,
-            is_trimmed: true, bottom_chamfer: false,
+            is_trimmed: true, bottom_chamfer: false, has_scoop: false,
         }
     }
 
@@ -401,7 +421,7 @@ mod tests {
         let top = Dim::parameter("top", 16.0);
         lip(&mut plan, &LipInput {
             scope: "gfBin1", lip_type: LipType::Light, has_notches: false, cell_width: &gw, cell_length: &gl, columns: 1.0, rows: 1.0, grid_width: &gw, grid_length: &gl, width: &w, length: &l, top: &top,
-            xy_clearance: 0.25, corner_radius: 3.75, wall_thickness: 1.2, is_trimmed: true, bottom_chamfer: true,
+            xy_clearance: 0.25, corner_radius: 3.75, wall_thickness: 1.2, is_trimmed: true, bottom_chamfer: true, has_scoop: false,
         });
         let socket = plan.steps.iter().find(|s| s.name == "Lip cutout rectangle").unwrap();
         assert_eq!(socket.args["p0"], json!(["-0.5 mm", "-0.5 mm"]));

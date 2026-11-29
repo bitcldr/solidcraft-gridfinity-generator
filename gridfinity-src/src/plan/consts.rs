@@ -11,6 +11,8 @@ pub const BIN_BASE_TOP_SECTION_HEIGHT: f64 = 2.4;
 pub const BIN_BASE_MID_SECTION_HEIGHT: f64 = 1.8;
 pub const BIN_BASE_BOTTOM_SECTION_HEIGHT: f64 = 0.8;
 pub const BIN_BASE_HEIGHT: f64 = BIN_BASE_TOP_SECTION_HEIGHT + BIN_BASE_MID_SECTION_HEIGHT + BIN_BASE_BOTTOM_SECTION_HEIGHT;
+/// The scoop stops this far below the top of its compartment.
+pub const BIN_SCOOP_TOP_MARGIN: f64 = 0.1;
 pub const BIN_MAGNET_HOLE_GROOVE_DEPTH: f64 = 0.6;
 /// Widens the mouth of magnet sockets, so magnets go in easier.
 pub const BIN_MAGNET_SOCKET_CHAMFER: f64 = 0.5;

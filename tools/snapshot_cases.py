@@ -103,6 +103,10 @@ SHELL_REASON = (
     "and is always the sharp shell"
 )
 TOLERANCE = {
+    "bin_2x1x3_wall_3_scoop_compartments": (5e-5, (
+        "Fusion copies the first compartment's cut with its optimized pattern, which assumes every copy meets "
+        "the same geometry; the one-compartment scoop cases match to 1e-5, this one is 1.7e-5 off in volume"
+    )),
     "bin_2x1x3_shelled_notches": (5e-3, SHELL_REASON),
     "bin_2x1x3_lip_full_untrimmed_shelled_notches": (5e-3, SHELL_REASON),
 }

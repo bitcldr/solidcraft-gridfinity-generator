@@ -245,6 +245,29 @@
                 "eq": true
               }
             },
+            "hasScoop": {
+              "type": "boolean",
+              "title": "Scoop",
+              "description": "A rounded front wall in each compartment, to scoop small parts out",
+              "default": false,
+              "x-solidcraft-section": "Scoop",
+              "x-solidcraft-enabled-when": {
+                "field": "binType",
+                "eq": "Hollow"
+              }
+            },
+            "scoopMaxRadius": {
+              "type": "number",
+              "title": "Scoop radius",
+              "description": "The largest scoop radius; a low compartment gets a smaller one",
+              "default": 25,
+              "minimum": 0.1,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "hasScoop",
+                "eq": true
+              }
+            },
             "compartmentsX": {
               "type": "integer",
               "title": "Compartments along X",

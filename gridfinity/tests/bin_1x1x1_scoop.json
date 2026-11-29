@@ -1,0 +1,35 @@
+{
+  "description": "1x1x1 bin with a scoop, the lowest there is, its bottom fillet opposite the scoop was deeper than the cutout and failed. From FusionGridfinityGenerator tests/e2e/snapshots/bin_1x1x1_scoop.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 1,
+    "binLength": 1,
+    "binHeight": 1,
+    "hasScoop": true
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x1x1",
+          "volume_mm3": 10211.778505,
+          "area_mm2": 5479.50917,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              41.5,
+              41.5,
+              5.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

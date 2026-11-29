@@ -3,7 +3,7 @@
 use super::body::{BodyInput, CavityInput, body_block, body_top_height, cavity, cavity_corner_radius};
 use super::input::BinType;
 use super::compartments::{Pocket, is_uniform, normalize};
-use super::lip::{LipInput, LipType, has_lip_bottom_chamfer, lip, lip_support};
+use super::lip::{LipInput, LipType, has_lip_bottom_chamfer, lip, lip_inner_inset, lip_support};
 use super::pockets::{PocketInput, cut_wall_junction_pockets};
 use super::consts::{BIN_COMPARTMENT_BOTTOM_THICKNESS, BIN_CORNER_FILLET_RADIUS, format_size};
 use super::shell::{ShellInput, shell};
@@ -40,16 +40,19 @@ fn compartment_cavities(plan: &mut Plan, prefix: &str, input: &BinInput, width: 
     let wall = Dim::length(input.wall_thickness);
     let (nx, ny) = (input.compartments_x, input.compartments_y);
     let min = wall.clone();
+    // The scoop wall runs up into the inside of the lip.
+    let min_y = if input.has_lip && input.has_scoop { lip_inner_inset(input.lip_type, input.xy_clearance) } else { wall.clone() };
+    let scoop = input.has_scoop.then_some(input.scoop_max_radius);
     let max_x = width - &wall;
     let max_y = length - &wall;
     let unit_x = &(&(&max_x - &min) - &(&wall * (nx - 1) as f64)) / nx as f64;
-    let unit_y = &(&(&max_y - &min) - &(&wall * (ny - 1) as f64)) / ny as f64;
+    let unit_y = &(&(&max_y - &min_y) - &(&wall * (ny - 1) as f64)) / ny as f64;
     let radius = cavity_corner_radius(corner_radius, input.wall_thickness);
     let full_depth = top - &Dim::length(BIN_COMPARTMENT_BOTTOM_THICKNESS);
     let pockets = normalize(&input.compartment_pockets, nx, ny);
     let place = |p: &Pocket| {
         let x = &min + &(&(&unit_x + &wall) * p.x as f64);
-        let y = &min + &(&(&unit_y + &wall) * p.y as f64);
+        let y = &min_y + &(&(&unit_y + &wall) * p.y as f64);
         let w = &(&unit_x * p.width as f64) + &(&wall * (p.width - 1) as f64);
         let l = &(&unit_y * p.length as f64) + &(&wall * (p.length - 1) as f64);
         (x, y, w, l)
@@ -62,7 +65,7 @@ fn compartment_cavities(plan: &mut Plan, prefix: &str, input: &BinInput, width: 
         let (x, y, w, l) = place(p);
         // Full depth compartments keep their floor, shallower ones keep their depth from the top.
         let depth = p.depth.filter(|d| *d < full_depth.value).map(Dim::length);
-        cuts.push(cavity(plan, &CavityInput { scope: prefix, name: &name, x: &x, y: &y, width: &w, length: &l, top, radius, depth, bottom_fillet: true }));
+        cuts.push(cavity(plan, &CavityInput { scope: prefix, name: &name, x: &x, y: &y, width: &w, length: &l, top, radius, depth, bottom_fillet: true, scoop }));
     }
     if uniform && pockets.len() > 1 {
         let spacing_x = &unit_x + &wall;
@@ -77,18 +80,19 @@ fn compartment_cavities(plan: &mut Plan, prefix: &str, input: &BinInput, width: 
     // Dividers are lowered as far as the tabs.
     if pockets.len() > 1 && input.tab_top_offset > 0.0 {
         let w = width - &(&wall * 2.0);
-        let l = &(length - &wall) - &min;
+        let l = &(length - &wall) - &min_y;
         cuts.push(cavity(plan, &CavityInput {
             scope: prefix,
             name: "Compartments top clearance",
             x: &min,
-            y: &min,
+            y: &min_y,
             width: &w,
             length: &l,
             top,
             radius,
             depth: Some(Dim::length(input.tab_top_offset)),
             bottom_fillet: false,
+            scoop: None,
         }));
     }
     cuts
@@ -169,6 +173,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             wall_thickness: input.wall_thickness,
             is_trimmed: input.is_lip_top_trimmed,
             bottom_chamfer: has_lip_bottom_chamfer(input.lip_type, is_solid, input.wall_thickness),
+            has_scoop: input.has_scoop,
         };
         let mut lip_body = None;
         let mut merges = vec![];
@@ -237,7 +242,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
                 scope: &prefix, lip_type: input.lip_type, has_notches: false, cell_width: &grid.cell_width, cell_length: &grid.cell_length,
                 columns: grid.columns, rows: grid.rows, grid_width: &(&grid.cell_width * grid.columns), grid_length: &(&grid.cell_length * grid.rows),
                 width: &size_x, length: &size_y, top: &top, xy_clearance: input.xy_clearance, corner_radius,
-                wall_thickness: input.wall_thickness, is_trimmed: input.is_lip_top_trimmed, bottom_chamfer: false,
+                wall_thickness: input.wall_thickness, is_trimmed: input.is_lip_top_trimmed, bottom_chamfer: false, has_scoop: false,
             };
             let mut tools = vec![lip];
             if input.lip_type == LipType::Full {

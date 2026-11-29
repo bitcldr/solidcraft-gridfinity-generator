@@ -41,6 +41,8 @@ pub struct BinInput {
     pub compartment_pockets: Vec<super::compartments::Pocket>,
     /// How far tabs and dividers are below the bin top.
     pub tab_top_offset: f64,
+    pub has_scoop: bool,
+    pub scoop_max_radius: f64,
 }
 
 impl Default for BinInput {
@@ -68,6 +70,8 @@ impl Default for BinInput {
             compartments_y: 1,
             compartment_pockets: vec![],
             tab_top_offset: 0.5,
+            has_scoop: false,
+            scoop_max_radius: 25.0,
         }
     }
 }
@@ -182,6 +186,8 @@ impl BinInput {
             compartments_y: count("compartmentsY", r.number("compartmentsY", d.compartments_y as f64)?)?,
             compartment_pockets: super::compartments::parse_pockets(&r.text("compartmentPockets", "")?)?,
             tab_top_offset: at_least("tabTopOffset", r.number("tabTopOffset", d.tab_top_offset)?, 0.0)?,
+            has_scoop: r.boolean("hasScoop", d.has_scoop)?,
+            scoop_max_radius: positive("scoopMaxRadius", r.number("scoopMaxRadius", d.scoop_max_radius)?)?,
         };
         if input.bin_type == BinType::Shelled && input.generate_base && input.wall_thickness >= super::shell::MAX_SHELL_WALL {
             return Err(PlanError::invalid("wallThickness", format!("a shelled bin with feet takes walls thinner than {} mm", super::shell::MAX_SHELL_WALL)));
