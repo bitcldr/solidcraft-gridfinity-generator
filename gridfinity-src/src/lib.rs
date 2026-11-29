@@ -71,7 +71,9 @@ mod component {
             match entry.as_str() {
                 "bin" => {
                     let (occupied, queries) = occupied(Kind::Bin)?;
-                    let input = BinInput { is_preview: is_preview()?, occupied, ..BinInput::parse(&params).map_err(to_error)? };
+                    let preview = is_preview()?;
+                    let parsed = if preview { BinInput::parse_for_preview(&params) } else { BinInput::parse(&params) };
+                    let input = BinInput { is_preview: preview, occupied, ..parsed.map_err(to_error)? };
                     let bin = plan_bin(&input, &parameter_names()?);
                     let commands = run_plan(&bin.plan, 2 + queries)?;
                     Ok(json!({"prefix": bin.prefix, "commands": commands}).to_string())

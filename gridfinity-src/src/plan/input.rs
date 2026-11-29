@@ -103,6 +103,27 @@ impl BinInput {
     /// How far the tab top is below the body top. Embossed labels stand on a tab lowered by their
     /// depth, so they keep the tab's offset (`tabTopClearance`).
     /// Hollow tabs take the wall thickness, thick enough for an engraved label not to cut through.
+    /// Parses the parameters for a dialog preview. Text being typed into the compartment layout or
+    /// the shape is often incomplete; a failed preview puts a line above the fields, which moves
+    /// them and takes the focus off the field being typed in. So the preview leaves such text out
+    /// (uniform compartments, or no custom shape) instead of failing; Run still refuses it.
+    pub fn parse_for_preview(params: &Value) -> Result<BinInput, PlanError> {
+        let mut params = params.clone();
+        for _ in 0..2 {
+            match BinInput::parse(&params) {
+                Err(PlanError::InvalidInput { field, .. }) if field == "compartmentPockets" || field == "shapeCells" => {
+                    let object = params.as_object_mut().ok_or_else(|| PlanError::invalid("params", "must be a JSON object"))?;
+                    object.remove(&field);
+                    if field == "shapeCells" {
+                        object.insert("hasCustomShape".into(), Value::Bool(false));
+                    }
+                }
+                other => return other,
+            }
+        }
+        BinInput::parse(&params)
+    }
+
     /// Feet along X and Y, a half foot counting as one: the grid a shape is drawn on.
     pub fn feet_grid_size(&self) -> (i64, i64) {
         let per_unit = super::grid::feet_per_unit(self.is_half_grid) as f64;
@@ -496,6 +517,17 @@ mod tests {
             assert!(input.crease_sides().is_empty(), "{params}");
             assert_eq!(input.as_built(), input);
         }
+    }
+
+    #[test]
+    fn a_preview_leaves_out_layout_and_shape_text_being_typed() {
+        let typing = json!({"compartmentsX": 3, "compartmentPockets": "0,0,2,", "hasCustomShape": true, "shapeCells": "#./#?"});
+        assert!(BinInput::parse(&typing).is_err());
+        let input = BinInput::parse_for_preview(&typing).unwrap();
+        assert!(input.compartment_pockets.is_empty());
+        assert!(!input.has_custom_shape);
+        // Other errors still fail the preview.
+        assert_eq!(field_of(BinInput::parse_for_preview(&json!({"binWidth": 0.3})).unwrap_err()), "binWidth");
     }
 
     #[test]
