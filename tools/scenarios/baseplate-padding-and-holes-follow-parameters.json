@@ -1,0 +1,91 @@
+{
+  "description": "A skeletonized plate with padding and connection holes, its left padding then changed to 8 mm and its base width to 45 mm: the result equals a plate built with those values (measured from a fresh build, not from Fusion, which has no such case)",
+  "steps": [
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateLength": 2,
+        "plateType": "Skeletonized",
+        "hasScrewHoles": false,
+        "hasMagnetSockets": false,
+        "hasPadding": true,
+        "paddingLeft": 5.0,
+        "paddingBottom": 3.0,
+        "hasConnectionHoles": true
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfPlate1_paddingLeft",
+        "expression": "8 mm"
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfPlate1_baseWidth",
+        "expression": "45 mm"
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 3,
+      "pointer": "/body_count",
+      "equals": 1
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/volume_mm3",
+      "approx": 36277.177302,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/area_mm2",
+      "approx": 17718.725137,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/min/0",
+      "approx": -8.2,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/min/1",
+      "approx": -3.2,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/min/2",
+      "approx": -11.4,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/0",
+      "approx": 89.7,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/1",
+      "approx": 83.7,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/2",
+      "approx": -0.5,
+      "tolerance": 1e-05
+    }
+  ]
+}

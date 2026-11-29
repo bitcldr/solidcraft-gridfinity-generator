@@ -129,6 +129,7 @@ pub fn bin_parameters(prefix: &str, base_width: f64, base_length: f64, height: O
 }
 
 /// Paddings per side: left, top, right, bottom.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Paddings {
     pub left: f64,
     pub top: f64,

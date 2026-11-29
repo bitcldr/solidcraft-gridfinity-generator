@@ -1,0 +1,38 @@
+{
+  "description": "2x2 skeletonized baseplate with magnet sockets and uneven padding. From FusionGridfinityGenerator tests/e2e/snapshots/baseplate_2x2_skeletonized_padding.",
+  "entry": "baseplate",
+  "params": {
+    "plateLength": 2,
+    "plateType": "Skeletonized",
+    "hasScrewHoles": false,
+    "hasPadding": true,
+    "paddingLeft": 5.0,
+    "paddingRight": 12.5,
+    "paddingBottom": 3.0
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity baseplate 2x2",
+          "volume_mm3": 43211.584957,
+          "bbox": {
+            "min": [
+              -5.2,
+              -3.2,
+              -11.4
+            ],
+            "max": [
+              96.2,
+              83.7,
+              -0.5
+            ]
+          },
+          "area_mm2": 19685.408708
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

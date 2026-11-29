@@ -610,9 +610,14 @@
                   "description": "Only the walls between the sockets"
                 },
                 {
+                  "const": "Skeletonized",
+                  "title": "Skeletonized",
+                  "description": "Thick, hollowed out under the sockets, with magnet sockets, screw holes and connection holes"
+                },
+                {
                   "const": "Full",
                   "title": "Full",
-                  "description": "Thicker, with magnet sockets and screw holes"
+                  "description": "Thick and solid, with magnet sockets and screw holes"
                 }
               ]
             },
@@ -622,7 +627,10 @@
               "default": true,
               "x-solidcraft-enabled-when": {
                 "field": "plateType",
-                "eq": "Full"
+                "in": [
+                  "Full",
+                  "Skeletonized"
+                ]
               }
             },
             "magnetSocketSize": {
@@ -635,7 +643,10 @@
                 "all": [
                   {
                     "field": "plateType",
-                    "eq": "Full"
+                    "in": [
+                      "Full",
+                      "Skeletonized"
+                    ]
                   },
                   {
                     "field": "hasMagnetSockets",
@@ -654,7 +665,10 @@
                 "all": [
                   {
                     "field": "plateType",
-                    "eq": "Full"
+                    "in": [
+                      "Full",
+                      "Skeletonized"
+                    ]
                   },
                   {
                     "field": "hasMagnetSockets",
@@ -670,7 +684,10 @@
               "default": true,
               "x-solidcraft-enabled-when": {
                 "field": "plateType",
-                "eq": "Full"
+                "in": [
+                  "Full",
+                  "Skeletonized"
+                ]
               }
             },
             "screwHoleSize": {
@@ -683,7 +700,10 @@
                 "all": [
                   {
                     "field": "plateType",
-                    "eq": "Full"
+                    "in": [
+                      "Full",
+                      "Skeletonized"
+                    ]
                   },
                   {
                     "field": "hasScrewHoles",
@@ -702,7 +722,10 @@
                 "all": [
                   {
                     "field": "plateType",
-                    "eq": "Full"
+                    "in": [
+                      "Full",
+                      "Skeletonized"
+                    ]
                   },
                   {
                     "field": "hasScrewHoles",
@@ -711,12 +734,67 @@
                 ]
               }
             },
+            "hasPadding": {
+              "type": "boolean",
+              "title": "Padding",
+              "description": "Widens the plate past the cells, to fill a drawer",
+              "default": false,
+              "x-solidcraft-section": "Padding"
+            },
+            "paddingLeft": {
+              "type": "number",
+              "title": "Left",
+              "default": 0,
+              "minimum": 0,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "hasPadding",
+                "eq": true
+              }
+            },
+            "paddingRight": {
+              "type": "number",
+              "title": "Right",
+              "default": 0,
+              "minimum": 0,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "hasPadding",
+                "eq": true
+              }
+            },
+            "paddingTop": {
+              "type": "number",
+              "title": "Back",
+              "default": 0,
+              "minimum": 0,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "hasPadding",
+                "eq": true
+              }
+            },
+            "paddingBottom": {
+              "type": "number",
+              "title": "Front",
+              "default": 0,
+              "minimum": 0,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "hasPadding",
+                "eq": true
+              }
+            },
             "hasConnectionHoles": {
               "type": "boolean",
               "title": "Connection holes",
-              "description": "Holes along the edges, to screw plates side by side together. Skeletonized plates only",
+              "description": "Holes along the edges without padding, to screw plates side by side together",
               "default": false,
-              "x-solidcraft-section": "Connection"
+              "x-solidcraft-section": "Connection",
+              "x-solidcraft-enabled-when": {
+                "field": "plateType",
+                "eq": "Skeletonized"
+              }
             },
             "connectionHoleSize": {
               "type": "number",
@@ -725,8 +803,16 @@
               "minimum": 0.1,
               "unit": "mm",
               "x-solidcraft-enabled-when": {
-                "field": "hasConnectionHoles",
-                "eq": true
+                "all": [
+                  {
+                    "field": "plateType",
+                    "eq": "Skeletonized"
+                  },
+                  {
+                    "field": "hasConnectionHoles",
+                    "eq": true
+                  }
+                ]
               }
             },
             "extraBottomThickness": {
@@ -738,7 +824,10 @@
               "unit": "mm",
               "x-solidcraft-enabled-when": {
                 "field": "plateType",
-                "eq": "Full"
+                "in": [
+                  "Full",
+                  "Skeletonized"
+                ]
               },
               "x-solidcraft-section": "Advanced"
             },

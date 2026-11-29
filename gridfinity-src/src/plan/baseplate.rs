@@ -5,14 +5,17 @@
 //! patterned over the grid and the copies joined, which is cheaper than cutting a plate with a
 //! socket per cell. The plate outline then trims the outer cells and rounds the corners. A full
 //! plate is thicker below the sockets and has magnet sockets and countersunk screw holes in it;
-//! a light plate is only the walls between the sockets.
+//! a skeletonized plate is as thick, but hollowed out under each socket, around pads that keep the
+//! holes; a light plate is only the walls between the sockets. Padding widens the plate past the
+//! cells on any side, and connection holes along the unpadded edges of a skeletonized plate take
+//! screws that hold plates side by side together.
 
-use super::consts::{BIN_BASE_HEIGHT, BIN_CORNER_FILLET_RADIUS, BIN_MAGNET_SOCKET_CHAMFER, DIMENSION_SCREW_HOLES_OFFSET};
+use super::consts::{BIN_BASE_BOTTOM_SECTION_HEIGHT, BIN_BASE_HEIGHT, BIN_BASE_TOP_SECTION_HEIGHT, BIN_CORNER_FILLET_RADIUS, BIN_MAGNET_SOCKET_CHAMFER, DIMENSION_SCREW_HOLES_OFFSET};
 use super::dim::{Dim, format_number, pick};
 use super::foot::{FootShape, cut_outside_rounded_rectangle_at, flatten_targets, foot_body};
 use super::holes::cylinder;
 use super::input::{Reader, at_least, parse_object, positive};
-use super::params::{BASEPLATE_BASE_NAME, BASEPLATE_OWN_NAMES, baseplate_parameters, next_free_prefix};
+use super::params::{BASEPLATE_BASE_NAME, BASEPLATE_OWN_NAMES, Paddings, baseplate_parameters, next_free_prefix};
 use super::{Plan, PlanError, reply_ref};
 use serde_json::{Value, json};
 
@@ -20,6 +23,10 @@ use serde_json::{Value, json};
 const SCREW_HEAD_CUTOUT_OFFSET_HEIGHT: f64 = 0.5;
 /// The chamfer around the plate's bottom outline.
 const BOTTOM_CHAMFER: f64 = 0.5;
+/// How far the pads around the holes of a skeletonized plate reach past the larger hole.
+const SKELETON_PAD_MARGIN: f64 = 1.0;
+/// Padding strips thinner than this are left out, as in Fusion.
+const MIN_STRIP: f64 = 1e-4;
 /// Fusion chamfers the bottom outline edges no further than this from the plate's length along Y.
 const BOTTOM_CHAMFER_LENGTH_TOLERANCE: f64 = BIN_CORNER_FILLET_RADIUS * 3.0;
 
@@ -29,6 +36,8 @@ pub enum PlateType {
     Light,
     /// Solid below the sockets, with magnet sockets and screw holes.
     Full,
+    /// As thick as a full plate, hollowed out under the sockets around pads for the holes.
+    Skeletonized,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -55,6 +64,9 @@ pub struct BaseplateInput {
     /// Holes along the edges, to screw plates side by side together: skeletonized plates only.
     pub has_connection_holes: bool,
     pub connection_hole_size: f64,
+    pub has_padding: bool,
+    /// Extra plate past the cells on each side.
+    pub padding: Paddings,
 }
 
 impl Default for BaseplateInput {
@@ -77,6 +89,8 @@ impl Default for BaseplateInput {
             plate_edge_clearance: 0.05,
             has_connection_holes: false,
             connection_hole_size: 3.2,
+            has_padding: false,
+            padding: Paddings { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 },
         }
     }
 }
@@ -100,7 +114,7 @@ impl BaseplateInput {
             xy_clearance: at_least("xyClearance", r.number("xyClearance", d.xy_clearance)?, 0.0)?,
             plate_width: cells("plateWidth", r.number("plateWidth", d.plate_width as f64)?)?,
             plate_length: cells("plateLength", r.number("plateLength", d.plate_length as f64)?)?,
-            plate_type: r.choice("plateType", d.plate_type, &[("Light", PlateType::Light), ("Full", PlateType::Full)])?,
+            plate_type: r.choice("plateType", d.plate_type, &[("Light", PlateType::Light), ("Full", PlateType::Full), ("Skeletonized", PlateType::Skeletonized)])?,
             has_magnet_sockets: r.boolean("hasMagnetSockets", d.has_magnet_sockets)?,
             magnet_socket_size: positive("magnetSocketSize", r.number("magnetSocketSize", d.magnet_socket_size)?)?,
             magnet_socket_depth: positive("magnetSocketDepth", r.number("magnetSocketDepth", d.magnet_socket_depth)?)?,
@@ -112,6 +126,13 @@ impl BaseplateInput {
             plate_edge_clearance: at_least("plateEdgeClearance", r.number("plateEdgeClearance", d.plate_edge_clearance)?, 0.0)?,
             has_connection_holes: r.boolean("hasConnectionHoles", d.has_connection_holes)?,
             connection_hole_size: positive("connectionHoleSize", r.number("connectionHoleSize", d.connection_hole_size)?)?,
+            has_padding: r.boolean("hasPadding", d.has_padding)?,
+            padding: Paddings {
+                left: at_least("paddingLeft", r.number("paddingLeft", d.padding.left)?, 0.0)?,
+                top: at_least("paddingTop", r.number("paddingTop", d.padding.top)?, 0.0)?,
+                right: at_least("paddingRight", r.number("paddingRight", d.padding.right)?, 0.0)?,
+                bottom: at_least("paddingBottom", r.number("paddingBottom", d.padding.bottom)?, 0.0)?,
+            },
         };
         if input.xy_clearance * 2.0 >= input.base_width.min(input.base_length) {
             return Err(PlanError::invalid("xyClearance", "leaves no room for the sockets"));
@@ -125,7 +146,30 @@ impl BaseplateInput {
         if input.has_extended_bottom() && input.has_screw_holes && input.screw_head_height() >= input.extra_bottom_thickness {
             return Err(PlanError::invalid("screwHeadSize", "the countersink is deeper than the extra bottom thickness"));
         }
+        if input.plate_type == PlateType::Skeletonized && input.skeleton_pad_reach() >= input.base_width.min(input.base_length) / 2.0 - input.xy_clearance {
+            return Err(PlanError::invalid("baseWidth", "the cells are too small for the pads around the holes of a skeletonized plate"));
+        }
         Ok(input)
+    }
+
+    /// The paddings that apply: none without padding.
+    pub fn paddings(&self) -> Option<&Paddings> {
+        self.has_padding.then_some(&self.padding)
+    }
+
+    /// Whether the connection holes are cut: on a skeletonized plate only, as in Fusion.
+    pub fn has_cut_connection_holes(&self) -> bool {
+        self.plate_type == PlateType::Skeletonized && self.has_connection_holes
+    }
+
+    /// From the cell corner's hole centre to the far side of its pad.
+    fn skeleton_pad_radius(&self) -> f64 {
+        self.magnet_socket_size.max(self.screw_head_size) / 2.0 + SKELETON_PAD_MARGIN
+    }
+
+    /// How far from the cell border the pads reach.
+    fn skeleton_pad_reach(&self) -> f64 {
+        DIMENSION_SCREW_HOLES_OFFSET + self.skeleton_pad_radius()
     }
 
     /// A full plate goes on below the sockets.
@@ -212,10 +256,127 @@ fn bottom_chamfer_edges(min: [f64; 2], max: [f64; 2], radius: f64, z: f64) -> Ve
     edges
 }
 
+/// A box from `p0` to `p1` across, from `z_top` down by `depth`, as a new body.
+fn block(plan: &mut Plan, scope: &str, name: &str, p0: [&Dim; 2], p1: [&Dim; 2], z_top: f64, depth: f64) -> Value {
+    let sketch = format!("{scope} {name} sketch");
+    plan.push(format!("{name} sketch"), "sketch.create", json!({"plane": "XY", "offset": format!("{} mm", format_number(z_top)), "name": sketch}));
+    plan.push(
+        format!("{name} outline"),
+        "sketch.rectangle.two_point",
+        json!({"p0": [p0[0].length_expr(), p0[1].length_expr()], "p1": [p1[0].length_expr(), p1[1].length_expr()]}),
+    );
+    plan.push(format!("{name} sketch finish"), "sketch.finish", json!({}));
+    plan.push(
+        name,
+        "solid.extrude",
+        json!({"sketch": sketch, "distance": format!("{} mm", format_number(depth)), "direction": "negative", "operation": "new", "name": format!("{scope} {name}"), "body_name": name}),
+    );
+    reply_ref(name, "/created_bodies/0")
+}
+
+/// The hollow under a skeletonized socket (Fusion's skeleton cutout): from the socket floor down
+/// through the extra bottom, between the floor's straight edges and the cell centre, less a pad
+/// around the holes in each corner. Made in the first corner, then mirrored to the others.
+fn skeleton_cutout(plan: &mut Plan, scope: &str, input: &BaseplateInput, center: [&Dim; 2]) -> Value {
+    let c = input.xy_clearance;
+    // The socket floor's straight edges: the socket starts two clearances before the origin and
+    // narrows by both chamfers.
+    let edge = BIN_BASE_TOP_SECTION_HEIGHT + BIN_BASE_BOTTOM_SECTION_HEIGHT - c * 2.0;
+    let hole = DIMENSION_SCREW_HOLES_OFFSET - c;
+    let r = input.skeleton_pad_radius();
+    let (floor, depth) = (-BIN_BASE_HEIGHT, input.extra_bottom_thickness);
+    let start = Dim::length(edge);
+    let cutout = block(plan, scope, "Skeleton cutout", [&start, &start], center, floor, depth);
+    // The pad: two boxes and a disc around the hole, a little past the cutout so no face is shared.
+    let (outside, past) = (Dim::length(edge - 1.0), 1.0);
+    let (near, far) = (Dim::length(hole), Dim::length(hole + r));
+    let pad_x = block(plan, scope, "Skeleton pad X", [&outside, &outside], [&far, &near], floor + past, depth + past * 2.0);
+    let pad_y = block(plan, scope, "Skeleton pad Y", [&outside, &outside], [&near, &far], floor + past, depth + past * 2.0);
+    let disc = cylinder(plan, scope, "Skeleton pad disc", [hole, hole], r, floor + past, -(depth + past * 2.0));
+    plan.push("Skeleton cutout pad cut", "solid.combine", json!({"target": cutout, "tools": [pad_x, pad_y, disc], "operation": "cut", "name": format!("{scope} Skeleton cutout pad cut")}));
+    plan.push(
+        "Skeleton cutouts mirror X",
+        "solid.mirror",
+        json!({"bodies": [cutout], "plane": {"origin": [center[0].length_expr(), "0 mm", "0 mm"], "normal": [1, 0, 0]}, "name": format!("{scope} Skeleton cutouts mirror X")}),
+    );
+    let mirrored_x = reply_ref("Skeleton cutouts mirror X", "/created_bodies");
+    plan.push(
+        "Skeleton cutouts mirror Y",
+        "solid.mirror",
+        json!({"bodies": flatten_targets(vec![cutout.clone(), mirrored_x.clone()]), "plane": {"origin": ["0 mm", center[1].length_expr(), "0 mm"], "normal": [0, 1, 0]}, "name": format!("{scope} Skeleton cutouts mirror Y")}),
+    );
+    plan.push(
+        "Skeleton cutouts join",
+        "solid.combine",
+        json!({"target": cutout, "tools": flatten_targets(vec![mirrored_x, reply_ref("Skeleton cutouts mirror Y", "/created_bodies")]), "operation": "join", "name": format!("{scope} Skeleton cutouts join")}),
+    );
+    cutout
+}
+
+/// One plate side, for the padding strips and the connection holes.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Side {
+    Left,
+    Right,
+    Bottom,
+    Top,
+}
+
+/// The connection holes along one side: a hole from the skeleton cutout out through the plate
+/// edge, half a cell long, at mid height under every cell along the side.
+#[allow(clippy::too_many_arguments)]
+fn connection_holes(plan: &mut Plan, scope: &str, input: &BaseplateInput, side: Side, w: &Dim, l: &Dim, center: [&Dim; 2]) -> Vec<Value> {
+    let c = input.xy_clearance;
+    let edge = Dim::length(BIN_BASE_TOP_SECTION_HEIGHT + BIN_BASE_BOTTOM_SECTION_HEIGHT - c * 2.0);
+    let z = Dim::length(-(BIN_BASE_HEIGHT + input.grid_height()) / 2.0);
+    let r = format!("{} mm", format_number(input.connection_hole_size / 2.0));
+    let two_c = Dim::length(c * 2.0);
+    // Holes along X start at the left cutout or at its mirror on the right, along Y at the front
+    // cutout or at the back one; each runs outwards.
+    let (plane, offset, along, count, spacing, cell_length, direction) = match side {
+        Side::Left => ("YZ", edge.clone(), center[1], input.plate_length, l, w, "negative"),
+        Side::Right => ("YZ", &(&(w * input.plate_width as f64) - &two_c) - &edge, center[1], input.plate_length, l, w, "positive"),
+        Side::Bottom => ("XZ", edge.clone(), center[0], input.plate_width, w, l, "negative"),
+        Side::Top => ("XZ", &(&(l * input.plate_length as f64) - &two_c) - &edge, center[0], input.plate_width, w, l, "positive"),
+    };
+    let name = match side {
+        Side::Left => "Connection hole left",
+        Side::Right => "Connection hole right",
+        Side::Bottom => "Connection hole bottom",
+        Side::Top => "Connection hole top",
+    };
+    let sketch = format!("{scope} {name} sketch");
+    plan.push(format!("{name} sketch"), "sketch.create", json!({"plane": plane, "offset": offset.length_expr(), "name": sketch}));
+    // On the YZ plane the sketch x runs along world Y, its y along world Z and its normal along
+    // +X. On the XZ plane the sketch x runs along world X, its y along world -Z and its normal
+    // along +Y.
+    let sketch_y = if plane == "XZ" { Dim::length(-z.value) } else { z.clone() };
+    plan.push(format!("{name} circle"), "sketch.circle.center", json!({"center": [along.length_expr(), sketch_y.length_expr()], "radius": r}));
+    plan.push(format!("{name} sketch finish"), "sketch.finish", json!({}));
+    let mut args = json!({"sketch": sketch, "distance": (cell_length / 2.0).length_expr(), "operation": "new", "name": format!("{scope} {name}"), "body_name": name});
+    if direction == "negative" {
+        args["direction"] = json!("negative");
+    }
+    plan.push(name, "solid.extrude", args);
+    let hole = reply_ref(name, "/created_bodies/0");
+    let mut holes = vec![hole.clone()];
+    if count > 1 {
+        let pattern = format!("{name}s pattern");
+        let dir = if plane == "YZ" { [0, 1, 0] } else { [1, 0, 0] };
+        plan.push(
+            pattern.clone(),
+            "solid.pattern.rectangular",
+            json!({"bodies": [hole], "dir1": dir, "count1": count, "spacing1": spacing.length_expr(), "name": format!("{scope} {pattern}")}),
+        );
+        holes.push(reply_ref(&pattern, "/created_bodies"));
+    }
+    holes
+}
+
 pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplatePlan {
     let prefix = next_free_prefix(BASEPLATE_BASE_NAME, &BASEPLATE_OWN_NAMES, existing);
     let scope = prefix.as_str();
-    let (parameters, dims) = baseplate_parameters(&prefix, input.base_width, input.base_length, None);
+    let (parameters, dims) = baseplate_parameters(&prefix, input.base_width, input.base_length, input.paddings());
     let mut plan = Plan::default();
     parameters.add_to(&mut plan);
     plan.anchor = Some(dims.base_width.expression.clone());
@@ -225,6 +386,9 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
     let (w, l) = (&dims.base_width, &dims.base_length);
     let c = input.xy_clearance;
     let clearance = Dim::length(c);
+    // The cell centre of the first cell, where the corners of the skeleton cutout meet.
+    let center_x = &(w / 2.0) - &clearance;
+    let center_y = &(l / 2.0) - &clearance;
 
     // The socket: a bin foot grown by the clearance all round, its top on the XY plane.
     let grow = Dim::length(c * 2.0);
@@ -240,6 +404,10 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
         radius: BIN_CORNER_FILLET_RADIUS + c,
         bottom_chamfer: true,
     });
+    let mut socket_tools = vec![];
+    if input.plate_type == PlateType::Skeletonized {
+        socket_tools.push(skeleton_cutout(&mut plan, scope, input, [&center_x, &center_y]));
+    }
     if input.has_extended_bottom() {
         let cutters = hole_cutters(&mut plan, scope, input);
         if !cutters.is_empty() {
@@ -252,37 +420,23 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
                     "dir2": [0, 1, 0], "count2": 2, "spacing2": (l - &offset).length_expr(), "name": format!("{scope} Plate holes pattern"),
                 }),
             );
-            let mut tools = cutters;
-            tools.push(reply_ref("Plate holes pattern", "/created_bodies"));
-            plan.push(
-                "Socket bottom cutouts join",
-                "solid.combine",
-                json!({"target": socket, "tools": flatten_targets(tools), "operation": "join", "name": format!("{scope} Socket bottom cutouts join")}),
-            );
+            socket_tools.extend(cutters);
+            socket_tools.push(reply_ref("Plate holes pattern", "/created_bodies"));
         }
+    }
+    if !socket_tools.is_empty() {
+        plan.push(
+            "Socket bottom cutouts join",
+            "solid.combine",
+            json!({"target": socket, "tools": flatten_targets(socket_tools), "operation": "join", "name": format!("{scope} Socket bottom cutouts join")}),
+        );
     }
 
     // One cell, from the top clearance down to the plate bottom, cut by the socket.
     let grid_height = input.grid_height();
     let grid_top = -input.vertical_clearance.max(0.0);
-    let cell_sketch = format!("{scope} Socket cell sketch");
-    plan.push("Socket cell sketch", "sketch.create", json!({"plane": "XY", "offset": format!("{} mm", format_number(grid_top)), "name": cell_sketch}));
     let cell_start = Dim::length(-c);
-    plan.push(
-        "Socket cell outline",
-        "sketch.rectangle.two_point",
-        json!({"p0": [cell_start.length_expr(), cell_start.length_expr()], "p1": [(w - &clearance).length_expr(), (l - &clearance).length_expr()]}),
-    );
-    plan.push("Socket cell sketch finish", "sketch.finish", json!({}));
-    plan.push(
-        "Socket cell",
-        "solid.extrude",
-        json!({
-            "sketch": cell_sketch, "distance": format!("{} mm", format_number(grid_height + grid_top)), "direction": "negative",
-            "operation": "new", "name": format!("{scope} Socket cell"), "body_name": name,
-        }),
-    );
-    let plate = reply_ref("Socket cell", "/created_bodies/0");
+    let plate = block(&mut plan, scope, "Socket cell", [&cell_start, &cell_start], [&(w - &clearance), &(l - &clearance)], grid_top, grid_height + grid_top);
     plan.push("Socket cell cut", "solid.combine", json!({"target": plate, "tools": [socket], "operation": "cut", "name": format!("{scope} Socket cell cut")}));
     if input.plate_width * input.plate_length > 1 {
         plan.push(
@@ -300,15 +454,56 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
         );
     }
 
-    // The plate edge is the edge clearance short of the outer cell borders.
+    // Padding past the cells; the plate edge is the edge clearance short of the outer cell borders
+    // before it.
     let edge = Dim::length(input.plate_edge_clearance);
-    let min = &cell_start + &edge;
-    let max_x = &(&(w * input.plate_width as f64) - &clearance) - &edge;
-    let max_y = &(&(l * input.plate_length as f64) - &clearance) - &edge;
-    let radius = BIN_CORNER_FILLET_RADIUS - c;
-    cut_outside_rounded_rectangle_at(&mut plan, scope, "Plate outline trim", [&min, &min, &max_x, &max_y], radius, vec![plate.clone()]);
+    let cells_min = Dim::length(-c);
+    let cells_max_x = &(w * input.plate_width as f64) - &clearance;
+    let cells_max_y = &(l * input.plate_length as f64) - &clearance;
+    // A side without padding has a plain 0, never a parameter, and is left out of the expression.
+    let low = |padding: &Dim| {
+        let at = Dim::length(input.plate_edge_clearance - c);
+        if padding.value == 0.0 { at } else { &at - padding }
+    };
+    let high = |at: Dim, padding: &Dim| if padding.value == 0.0 { at } else { &at + padding };
+    let (min_x, min_y) = (low(&dims.padding_left), low(&dims.padding_bottom));
+    let max_x = high(&cells_max_x - &edge, &dims.padding_right);
+    let max_y = high(&cells_max_y - &edge, &dims.padding_top);
+    let strips = [
+        ("Padding left", [&min_x, &min_y], [&cells_min, &max_y]),
+        ("Padding right", [&cells_max_x, &min_y], [&max_x, &max_y]),
+        ("Padding bottom", [&cells_min, &min_y], [&cells_max_x, &cells_min]),
+        ("Padding top", [&cells_min, &cells_max_y], [&cells_max_x, &max_y]),
+    ];
+    let mut padding = vec![];
+    for (strip, p0, p1) in strips {
+        if p1[0].value - p0[0].value > MIN_STRIP && p1[1].value - p0[1].value > MIN_STRIP {
+            padding.push(block(&mut plan, scope, strip, p0, p1, grid_top, grid_height + grid_top));
+        }
+    }
+    if !padding.is_empty() {
+        plan.push("Padding join", "solid.combine", json!({"target": plate, "tools": padding, "operation": "join", "name": format!("{scope} Padding join")}));
+    }
 
-    let edges = bottom_chamfer_edges([min.value, min.value], [max_x.value, max_y.value], radius, -grid_height);
+    // Connection holes on the sides another plate can meet: not on a padded one.
+    if input.has_cut_connection_holes() {
+        let padded = |p: f64| input.has_padding && p > 0.0;
+        let sides = [(Side::Left, input.padding.left), (Side::Right, input.padding.right), (Side::Bottom, input.padding.bottom), (Side::Top, input.padding.top)];
+        let mut holes = vec![];
+        for (side, pad) in sides {
+            if !padded(pad) {
+                holes.extend(connection_holes(&mut plan, scope, input, side, w, l, [&center_x, &center_y]));
+            }
+        }
+        if !holes.is_empty() {
+            plan.push("Connection holes cut", "solid.combine", json!({"target": plate, "tools": flatten_targets(holes), "operation": "cut", "name": format!("{scope} Connection holes cut")}));
+        }
+    }
+
+    let radius = BIN_CORNER_FILLET_RADIUS - c;
+    cut_outside_rounded_rectangle_at(&mut plan, scope, "Plate outline trim", [&min_x, &min_y, &max_x, &max_y], radius, vec![plate.clone()]);
+
+    let edges = bottom_chamfer_edges([min_x.value, min_y.value], [max_x.value, max_y.value], radius, -grid_height);
     if !edges.is_empty() {
         let picks: Vec<Value> = edges.into_iter().map(pick).collect();
         plan.push(
@@ -429,5 +624,77 @@ mod tests {
         // 3 by 2 cells: only the sides along Y.
         let edges = bottom_chamfer_edges([-0.2, -0.2], [125.7, 83.7], 3.75, -11.4);
         assert_eq!(edges, vec![[-0.2, 41.75, -11.4], [125.7, 41.75, -11.4]]);
+    }
+
+    fn names(plan: &Plan) -> Vec<&str> {
+        plan.steps.iter().map(|s| s.name.as_str()).collect()
+    }
+
+    #[test]
+    fn padding_adds_a_strip_and_a_parameter_per_padded_side_only() {
+        let plan = plan_for(json!({"plateLength": 2, "hasPadding": true, "paddingLeft": 5, "paddingBottom": 3}));
+        let added: Vec<&str> = plan.steps.iter().filter(|s| s.command == "parameters.add").map(|s| s.args["name"].as_str().unwrap()).collect();
+        assert_eq!(added, ["gfPlate1_baseWidth", "gfPlate1_baseLength", "gfPlate1_paddingLeft", "gfPlate1_paddingBottom"]);
+        let n = names(&plan);
+        assert!(n.contains(&"Padding left") && n.contains(&"Padding bottom"));
+        assert!(!n.contains(&"Padding right") && !n.contains(&"Padding top"));
+        // The left strip runs the plate's full length, the bottom one between the cells' sides.
+        assert_eq!(step(&plan, "Padding left outline").args["p0"], json!(["-0.2 mm - gfPlate1_paddingLeft", "-0.2 mm - gfPlate1_paddingBottom"]));
+        assert_eq!(step(&plan, "Padding bottom outline").args["p1"], json!(["(gfPlate1_baseWidth * 2) - 0.25 mm", "-0.25 mm + 0 * gfPlate1_baseWidth"]));
+        assert_eq!(step(&plan, "Plate outline trim outline").args["p0"], json!(["-0.2 mm - gfPlate1_paddingLeft", "-0.2 mm - gfPlate1_paddingBottom"]));
+    }
+
+    #[test]
+    fn padding_values_without_padding_turned_on_do_nothing() {
+        let plan = plan_for(json!({"plateLength": 2, "paddingLeft": 5}));
+        assert!(!names(&plan).iter().any(|n| n.starts_with("Padding")));
+        assert_eq!(plan.steps.iter().filter(|s| s.command == "parameters.add").count(), 2);
+    }
+
+    #[test]
+    fn connection_holes_go_along_the_unpadded_sides_of_a_skeletonized_plate() {
+        let plan = plan_for(json!({"plateWidth": 3, "plateLength": 2, "plateType": "Skeletonized", "hasConnectionHoles": true, "hasPadding": true, "paddingLeft": 5}));
+        let n = names(&plan);
+        assert!(!n.contains(&"Connection hole left"));
+        for side in ["right", "bottom", "top"] {
+            assert!(n.contains(&format!("Connection hole {side}").as_str()), "{side}");
+        }
+        // One hole under every cell along the side.
+        assert_eq!(step(&plan, "Connection hole rights pattern").args["count1"], 2);
+        assert_eq!(step(&plan, "Connection hole bottoms pattern").args["count1"], 3);
+        // Holes along Y start at the far cutout's straight edge and run outwards.
+        let right = step(&plan, "Connection hole right sketch");
+        assert_eq!(right.args["plane"], "YZ");
+        assert_eq!(right.args["offset"], "((gfPlate1_baseWidth * 3) - 0.5 mm) - 2.7 mm");
+        assert_eq!(step(&plan, "Connection hole right circle").args["center"], json!(["(gfPlate1_baseLength / 2) - 0.25 mm", "-8.2 mm + 0 * gfPlate1_baseWidth"]));
+        assert_eq!(step(&plan, "Connection hole right").args.get("direction"), None);
+        // On the XZ plane the sketch y is world -Z.
+        assert_eq!(step(&plan, "Connection hole bottom circle").args["center"][1], "8.2 mm + 0 * gfPlate1_baseWidth");
+        assert_eq!(step(&plan, "Connection hole bottom").args["direction"], "negative");
+    }
+
+    #[test]
+    fn only_a_skeletonized_plate_gets_connection_holes() {
+        for plate in ["Light", "Full"] {
+            let plan = plan_for(json!({"plateType": plate, "hasConnectionHoles": true}));
+            assert!(!names(&plan).iter().any(|n| n.starts_with("Connection hole")), "{plate}");
+        }
+    }
+
+    #[test]
+    fn the_skeleton_cutout_reaches_the_cell_centre_around_a_pad_past_the_larger_hole() {
+        let plan = plan_for(json!({"plateType": "Skeletonized", "magnetSocketSize": 6.5, "screwHeadSize": 8}));
+        assert_eq!(step(&plan, "Skeleton cutout outline").args["p1"], json!(["(gfPlate1_baseWidth / 2) - 0.25 mm", "(gfPlate1_baseLength / 2) - 0.25 mm"]));
+        assert_eq!(step(&plan, "Skeleton pad disc circle").args["radius"], "5 mm");
+        assert_eq!(step(&plan, "Skeleton cutout").args["distance"], "6.4 mm");
+        let order = |name: &str| plan.steps.iter().position(|s| s.name == name).unwrap();
+        assert!(order("Skeleton cutouts join") < order("Socket bottom cutouts join"));
+    }
+
+    #[test]
+    fn a_skeletonized_plate_needs_room_for_its_pads() {
+        let err = BaseplateInput::parse(&json!({"plateType": "Skeletonized", "baseWidth": 20, "baseLength": 20})).unwrap_err();
+        assert_eq!(field_of(err), "baseWidth");
+        assert!(BaseplateInput::parse(&json!({"plateType": "Light", "baseWidth": 20, "baseLength": 20})).is_ok());
     }
 }
