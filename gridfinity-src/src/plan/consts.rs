@@ -11,6 +11,19 @@ pub const BIN_BASE_TOP_SECTION_HEIGHT: f64 = 2.4;
 pub const BIN_BASE_MID_SECTION_HEIGHT: f64 = 1.8;
 pub const BIN_BASE_BOTTOM_SECTION_HEIGHT: f64 = 0.8;
 pub const BIN_BASE_HEIGHT: f64 = BIN_BASE_TOP_SECTION_HEIGHT + BIN_BASE_MID_SECTION_HEIGHT + BIN_BASE_BOTTOM_SECTION_HEIGHT;
+/// The clearance the lip wall thickness is defined with; the bin's own clearance does not change it.
+pub const BIN_XY_CLEARANCE: f64 = 0.25;
+pub const BIN_LIP_EXTRA_HEIGHT: f64 = 4.4;
+pub const BIN_LIP_WALL_THICKNESS: f64 = BIN_BASE_TOP_SECTION_HEIGHT - BIN_XY_CLEARANCE;
+pub const BIN_LIP_TOP_RECESS_HEIGHT: f64 = 0.6;
+/// Straight part of the support under a full lip, from its inner tip down.
+pub const BIN_LIP_SUPPORT_WALL_HEIGHT: f64 = 1.2;
+pub const BIN_WALL_THICKNESS: f64 = 1.2;
+pub const BIN_COMPARTMENT_BOTTOM_THICKNESS: f64 = 1.0;
+/// Compartment corners shrink with the wall thickness down to this, the inside radius of the lip.
+pub const BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS: f64 = BIN_CORNER_FILLET_RADIUS - BIN_LIP_WALL_THICKNESS;
+/// The lip's sharp top is put on a step of this.
+pub const LIP_SHARP_TOP_STEP: f64 = 0.1;
 
 /// The size as the dialog shows it: 2 or 2.5.
 pub fn format_size(size: f64) -> String {

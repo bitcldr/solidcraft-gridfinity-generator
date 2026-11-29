@@ -8,7 +8,9 @@ pub mod dim;
 pub mod foot;
 pub mod grid;
 pub mod input;
+pub mod lip;
 pub mod params;
+pub mod pockets;
 
 use serde_json::{Value, json};
 

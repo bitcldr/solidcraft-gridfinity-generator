@@ -2,7 +2,8 @@
 //! defaults are its `lib/defaultSettings.py` values. Fields are added task by task.
 
 use super::PlanError;
-use super::consts::{BASE_UNIT_MIN, HEIGHT_UNIT_MIN};
+use super::consts::{BASE_UNIT_MIN, BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS, HEIGHT_UNIT_MIN};
+pub use super::lip::LipType;
 use serde_json::{Map, Value};
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -29,6 +30,9 @@ pub struct BinInput {
     pub generate_body: bool,
     pub bin_type: BinType,
     pub has_lip: bool,
+    pub wall_thickness: f64,
+    pub lip_type: LipType,
+    pub is_lip_top_trimmed: bool,
 }
 
 impl Default for BinInput {
@@ -46,6 +50,9 @@ impl Default for BinInput {
             generate_body: true,
             bin_type: BinType::Hollow,
             has_lip: true,
+            wall_thickness: 1.2,
+            lip_type: LipType::Light,
+            is_lip_top_trimmed: true,
         }
     }
 }
@@ -122,7 +129,18 @@ impl BinInput {
             generate_body: r.boolean("generateBody", d.generate_body)?,
             bin_type: r.choice("binType", d.bin_type, &[("Hollow", BinType::Hollow), ("Shelled", BinType::Shelled), ("Solid", BinType::Solid)])?,
             has_lip: r.boolean("hasLip", d.has_lip)?,
+            wall_thickness: r.number("wallThickness", d.wall_thickness)?,
+            lip_type: r.choice("lipType", d.lip_type, &[("Light", LipType::Light), ("Full", LipType::Full)])?,
+            is_lip_top_trimmed: r.boolean("isLipTopTrimmed", d.is_lip_top_trimmed)?,
         };
+        if input.wall_thickness <= 0.0 {
+            return Err(PlanError::invalid("wallThickness", format!("must be more than 0, got {}", input.wall_thickness)));
+        }
+        // A hollow bin needs room for its cavity, one cavity corner radius across at least.
+        let narrowest = (input.base_width * input.bin_width).min(input.base_length * input.bin_length) - input.xy_clearance * 2.0;
+        if input.bin_type != BinType::Solid && input.generate_body && narrowest - input.wall_thickness * 2.0 <= 2.0 * BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS {
+            return Err(PlanError::invalid("wallThickness", format!("walls of {} mm leave no room inside the bin", input.wall_thickness)));
+        }
         if !input.generate_base && !input.generate_body {
             return Err(PlanError::invalid("generateBody", "a bin needs its base, its body or both"));
         }
@@ -202,6 +220,13 @@ mod tests {
     }
 
     #[test]
+    fn walls_that_leave_no_inside_are_refused() {
+        let err = BinInput::parse(&json!({"binWidth": 0.5, "wallThickness": 9})).unwrap_err();
+        assert_eq!(field_of(err), "wallThickness");
+        assert!(BinInput::parse(&json!({"binWidth": 0.5, "wallThickness": 9, "binType": "Solid"})).is_ok());
+    }
+
+    #[test]
     fn non_object_params_are_refused() {
         assert_eq!(field_of(BinInput::parse(&json!([1])).unwrap_err()), "params");
     }
@@ -246,6 +271,7 @@ mod schema_tests {
                 Value::Bool(b) => json!(!b),
                 Value::Number(n) => json!(n.as_f64().unwrap() + 1.0),
                 Value::String(s) if s == "Hollow" => json!("Solid"),
+                Value::String(s) if s == "Light" => json!("Full"),
                 other => panic!("no change for {key}: {other}"),
             };
             assert_ne!(BinInput::parse(&Value::Object(changed)).ok(), Some(BinInput::default()), "{key} is not read");

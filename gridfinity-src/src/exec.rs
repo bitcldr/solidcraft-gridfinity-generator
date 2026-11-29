@@ -25,10 +25,12 @@ pub fn execute(plan: &Plan, runner: &mut impl Runner) -> Result<Outcome, PlanErr
             command: step.command.clone(),
             message,
         })?;
-        let reply = runner.run(&step.command, &args.to_string()).map_err(|message| PlanError::CommandFailed {
+        let args = args.to_string();
+        let reply = runner.run(&step.command, &args).map_err(|message| PlanError::CommandFailed {
             step: step.name.clone(),
             command: step.command.clone(),
-            message,
+            // The arguments as sent, with earlier replies filled in, say what the step worked on.
+            message: format!("{message} (arguments: {})", shorten(&args, 600)),
         })?;
         outcome.commands += 1;
         let reply: Value = serde_json::from_str(&reply).unwrap_or(Value::String(reply));
@@ -48,6 +50,17 @@ pub fn execute(plan: &Plan, runner: &mut impl Runner) -> Result<Outcome, PlanErr
         outcome.replies.insert(step.name.clone(), reply);
     }
     Ok(outcome)
+}
+
+fn shorten(text: &str, max: usize) -> String {
+    if text.len() <= max {
+        return text.to_string();
+    }
+    let mut end = max;
+    while !text.is_char_boundary(end) {
+        end -= 1;
+    }
+    format!("{}…", &text[..end])
 }
 
 /// Replaces every `{"$reply": step, "pointer": p}` object with that value from the step's reply.
@@ -134,7 +147,7 @@ mod tests {
         let err = execute(&plan, &mut fake).unwrap_err();
         assert_eq!(
             err,
-            PlanError::CommandFailed { step: "foot".into(), command: "solid.extrude".into(), message: "no profile".into() }
+            PlanError::CommandFailed { step: "foot".into(), command: "solid.extrude".into(), message: "no profile (arguments: {})".into() }
         );
     }
 

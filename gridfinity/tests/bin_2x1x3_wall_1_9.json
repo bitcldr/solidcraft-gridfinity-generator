@@ -1,0 +1,34 @@
+{
+  "description": "2x1x3 bin with 1.9 mm walls, flush with the inside of the lip, still chamfered under it. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x1x3_wall_1_9.",
+  "entry": "bin",
+  "params": {
+    "binLength": 1,
+    "binHeight": 3,
+    "wallThickness": 1.9
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x2x3",
+          "volume_mm3": 26492.319021,
+          "area_mm2": 16681.406159,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              83.5,
+              41.5,
+              19.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

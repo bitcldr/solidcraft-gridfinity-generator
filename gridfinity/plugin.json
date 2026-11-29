@@ -21,7 +21,11 @@
       "solid.pattern.rectangular",
       "solid.combine",
       "body.rename",
-      "component.activate"
+      "component.activate",
+      "sketch.circle.center",
+      "solid.fillet",
+      "solid.move",
+      "component.copy_bodies"
     ],
     "entries": [
       {
@@ -101,11 +105,56 @@
                 }
               ]
             },
+            "wallThickness": {
+              "type": "number",
+              "title": "Wall thickness",
+              "default": 1.2,
+              "minimum": 0.1,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "binType",
+                "in": [
+                  "Hollow",
+                  "Shelled"
+                ]
+              }
+            },
             "hasLip": {
               "type": "boolean",
               "title": "Lip",
               "description": "A stacking lip on top",
               "default": true
+            },
+            "lipType": {
+              "type": "string",
+              "title": "Lip type",
+              "default": "Light",
+              "oneOf": [
+                {
+                  "const": "Light",
+                  "title": "Light",
+                  "description": "The socket's inner wall goes straight down to the bin top"
+                },
+                {
+                  "const": "Full",
+                  "title": "Full",
+                  "description": "The original Gridfinity profile, with a support under its inner tip"
+                }
+              ],
+              "x-solidcraft-enabled-when": {
+                "field": "hasLip",
+                "eq": true
+              }
+            },
+            "isLipTopTrimmed": {
+              "type": "boolean",
+              "title": "Trim lip top",
+              "description": "Cut the sharp top of the lip flat",
+              "default": true,
+              "x-solidcraft-enabled-when": {
+                "field": "hasLip",
+                "eq": true
+              }
             },
             "generateBase": {
               "type": "boolean",

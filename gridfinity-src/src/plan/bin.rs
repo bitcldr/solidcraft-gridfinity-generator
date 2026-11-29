@@ -1,6 +1,9 @@
 //! The bin plan: parameters, component, feet and body, in the Fusion add-in's order (`binBuilder.py`).
 
-use super::body::{BodyInput, body_block};
+use super::body::{BodyInput, CavityInput, body_block, body_top_height, cavity, cavity_corner_radius};
+use super::input::BinType;
+use super::lip::{LipInput, has_lip_bottom_chamfer, light_lip};
+use super::pockets::{PocketInput, cut_wall_junction_pockets};
 use super::consts::{BIN_CORNER_FILLET_RADIUS, format_size};
 use super::dim::Dim;
 use super::foot::{FootGrid, cut_outside_rounded_rectangle, flatten_targets, foot_grid};
@@ -61,13 +64,53 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     if let (true, Some(height_u), Some(height_unit)) = (input.generate_body, &dims.height_u, &dims.height_unit) {
         let body = body_block(&mut plan, &BodyInput {
             scope: &prefix,
-            name: bin_name(input),
+            // A body without feet keeps the name of the body alone, as in Fusion.
+            name: if input.generate_base { bin_name(input) } else { "Bin body".into() },
             width: size_x.clone(),
             length: size_y.clone(),
             height_u,
             height_unit,
             corner_radius,
         });
+        let top = body_top_height(height_u, height_unit);
+        let is_solid = input.bin_type == BinType::Solid;
+        let mut lip = None;
+        if input.has_lip {
+            let grid_width = &grid.cell_width * grid.columns;
+            let grid_length = &grid.cell_length * grid.rows;
+            lip = Some(light_lip(&mut plan, &LipInput {
+                scope: &prefix,
+                grid_width: &grid_width,
+                grid_length: &grid_length,
+                width: &size_x,
+                length: &size_y,
+                top: &top,
+                xy_clearance: input.xy_clearance,
+                corner_radius,
+                wall_thickness: input.wall_thickness,
+                is_trimmed: input.is_lip_top_trimmed,
+                bottom_chamfer: has_lip_bottom_chamfer(input.lip_type, is_solid, input.wall_thickness),
+            }));
+        }
+        if !is_solid {
+            let wall = Dim::length(input.wall_thickness);
+            let cavity_width = &size_x - &(&wall * 2.0);
+            let cavity_length = &size_y - &(&wall * 2.0);
+            let compartment = cavity(&mut plan, &CavityInput {
+                scope: &prefix,
+                name: "Compartment cavity",
+                x: &wall,
+                y: &wall,
+                width: &cavity_width,
+                length: &cavity_length,
+                top: &top,
+                radius: cavity_corner_radius(corner_radius, input.wall_thickness),
+            });
+            plan.push("cavities cut", "solid.combine", json!({"target": body, "tools": [compartment], "operation": "cut", "name": format!("{prefix} Bin body cutouts cut")}));
+        }
+        if let Some(lip) = lip {
+            plan.push("lip join", "solid.combine", json!({"target": body, "tools": [lip], "operation": "join", "name": format!("{prefix} Bin body lip and tabs join")}));
+        }
         if input.generate_base {
             // Merge everything before the clearance trim, so the trim only has to name the body.
             plan.push(
@@ -83,7 +126,19 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         // A body alone is built inside the clearance already, so it has nothing to trim.
         cut_outside_rounded_rectangle(&mut plan, &prefix, "Outer clearance trim", &size_x, &size_y, corner_radius, trim_targets);
     }
-    if let Some(body) = bin_body {
+    if let (true, Some(body)) = (input.generate_base, &bin_body) {
+        // Curve up the gaps between feet along the walls instead of leaving flat overhangs.
+        cut_wall_junction_pockets(&mut plan, &PocketInput {
+            scope: &prefix,
+            cell_width: &grid.cell_width,
+            cell_length: &grid.cell_length,
+            columns: grid.columns,
+            rows: grid.rows,
+            xy_clearance: input.xy_clearance,
+            corner_radius: BIN_CORNER_FILLET_RADIUS,
+        }, body);
+    }
+    if let (true, Some(body)) = (input.generate_base, bin_body) {
         // An extrude whose body name is taken calls the body "Body1"; a rename gives "name (2)".
         // The list form gives a taken name a number; the single form refuses it.
         plan.push("body rename", "body.rename", json!({"bodies": [body], "name": bin_name(input)}));
@@ -139,7 +194,7 @@ mod tests {
         let input = BinInput::parse(&json!({"generateBase": false})).unwrap();
         let bin = plan_bin(&input, &[]);
         assert!(!bin.plan.steps.iter().any(|s| s.name.starts_with("Outer clearance trim")));
-        assert!(!bin.plan.commands().contains(&"solid.combine"));
+        assert!(!bin.plan.steps.iter().any(|s| s.name == "body and feet join"));
     }
 
     #[test]

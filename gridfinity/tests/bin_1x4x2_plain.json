@@ -1,0 +1,34 @@
+{
+  "description": "1x4x2 bin, its lip bottom chamfer failed in a document in inches, issue #217. From FusionGridfinityGenerator tests/e2e/snapshots/bin_1x4x2_plain.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 1,
+    "binLength": 4,
+    "binHeight": 2
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 4x1x2",
+          "volume_mm3": 43065.062404,
+          "area_mm2": 25449.202219,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              41.5,
+              167.5,
+              12.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

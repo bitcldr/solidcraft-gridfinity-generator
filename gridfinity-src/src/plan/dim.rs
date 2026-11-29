@@ -25,6 +25,12 @@ pub fn format_number(value: f64) -> String {
     if text == "-0" { "0".into() } else { text.into() }
 }
 
+/// A pick point, rounded to 1e-6 mm so plans stay readable and comparable.
+pub fn pick(point: [f64; 3]) -> serde_json::Value {
+    let r = |v: f64| { let r = (v * 1e6).round() / 1e6; if r == 0.0 { 0.0 } else { r } };
+    serde_json::json!([r(point[0]), r(point[1]), r(point[2])])
+}
+
 impl Dim {
     /// A plain length in millimetres.
     pub fn length(value: f64) -> Dim {
