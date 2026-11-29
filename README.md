@@ -1,38 +1,77 @@
 # Gridfinity Generator for SolidCraft
 
 A SolidCraft plugin that makes parametric Gridfinity bins and baseplates. It is a port of the
-[Fusion 360 Gridfinity Generator](https://github.com/Le0Michine/FusionGridfinityGenerator) add-in.
-
-The work follows the plan in `docs/plans/20261128-solidcraft-gridfinity-plugin.md`.
-
-## Build and test
-
-You need Rust with the `wasm32-unknown-unknown` target, `wasm-tools` and `solidcraft-cli`.
-
-```sh
-tools/build.sh
-solidcraft-cli plugin check gridfinity
-solidcraft-cli plugin test gridfinity
-```
+[Fusion 360 Gridfinity Generator](https://github.com/Le0Michine/FusionGridfinityGenerator) add-in. Every test case of the Fusion add-in has a matching plugin case. The plugin builds the same bodies to within 1e-5. Shelled bins are the exception, see [Limits](#limits).
 
 ## Install
 
-Build the package, then install it in SolidCraft.
+You need SolidCraft 0.51 or later.
 
-```sh
-tools/package.sh
-```
+1. Download `gridfinity-<version>.zip` from a release. You can also build it, see [Build and test](#build-and-test).
+2. In SolidCraft, open Preferences › Plugins and choose Install plugin….
+3. Pick the zip.
+4. Click Install.
 
-1. In SolidCraft, open Preferences › Plugins and choose Install plugin….
-2. Pick `dist/gridfinity-<version>.zip`.
-3. Click Install.
+The Model tab then has a Gridfinity Generator group with two buttons, Bin and Baseplate. To update the plugin, install the new zip the same way.
 
-The Model tab then has a Gridfinity Generator group with two buttons, Bin and Baseplate. To update the plugin, run `tools/package.sh` again and install the new zip.
+## Bins
 
-The entry icons in `gridfinity/icons/` come from `tools/make_icons.py`. After you change the script, run `python3 tools/make_icons.py`.
+The Bin dialog makes one bin in a component of its own. It covers the options of the Fusion add-in's bin dialog:
+
+- The size in bases, whole or half, on a whole or a half grid, and the height in height units.
+- A custom shape, such as an L or a T.
+- A hollow, shelled or solid body, and a light or full lip with an optional trim and notches.
+- Creases that fold long walls in, to stiffen them.
+- Magnet sockets, with optional pull tabs, and screw holes in the feet.
+- A scoop.
+- Compartments in a grid, and merged compartments with their own depth, label and icon.
+- A label tab with a text label, an icon, or both, outlined, engraved or embossed.
+- Joint origins under every foot.
+
+A custom shape is a row of `#` (a cell) and `.` (no cell) for each row of feet, from the back row to the front. Slashes separate the rows. An L is `#../#../###`.
+
+Merged compartments are a list with a semicolon between the items. Each item is `x,y,width,length` in cells of the compartment grid. An optional depth in mm from the top follows after a comma. An optional label and icon follow after a colon each, for example `0,0,2,1: M3 screws: Hex nut; 2,0,1,2,10`. A compartment without a label shows the bin's label text and icon. The icon `None` leaves the icon out.
+
+## Baseplates
+
+The Baseplate dialog makes a light, skeletonized or full plate. A plate is sized in one of two ways:
+
+- Grid units: the cells along X and Y, with optional padding on each side.
+- Fill area: the plate fills an area, such as a drawer. The plugin finds the cells, then fills the rest with padding or a row of half cells. It cuts the plate into pieces that fit your print bed. Pick the printer from the list, or choose Custom and enter the bed size. A preview spreads the pieces 5 mm apart, so you can tell them apart.
+
+A full or skeletonized plate can have magnet sockets and countersunk screw holes. A skeletonized plate can have connection holes along the edges without padding, for screws that hold plates together. Joint origins under every socket are optional.
+
+## Parameters
+
+Each bin and each baseplate has its own user parameters, for example `gfBin1_baseWidth`, `gfBin1_heightU` and `gfPlate1_paddingLeft`. Change a parameter, and the part follows. Each label has a text parameter, for example `gfBin1_label`, or `gfBin1_label2` for the second compartment.
+
+A new bin goes on the free grid spot nearest the origin, clear of the other bins. You can also center it on the origin. A new baseplate avoids the other baseplates.
 
 ## Remembered values
 
 Each dialog opens with the values of your last run of that entry. The plugin keeps them in your SolidCraft settings for plugins, not in the design. A preview saves nothing.
 
 SolidCraft also runs this step before a script or an MCP call. If such a call leaves a field out, it gets the last used value, not the schema default. To get the same result every time, a script gives every field it depends on.
+
+## Limits
+
+- The plugin builds the shell of a shelled bin from pieces, because SolidCraft cannot shell a bin with feet. It is always the sharp shell, and it can differ from Fusion's by up to 1 percent.
+- SolidCraft lets one plugin run make 256 commands. A plate of more than about 120 cells with joint origins needs more. To build it, turn off joint origins, or raise Max plugin host calls in Preferences › Plugins.
+- Plugin dialogs have no tabs, and their sections always open expanded.
+- The plugin does not export files, take screenshots, or load and save settings as JSON.
+
+## Build and test
+
+You need Rust with the `wasm32-unknown-unknown` target, `wasm-tools` and `solidcraft-cli` 0.51.2. The label cases need the Arial font.
+
+```sh
+tools/package.sh                                  # build, zip to dist/ and check the zip
+cargo test --manifest-path gridfinity-src/Cargo.toml
+solidcraft-cli plugin test gridfinity --require-cases
+tools/scenario.sh                                 # runs that change parameters or run twice
+python3 -m unittest tools/test_snapshot_cases.py
+```
+
+The CI workflow runs these steps on every push. A tag `v<version>` that matches `version` in `gridfinity/plugin.json` publishes a release with the zip.
+
+The plugin cases in `gridfinity/tests/` come from the Fusion add-in's snapshots: `python3 tools/snapshot_cases.py --all` writes them again. The entry icons in `gridfinity/icons/` come from `tools/make_icons.py`.
