@@ -1,0 +1,15 @@
+{
+  "description": "Two bins in one design get their own parameters, gfBin1_ and gfBin2_",
+  "steps": [
+    {"plugin": "bin", "params": {"binWidth": 1, "binLength": 1, "binHeight": 1}},
+    {"plugin": "bin", "params": {"binWidth": 1, "binLength": 1, "binHeight": 2}},
+    {"command": "parameters.list", "params": {"filter": "user"}}
+  ],
+  "expect": [
+    {"step": 0, "pointer": "/result/prefix", "equals": "gfBin1"},
+    {"step": 1, "pointer": "/result/prefix", "equals": "gfBin2"},
+    {"step": 2, "pointer": "/count", "equals": 8},
+    {"step": 2, "pointer": "/parameters/6/name", "equals": "gfBin2_heightU"},
+    {"step": 2, "pointer": "/parameters/6/value", "equals": 2.0}
+  ]
+}

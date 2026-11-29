@@ -1,0 +1,111 @@
+"""Runs scenario tests: several plugin runs and commands in one SolidCraft session.
+
+A plugin test case runs one entry once. A scenario can run entries more than once, change
+parameters between runs, and keep user settings from one run to the next. Each scenario is a
+JSON file in tools/scenarios/:
+
+    {
+      "description": "...",
+      "steps": [
+        {"plugin": "bin", "params": {...}},          # plugin.run of this package's entry
+        {"command": "parameters.change", "params": {...}},
+        {"command": "inspect.measure", "params": {}}
+      ],
+      "expect": [
+        {"step": 0, "pointer": "/result/prefix", "equals": "gfBin1"},
+        {"step": 2, "pointer": "/bodies/0/volume_mm3", "approx": 23477.6, "tolerance": 1e-5}
+      ]
+    }
+
+Usage: python3 tools/scenario.py [scenario.json ...]   (default: every scenario)
+Each scenario runs with its own temporary SOLIDCRAFT_SETTINGS_DIR.
+"""
+
+import json
+import os
+import pathlib
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+PACKAGE = ROOT / "gridfinity"
+CLI = os.environ.get("SOLIDCRAFT_CLI", "solidcraft-cli")
+
+
+def approval():
+    out = subprocess.run([CLI, "exec", "plugin.inspect", json.dumps({"path": str(PACKAGE)})], check=True, capture_output=True, text=True).stdout
+    return json.loads(out)["approval"]
+
+
+def script_for(scenario, approval_hash):
+    steps = []
+    for step in scenario["steps"]:
+        if "plugin" in step:
+            steps.append({"command": "plugin.run", "params": {"path": str(PACKAGE), "approval": approval_hash, "entry": step["plugin"], "params": step.get("params", {})}})
+        else:
+            steps.append({"command": step["command"], "params": step.get("params", {})})
+    return steps
+
+
+def pointer(value, path):
+    for part in [p for p in path.split("/") if p != ""]:
+        part = part.replace("~1", "/").replace("~0", "~")
+        value = value[int(part)] if isinstance(value, list) else value[part]
+    return value
+
+
+def check(expect, results):
+    """Problems as text, empty when every expectation holds."""
+    problems = []
+    for e in expect:
+        where = f"step {e['step']} {e['pointer']}"
+        try:
+            actual = pointer(results[e["step"]], e["pointer"])
+        except (KeyError, IndexError, TypeError, ValueError):
+            problems.append(f"{where}: missing")
+            continue
+        if "equals" in e and actual != e["equals"]:
+            problems.append(f"{where}: expected {e['equals']!r}, got {actual!r}")
+        if "approx" in e:
+            want, tol = e["approx"], e.get("tolerance", 1e-6)
+            limit = tol * abs(want) if abs(want) >= 1 else tol
+            if not isinstance(actual, (int, float)) or abs(actual - want) > limit:
+                problems.append(f"{where}: expected {want} within {tol}, got {actual!r}")
+        if "not_equals" in e and actual == e["not_equals"]:
+            problems.append(f"{where}: expected anything but {actual!r}")
+    return problems
+
+
+def run(path, approval_hash):
+    scenario = json.loads(path.read_text())
+    with tempfile.TemporaryDirectory() as tmp:
+        script = pathlib.Path(tmp) / "script.json"
+        script.write_text(json.dumps(script_for(scenario, approval_hash)))
+        env = dict(os.environ, SOLIDCRAFT_SETTINGS_DIR=str(pathlib.Path(tmp) / "settings"))
+        proc = subprocess.run([CLI, "run", str(script), "--results", "--quiet"], capture_output=True, text=True, env=env)
+        try:
+            results = json.loads(proc.stdout)
+        except json.JSONDecodeError:
+            return [f"run failed: {proc.stderr.strip() or proc.stdout.strip()}"]
+    if isinstance(results, dict) and "error" in results:
+        return [f"step failed: {json.dumps(results['error'])}"]
+    return check(scenario.get("expect", []), results)
+
+
+def main(args):
+    paths = [pathlib.Path(a) for a in args] or sorted((ROOT / "tools" / "scenarios").glob("*.json"))
+    approval_hash = approval()
+    failed = 0
+    for path in paths:
+        problems = run(path, approval_hash)
+        print(f"{'pass' if not problems else 'FAIL'}  {path.stem}")
+        for p in problems:
+            print(f"      {p}")
+        failed += bool(problems)
+    print(f"scenarios: {len(paths) - failed} passed, {failed} failed")
+    return 1 if failed else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

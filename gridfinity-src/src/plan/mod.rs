@@ -1,9 +1,11 @@
 //! Pure planning: inputs to an ordered list of SolidCraft command steps. Nothing here calls
 //! SolidCraft, so `cargo test` covers it.
 
+pub mod bin;
 pub mod consts;
 pub mod dim;
 pub mod input;
+pub mod params;
 
 use serde_json::{Value, json};
 
@@ -29,11 +31,14 @@ pub struct Step {
     pub name: String,
     pub command: String,
     pub args: Value,
+    /// A JSON pointer into the reply that must be absent or an empty list, for commands that
+    /// report problems in their reply instead of failing (`parameters.import`'s `errors`).
+    pub empty: Option<String>,
 }
 
 impl Step {
     pub fn new(name: impl Into<String>, command: impl Into<String>, args: Value) -> Step {
-        Step { name: name.into(), command: command.into(), args }
+        Step { name: name.into(), command: command.into(), args, empty: None }
     }
 }
 
@@ -51,6 +56,13 @@ pub struct Plan {
 impl Plan {
     pub fn push(&mut self, name: impl Into<String>, command: impl Into<String>, args: Value) {
         self.steps.push(Step::new(name, command, args));
+    }
+
+    /// Adds a step whose reply must have nothing at `pointer` (see [`Step::empty`]).
+    pub fn push_checked(&mut self, name: impl Into<String>, command: impl Into<String>, args: Value, pointer: &str) {
+        let mut step = Step::new(name, command, args);
+        step.empty = Some(pointer.into());
+        self.steps.push(step);
     }
 
     /// The command ids in order, for tests and diagnostics.

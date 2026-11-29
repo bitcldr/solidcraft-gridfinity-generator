@@ -6,7 +6,7 @@ mod component {
     wit_bindgen::generate!({ path: "wit", world: "command-plugin" });
 
     use crate::exec::{Runner, execute};
-    use crate::plan::{Plan, PlanError, input::BinInput};
+    use crate::plan::{Plan, PlanError, bin::plan_bin, input::BinInput, params::names_from_list};
     use craft::plugin::commands;
     use craft::plugin::types::{CommandFailure, FieldFailure, PluginError};
     use exports::craft::plugin::entry::Guest;
@@ -32,10 +32,18 @@ mod component {
         }
     }
 
-    fn run_plan(plan: &Plan) -> Result<Value, PluginError> {
+    /// The names of the design's parameters.
+    fn parameter_names() -> Result<Vec<String>, PluginError> {
+        let reply = commands::run("parameters.list", r#"{"filter":"user"}"#)?;
+        let reply: Value = serde_json::from_str(&reply).unwrap_or(Value::Null);
+        Ok(names_from_list(&reply))
+    }
+
+    /// Runs the plan; `queries` is the number of commands run before it, for the count.
+    fn run_plan(plan: &Plan, queries: usize) -> Result<usize, PluginError> {
         let mut host = Host::default();
         let outcome = execute(plan, &mut host).map_err(|e| host.passthrough.take().unwrap_or_else(|| to_error(e)))?;
-        Ok(json!({"commands": outcome.commands}))
+        Ok(outcome.commands + queries)
     }
 
     struct Plugin;
@@ -45,10 +53,10 @@ mod component {
             let params: Value = serde_json::from_str(&params).map_err(|e| to_error(PlanError::invalid("params", e.to_string())))?;
             match entry.as_str() {
                 "bin" => {
-                    let _input = BinInput::parse(&params).map_err(to_error)?;
-                    let mut plan = Plan::default();
-                    plan.push("box", "solid.box", json!({"length": "42 mm", "width": "42 mm", "height": "7 mm"}));
-                    Ok(run_plan(&plan)?.to_string())
+                    let input = BinInput::parse(&params).map_err(to_error)?;
+                    let bin = plan_bin(&input, &parameter_names()?);
+                    let commands = run_plan(&bin.plan, 1)?;
+                    Ok(json!({"prefix": bin.prefix, "commands": commands}).to_string())
                 }
                 _ => Err(to_error(PlanError::invalid("entry", format!("no entry `{entry}`")))),
             }

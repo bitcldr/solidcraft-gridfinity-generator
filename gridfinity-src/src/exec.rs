@@ -32,6 +32,19 @@ pub fn execute(plan: &Plan, runner: &mut impl Runner) -> Result<Outcome, PlanErr
         })?;
         outcome.commands += 1;
         let reply: Value = serde_json::from_str(&reply).unwrap_or(Value::String(reply));
+        if let Some(pointer) = &step.empty {
+            match reply.pointer(pointer) {
+                None | Some(Value::Null) => {}
+                Some(Value::Array(items)) if items.is_empty() => {}
+                Some(problems) => {
+                    return Err(PlanError::CommandFailed {
+                        step: step.name.clone(),
+                        command: step.command.clone(),
+                        message: problems.to_string(),
+                    });
+                }
+            }
+        }
         outcome.replies.insert(step.name.clone(), reply);
     }
     Ok(outcome)
@@ -99,6 +112,23 @@ mod tests {
             err,
             PlanError::CommandFailed { step: "foot".into(), command: "solid.extrude".into(), message: "no profile".into() }
         );
+    }
+
+    #[test]
+    fn problems_listed_in_a_checked_reply_fail_the_step() {
+        let mut plan = Plan::default();
+        plan.push_checked("params", "parameters.import", json!({}), "/errors");
+        let mut fake = Fake { calls: vec![], replies: vec![Ok(r#"{"errors": ["bad name"]}"#.into())] };
+        let err = execute(&plan, &mut fake).unwrap_err();
+        assert!(matches!(err, PlanError::CommandFailed { ref message, .. } if message.contains("bad name")));
+    }
+
+    #[test]
+    fn an_empty_checked_list_passes() {
+        let mut plan = Plan::default();
+        plan.push_checked("params", "parameters.import", json!({}), "/errors");
+        let mut fake = Fake { calls: vec![], replies: vec![Ok(r#"{"errors": [], "imported": ["a"]}"#.into())] };
+        assert_eq!(execute(&plan, &mut fake).unwrap().commands, 1);
     }
 
     #[test]

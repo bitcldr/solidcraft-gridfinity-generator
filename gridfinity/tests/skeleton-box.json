@@ -1,8 +1,9 @@
 {
   "description": "Temporary skeleton case, removed in task 5",
   "entry": "bin",
-  "params": {},
+  "params": {"binWidth": 1, "binLength": 1, "binHeight": 1},
   "expect": {
+    "reply": {"result": {"prefix": "gfBin1"}},
     "model": {"body_count": 1, "total": {"volume_mm3": 12348}},
     "tolerance": 1e-5
   }
