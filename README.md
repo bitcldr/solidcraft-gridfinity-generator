@@ -1,6 +1,6 @@
 # Gridfinity Generator for SolidCraft
 
-A SolidCraft plugin that makes parametric Gridfinity bins and baseplates. It is a port of the
+A [SolidCraft](https://solidcraft.io) plugin that makes parametric Gridfinity bins and baseplates. It is a port of the
 [Fusion 360 Gridfinity Generator](https://github.com/Le0Michine/FusionGridfinityGenerator) add-in. Every test case of the Fusion add-in has a matching plugin case. The plugin builds the same bodies to within 1e-5. Shelled bins are the exception, see [Limits](#limits).
 
 ## Install
