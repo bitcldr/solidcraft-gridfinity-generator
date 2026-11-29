@@ -7,7 +7,7 @@
   "capabilities": ["commands@0.2"],
   "runtime": {
     "module": "gridfinity.wasm",
-    "commands": ["parameters.list", "parameters.add", "component.create", "solid.box"],
+    "commands": ["parameters.list", "parameters.add", "component.create", "sketch.create", "sketch.rectangle.rounded", "sketch.rectangle.two_point", "sketch.finish", "solid.extrude", "solid.pattern.rectangular", "solid.box"],
     "entries": [{
       "name": "bin",
       "effect": "edit",

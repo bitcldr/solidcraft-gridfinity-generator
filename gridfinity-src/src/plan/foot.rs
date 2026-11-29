@@ -1,0 +1,253 @@
+//! Bin feet (port of `baseGenerator.createSingleGridfinityBaseBody` and `createFootGrid`).
+//!
+//! Fusion extrudes a rounded rectangle down, fillets its corners and chamfers it. SolidCraft
+//! builds the same profile with three extrudes: 2.4 mm tapered 45° inward, 1.8 mm straight, and
+//! 0.8 mm tapered 45° inward. Each foot starts a clearance before its grid cell, so neighbouring
+//! feet touch; the outer clearance trim cuts the outside back to the bin's outline.
+
+use super::consts::{BIN_BASE_BOTTOM_SECTION_HEIGHT, BIN_BASE_MID_SECTION_HEIGHT, BIN_BASE_TOP_SECTION_HEIGHT, BIN_CORNER_FILLET_RADIUS};
+use super::dim::{Dim, format_number};
+use super::grid::split_half;
+use super::{Plan, reply_ref};
+use serde_json::{Value, json};
+
+/// The grid the feet stand on.
+pub struct FootGrid {
+    /// Put before every feature and sketch name: SolidCraft names are unique in the design, so
+    /// each bin's features carry its parameter prefix ("gfBin1 Foot sketch").
+    pub scope: String,
+    /// Foot size and spacing along X and Y (the base unit, or half of it on a half grid).
+    pub cell_width: Dim,
+    pub cell_length: Dim,
+    pub xy_clearance: f64,
+    /// Grid cells along X and Y, whole or ending in a half.
+    pub columns: f64,
+    pub rows: f64,
+}
+
+/// Adds the steps of one foot whose rectangle starts at (x, y) and is `width` by `length`.
+/// Returns a reference to the foot's body name in the reply of its first extrude.
+fn single_foot(plan: &mut Plan, scope: &str, name: &str, x: &Dim, y: &Dim, width: &Dim, length: &Dim) -> Value {
+    let sketch = format!("{scope} {name} sketch");
+    plan.push(format!("{name} sketch"), "sketch.create", json!({"plane": "XY", "name": sketch}));
+    let x1 = x + width;
+    let y1 = y + length;
+    plan.push(
+        format!("{name} rectangle"),
+        "sketch.rectangle.rounded",
+        json!({
+            "p0": [x.length_expr(), y.length_expr()],
+            "p1": [x1.length_expr(), y1.length_expr()],
+            "radius": format!("{} mm", format_number(BIN_CORNER_FILLET_RADIUS)),
+        }),
+    );
+    plan.push(format!("{name} sketch finish"), "sketch.finish", json!({}));
+    let top = format!("{name} top section");
+    plan.push(
+        top.clone(),
+        "solid.extrude",
+        json!({
+            "sketch": sketch, "distance": format!("{} mm", format_number(BIN_BASE_TOP_SECTION_HEIGHT)),
+            "direction": "negative", "taper": "-45 deg", "operation": "new", "name": format!("{scope} {top}"), "body_name": name,
+        }),
+    );
+    let body = reply_ref(&top, "/created_bodies/0");
+    // Face picks: a point in the middle of the face the next section starts from.
+    let cx = (x.value + x1.value) / 2.0;
+    let cy = (y.value + y1.value) / 2.0;
+    let mid_z = -BIN_BASE_TOP_SECTION_HEIGHT;
+    let bottom_z = mid_z - BIN_BASE_MID_SECTION_HEIGHT;
+    plan.push(
+        format!("{name} mid section"),
+        "solid.extrude",
+        json!({
+            "face": [cx, cy, mid_z], "face_body": body, "distance": format!("{} mm", format_number(BIN_BASE_MID_SECTION_HEIGHT)),
+            "operation": "join", "targets": [body], "name": format!("{scope} {name} mid section"),
+        }),
+    );
+    plan.push(
+        format!("{name} bottom section"),
+        "solid.extrude",
+        json!({
+            "face": [cx, cy, bottom_z], "face_body": body, "distance": format!("{} mm", format_number(BIN_BASE_BOTTOM_SECTION_HEIGHT)),
+            "taper": "-45 deg", "operation": "join", "targets": [body], "name": format!("{scope} {name} bottom section"),
+        }),
+    );
+    body
+}
+
+/// Adds a rectangular pattern of `body` when there is more than one copy. Returns references to
+/// every resulting body, the source included.
+fn pattern(plan: &mut Plan, scope: &str, name: &str, body: Value, counts: (u32, u32), spacing: (&Dim, &Dim)) -> Vec<Value> {
+    if counts.0 * counts.1 <= 1 {
+        return vec![body];
+    }
+    plan.push(
+        name,
+        "solid.pattern.rectangular",
+        json!({
+            "bodies": [body], "dir1": [1, 0, 0], "count1": counts.0, "spacing1": spacing.0.length_expr(),
+            "dir2": [0, 1, 0], "count2": counts.1, "spacing2": spacing.1.length_expr(), "name": format!("{scope} {name}"),
+        }),
+    );
+    vec![reply_ref(name, "/bodies")]
+}
+
+/// Adds the feet of a bin `grid.columns` by `grid.rows` cells big. Returns references to the foot
+/// bodies; a reference may stand for a list of bodies (a pattern's), see [`flatten_targets`].
+pub fn foot_grid(plan: &mut Plan, grid: &FootGrid) -> Vec<Value> {
+    let (whole_x, has_half_x) = split_half(grid.columns);
+    let (whole_y, has_half_y) = split_half(grid.rows);
+    let clearance = Dim::length(-grid.xy_clearance);
+    let (w, l) = (&grid.cell_width, &grid.cell_length);
+    let mut bodies = vec![];
+    if whole_x > 0 && whole_y > 0 {
+        let foot = single_foot(plan, &grid.scope, "Foot", &clearance, &clearance, w, l);
+        bodies.extend(pattern(plan, &grid.scope, "Foot pattern", foot, (whole_x, whole_y), (w, l)));
+    }
+    let half_width = w / 2.0;
+    let half_length = l / 2.0;
+    let half_x = &clearance + &(w * whole_x as f64);
+    let half_y = &clearance + &(l * whole_y as f64);
+    let halves = [
+        (has_half_x, "Foot half width", &half_width, l, &half_x, &clearance, (1, whole_y)),
+        (has_half_y, "Foot half length", w, &half_length, &clearance, &half_y, (whole_x, 1)),
+        (has_half_x && has_half_y, "Foot half corner", &half_width, &half_length, &half_x, &half_y, (1, 1)),
+    ];
+    for (has_half, name, width, length, x, y, counts) in halves {
+        if !has_half || counts.0 * counts.1 == 0 {
+            continue;
+        }
+        let foot = single_foot(plan, &grid.scope, name, x, y, width, length);
+        bodies.extend(pattern(plan, &grid.scope, &format!("{name} pattern"), foot, counts, (w, l)));
+    }
+    bodies
+}
+
+/// Cuts everything outside the rounded rectangle from (0, 0) to (`size_x`, `size_y`) from the
+/// targets, through their full height (port of `cutOutsideRoundedRectangle`).
+pub fn cut_outside_rounded_rectangle(plan: &mut Plan, scope: &str, name: &str, size_x: &Dim, size_y: &Dim, radius: f64, targets: Vec<Value>) {
+    let sketch = format!("{scope} {name} sketch");
+    plan.push(format!("{name} sketch"), "sketch.create", json!({"plane": "XY", "name": sketch}));
+    plan.push(
+        format!("{name} outline"),
+        "sketch.rectangle.rounded",
+        json!({"p0": ["0 mm", "0 mm"], "p1": [size_x.length_expr(), size_y.length_expr()], "radius": format!("{} mm", format_number(radius))}),
+    );
+    // A frame as far again past the outline on every side, so it stays clear of it when the
+    // parameters grow the bin. The region between the frame and the outline is cut.
+    let margin = Dim::length(size_x.value.max(size_y.value));
+    let low = Dim::length(-margin.value);
+    plan.push(
+        format!("{name} frame"),
+        "sketch.rectangle.two_point",
+        json!({"p0": [low.length_expr(), low.length_expr()], "p1": [(size_x + &margin).length_expr(), (size_y + &margin).length_expr()]}),
+    );
+    plan.push(format!("{name} sketch finish"), "sketch.finish", json!({}));
+    plan.push(
+        name,
+        "solid.extrude",
+        json!({
+            "sketch": sketch, "profiles": [{"point": [-margin.value / 2.0, size_y.value / 2.0]}],
+            "distance": "1000 mm", "direction": "symmetric", "operation": "cut", "targets": flatten_targets(targets), "name": format!("{scope} {name}"),
+        }),
+    );
+}
+
+/// A targets list made of body references; a reference to a pattern's body list is marked so the
+/// executor splices it in (see `exec::substitute`).
+pub fn flatten_targets(targets: Vec<Value>) -> Value {
+    Value::Array(targets.into_iter().map(|t| if t.get("pointer").and_then(Value::as_str) == Some("/bodies") { json!({"$splice": t}) } else { t }).collect())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn grid(columns: f64, rows: f64) -> FootGrid {
+        FootGrid {
+            scope: "gfBin1".into(),
+            cell_width: Dim::parameter("W", 42.0),
+            cell_length: Dim::parameter("L", 42.0),
+            xy_clearance: 0.25,
+            columns,
+            rows,
+        }
+    }
+
+    #[test]
+    fn one_foot_is_a_sketch_and_three_extrudes() {
+        let mut plan = Plan::default();
+        let bodies = foot_grid(&mut plan, &grid(1.0, 1.0));
+        assert_eq!(bodies.len(), 1);
+        assert_eq!(
+            plan.commands(),
+            ["sketch.create", "sketch.rectangle.rounded", "sketch.finish", "solid.extrude", "solid.extrude", "solid.extrude"]
+        );
+        let rect = &plan.steps[1].args;
+        assert_eq!(rect["p0"], json!(["-0.25 mm", "-0.25 mm"]));
+        assert_eq!(rect["p1"], json!(["-0.25 mm + W", "-0.25 mm + L"]));
+        assert_eq!(rect["radius"], "4 mm");
+        assert_eq!(plan.steps[0].args["name"], "gfBin1 Foot sketch");
+        assert_eq!(plan.steps[3].args["name"], "gfBin1 Foot top section");
+        assert_eq!(plan.steps[3].args["body_name"], "Foot");
+        assert_eq!(plan.steps[3].args["taper"], "-45 deg");
+        assert_eq!(plan.steps[3].args["distance"], "2.4 mm");
+        assert_eq!(plan.steps[4].args["face"], json!([20.75, 20.75, -2.4]));
+        assert_eq!(plan.steps[5].args["face"], json!([20.75, 20.75, -4.2]));
+    }
+
+    #[test]
+    fn whole_feet_are_patterned() {
+        let mut plan = Plan::default();
+        let bodies = foot_grid(&mut plan, &grid(2.0, 3.0));
+        assert_eq!(plan.commands().last(), Some(&"solid.pattern.rectangular"));
+        let p = &plan.steps.last().unwrap().args;
+        assert_eq!((p["count1"].clone(), p["count2"].clone()), (json!(2), json!(3)));
+        assert_eq!(p["spacing1"], "W");
+        assert_eq!(bodies, vec![reply_ref("Foot pattern", "/bodies")]);
+    }
+
+    #[test]
+    fn a_half_column_adds_a_row_of_half_feet() {
+        let mut plan = Plan::default();
+        let bodies = foot_grid(&mut plan, &grid(1.5, 2.0));
+        assert_eq!(bodies.len(), 2);
+        let rects: Vec<&Value> = plan.steps.iter().filter(|s| s.command == "sketch.rectangle.rounded").map(|s| &s.args).collect();
+        assert_eq!(rects[1]["p0"], json!(["-0.25 mm + (W * 1)", "-0.25 mm"]));
+        assert_eq!(rects[1]["p1"], json!(["(-0.25 mm + (W * 1)) + (W / 2)", "-0.25 mm + L"]));
+        let last = &plan.steps.last().unwrap();
+        assert_eq!(last.name, "Foot half width pattern");
+        assert_eq!((last.args["count1"].clone(), last.args["count2"].clone()), (json!(1), json!(2)));
+    }
+
+    #[test]
+    fn half_both_ways_adds_a_corner_foot() {
+        let mut plan = Plan::default();
+        let bodies = foot_grid(&mut plan, &grid(1.5, 1.5));
+        assert_eq!(bodies.len(), 4);
+        assert!(plan.steps.iter().any(|s| s.name == "Foot half corner top section"));
+        assert!(!plan.commands().contains(&"solid.pattern.rectangular"));
+    }
+
+    #[test]
+    fn a_half_only_bin_has_one_half_foot() {
+        let mut plan = Plan::default();
+        let bodies = foot_grid(&mut plan, &grid(0.5, 1.0));
+        assert_eq!(bodies.len(), 1);
+        assert!(plan.steps[0].name.starts_with("Foot half width"));
+    }
+
+    #[test]
+    fn the_trim_cuts_the_ring_between_frame_and_outline() {
+        let mut plan = Plan::default();
+        let size_x = Dim::parameter("W", 42.0) * 2.0 - Dim::length(0.5);
+        let size_y = Dim::parameter("L", 42.0) * 1.0 - Dim::length(0.5);
+        cut_outside_rounded_rectangle(&mut plan, "gfBin1", "Outer clearance trim", &size_x, &size_y, 3.75, vec![reply_ref("Foot pattern", "/bodies")]);
+        let cut = &plan.steps.last().unwrap().args;
+        assert_eq!(cut["profiles"], json!([{"point": [-41.75, 20.75]}]));
+        assert_eq!(cut["targets"], json!([{"$splice": reply_ref("Foot pattern", "/bodies")}]));
+        assert_eq!(plan.steps[1].args["radius"], "3.75 mm");
+        assert_eq!(plan.steps[2].args["p0"], json!(["-83.5 mm", "-83.5 mm"]));
+    }
+}

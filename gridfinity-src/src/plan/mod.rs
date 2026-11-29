@@ -4,6 +4,8 @@
 pub mod bin;
 pub mod consts;
 pub mod dim;
+pub mod foot;
+pub mod grid;
 pub mod input;
 pub mod params;
 

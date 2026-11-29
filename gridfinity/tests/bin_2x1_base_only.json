@@ -1,0 +1,16 @@
+{
+  "description": "2x1 bin base alone, no body. Hand-written: the Fusion fingerprint lists the first foot twice, a Fusion artifact, so this case expects the two real feet. Values from FusionGridfinityGenerator tests/e2e/snapshots/bin_2x1_base_only.",
+  "entry": "bin",
+  "params": {"binWidth": 2, "binLength": 1, "binHeight": 3, "generateBody": false},
+  "expect": {
+    "reply": {"result": {"prefix": "gfBin1"}},
+    "model": {
+      "body_count": 2,
+      "bodies": [
+        {"volume_mm3": 7293.510703, "area_mm2": 3922.549068, "bbox": {"min": [0.0, 0.0, -5.0], "max": [41.75, 41.5, 0.0]}},
+        {"volume_mm3": 7293.510703, "area_mm2": 3922.549068, "bbox": {"min": [41.75, 0.0, -5.0], "max": [83.5, 41.5, 0.0]}}
+      ]
+    },
+    "tolerance": 1e-5
+  }
+}

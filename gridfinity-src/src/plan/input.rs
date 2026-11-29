@@ -17,6 +17,9 @@ pub struct BinInput {
     pub bin_length: f64,
     /// In height units, without the base.
     pub bin_height: f64,
+    pub is_half_grid: bool,
+    pub generate_base: bool,
+    pub generate_body: bool,
 }
 
 impl Default for BinInput {
@@ -29,6 +32,9 @@ impl Default for BinInput {
             bin_width: 2.0,
             bin_length: 3.0,
             bin_height: 5.0,
+            is_half_grid: false,
+            generate_base: true,
+            generate_body: true,
         }
     }
 }
@@ -39,6 +45,13 @@ struct Reader<'a> {
 }
 
 impl Reader<'_> {
+    fn boolean(&self, key: &str, default: bool) -> Result<bool, PlanError> {
+        match self.params.get(key) {
+            None | Some(Value::Null) => Ok(default),
+            Some(v) => v.as_bool().ok_or_else(|| PlanError::invalid(key, format!("must be true or false, got {v}"))),
+        }
+    }
+
     fn number(&self, key: &str, default: f64) -> Result<f64, PlanError> {
         match self.params.get(key) {
             None | Some(Value::Null) => Ok(default),
@@ -81,7 +94,13 @@ impl BinInput {
             bin_width: half_steps("binWidth", r.number("binWidth", d.bin_width)?)?,
             bin_length: half_steps("binLength", r.number("binLength", d.bin_length)?)?,
             bin_height: at_least("binHeight", r.number("binHeight", d.bin_height)?, 0.0)?,
+            is_half_grid: r.boolean("isHalfGrid", d.is_half_grid)?,
+            generate_base: r.boolean("generateBase", d.generate_base)?,
+            generate_body: r.boolean("generateBody", d.generate_body)?,
         };
+        if !input.generate_base && !input.generate_body {
+            return Err(PlanError::invalid("generateBody", "a bin needs its base, its body or both"));
+        }
         if input.xy_clearance * 2.0 >= input.base_width.min(input.base_length) {
             return Err(PlanError::invalid("xyClearance", "leaves no room for the bin"));
         }
@@ -137,6 +156,18 @@ mod tests {
     #[test]
     fn non_numbers_are_refused() {
         assert_eq!(field_of(BinInput::parse(&json!({"heightUnit": "7"})).unwrap_err()), "heightUnit");
+    }
+
+    #[test]
+    fn a_bin_needs_base_or_body() {
+        let err = BinInput::parse(&json!({"generateBase": false, "generateBody": false})).unwrap_err();
+        assert_eq!(field_of(err), "generateBody");
+        assert!(!BinInput::parse(&json!({"generateBody": false})).unwrap().generate_body);
+    }
+
+    #[test]
+    fn booleans_must_be_booleans() {
+        assert_eq!(field_of(BinInput::parse(&json!({"isHalfGrid": 1})).unwrap_err()), "isHalfGrid");
     }
 
     #[test]

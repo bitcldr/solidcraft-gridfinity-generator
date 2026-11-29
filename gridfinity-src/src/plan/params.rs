@@ -88,24 +88,27 @@ impl ParameterSet {
     }
 }
 
-/// The dims a bin is built from.
+/// The dims a bin is built from. A bin without a body has no height parameters, as in Fusion.
 pub struct BinDims {
     pub base_width: Dim,
     pub base_length: Dim,
-    pub height_u: Dim,
-    pub height_unit: Dim,
+    pub height_u: Option<Dim>,
+    pub height_unit: Option<Dim>,
 }
 
 /// A bin's parameters, in the Fusion order: base width, base length, height, height unit.
-pub fn bin_parameters(prefix: &str, base_width: f64, base_length: f64, bin_height: f64, height_unit: f64) -> (ParameterSet, BinDims) {
+pub fn bin_parameters(prefix: &str, base_width: f64, base_length: f64, height: Option<(f64, f64)>) -> (ParameterSet, BinDims) {
     let mut set = ParameterSet::new(prefix);
-    let dims = BinDims {
-        base_width: set.add("baseWidth", base_width, Unit::Length, "Gridfinity bin base width unit"),
-        base_length: set.add("baseLength", base_length, Unit::Length, "Gridfinity bin base length unit"),
-        height_u: set.add("heightU", bin_height, Unit::Unitless, "Gridfinity bin height, in height units"),
-        height_unit: set.add("heightUnit", height_unit, Unit::Length, "Gridfinity bin height unit"),
+    let base_width = set.add("baseWidth", base_width, Unit::Length, "Gridfinity bin base width unit");
+    let base_length = set.add("baseLength", base_length, Unit::Length, "Gridfinity bin base length unit");
+    let (height_u, height_unit) = match height {
+        Some((bin_height, height_unit)) => (
+            Some(set.add("heightU", bin_height, Unit::Unitless, "Gridfinity bin height, in height units")),
+            Some(set.add("heightUnit", height_unit, Unit::Length, "Gridfinity bin height unit")),
+        ),
+        None => (None, None),
     };
-    (set, dims)
+    (set, BinDims { base_width, base_length, height_u, height_unit })
 }
 
 /// Paddings per side: left, top, right, bottom.
@@ -190,10 +193,10 @@ mod tests {
 
     #[test]
     fn bin_parameters_in_fusion_order() {
-        let (set, dims) = bin_parameters("gfBin1", 42.0, 42.0, 3.0, 7.0);
+        let (set, dims) = bin_parameters("gfBin1", 42.0, 42.0, Some((3.0, 7.0)));
         let listed: Vec<&str> = set.parameters.iter().map(|p| p.name.as_str()).collect();
         assert_eq!(listed, ["gfBin1_baseWidth", "gfBin1_baseLength", "gfBin1_heightU", "gfBin1_heightUnit"]);
-        assert_eq!(dims.height_u.expression, "gfBin1_heightU");
+        assert_eq!(dims.height_u.unwrap().expression, "gfBin1_heightU");
         assert!(dims.base_width.is_expression);
         let mut plan = super::super::Plan::default();
         set.add_to(&mut plan);
@@ -201,6 +204,13 @@ mod tests {
         assert_eq!(plan.steps[0].args, json!({"name": "gfBin1_baseWidth", "expression": "42 mm", "unit": "mm", "comment": "Gridfinity bin base width unit"}));
         assert_eq!(plan.steps[2].args["expression"], "3");
         assert_eq!(plan.steps[2].args["unit"], "");
+    }
+
+    #[test]
+    fn a_bin_without_body_has_no_height_parameters() {
+        let (set, dims) = bin_parameters("gfBin1", 42.0, 42.0, None);
+        assert_eq!(set.parameters.len(), 2);
+        assert!(dims.height_u.is_none());
     }
 
     #[test]

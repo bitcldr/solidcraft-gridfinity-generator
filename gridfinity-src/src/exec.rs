@@ -66,7 +66,21 @@ fn substitute(value: &Value, replies: &HashMap<String, Value>) -> Result<Value, 
                 .collect::<Result<_, String>>()
                 .map(Value::Object)
         }
-        Value::Array(items) => items.iter().map(|v| substitute(v, replies)).collect::<Result<_, _>>().map(Value::Array),
+        Value::Array(items) => {
+            let mut out = Vec::with_capacity(items.len());
+            for item in items {
+                // `{"$splice": ref}` puts the items of the list the reference names in its place.
+                if let Some(inner) = item.get("$splice") {
+                    match substitute(inner, replies)? {
+                        Value::Array(list) => out.extend(list),
+                        other => return Err(format!("`$splice` needs a list, got {other}")),
+                    }
+                } else {
+                    out.push(substitute(item, replies)?);
+                }
+            }
+            Ok(Value::Array(out))
+        }
         other => Ok(other.clone()),
     }
 }
@@ -100,6 +114,16 @@ mod tests {
         assert_eq!(outcome.commands, 2);
         assert_eq!(fake.calls[1].1, json!({"sketch": 3, "distance": "5 mm"}));
         assert_eq!(outcome.replies["sketch"], json!({"sketch": 3}));
+    }
+
+    #[test]
+    fn splices_lists_from_earlier_replies() {
+        let mut plan = Plan::default();
+        plan.push("pattern", "solid.pattern.rectangular", json!({}));
+        plan.push("cut", "solid.extrude", json!({"targets": [{"$splice": reply_ref("pattern", "/bodies")}, "Other"]}));
+        let mut fake = Fake { calls: vec![], replies: vec![Ok(r#"{"bodies": ["Foot", "Foot (2)"]}"#.into()), Ok("{}".into())] };
+        execute(&plan, &mut fake).unwrap();
+        assert_eq!(fake.calls[1].1, json!({"targets": ["Foot", "Foot (2)", "Other"]}));
     }
 
     #[test]
