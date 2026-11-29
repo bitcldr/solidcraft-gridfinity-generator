@@ -174,6 +174,11 @@ def plugin_settings(settings, generator="bin"):
             item = f"{p['x']},{p['y']},{p['width']},{p['length']}"
             if p.get("depth") is not None:
                 item += f",{p['depth']:g}"
+            icon = p.get("icon") or "Default"
+            if p.get("label") or icon != "Default":
+                item += f": {p.get('label', '')}"
+            if icon != "Default":
+                item += f": {icon}"
             items.append(item)
         params["compartmentPockets"] = "; ".join(items)
     return params

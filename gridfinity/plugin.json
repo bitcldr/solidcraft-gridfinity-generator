@@ -389,7 +389,7 @@
             "compartmentPockets": {
               "type": "string",
               "title": "Merged compartments",
-              "description": "Pockets that merge grid cells, separated by ';': x,y,width,length in cells, and an optional depth in mm from the top. Example: 0,0,2,1; 2,0,1,2,10",
+              "description": "Compartments that merge grid cells, separated by ';': x,y,width,length in cells, an optional depth in mm from the top, then an optional label and icon after a colon each. Example: 0,0,2,1: M3 screws: Hex nut; 2,0,1,2,10",
               "default": "",
               "maxLength": 2000,
               "x-solidcraft-enabled-when": {

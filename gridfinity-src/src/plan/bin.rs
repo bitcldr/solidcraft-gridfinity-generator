@@ -3,7 +3,6 @@
 use super::body::{BodyInput, CavityInput, body_block, body_top_height, cavity, cavity_corner_radius};
 use super::input::BinType;
 use super::tab::{TabCavity, TabOpenings, TabShape, hollow_cuts, tab_body};
-use super::icons::icon;
 use super::label::{LabelInput, label, outline_labels};
 use super::input::LabelStyle;
 use super::compartments::{Pocket, is_uniform, normalize};
@@ -202,11 +201,12 @@ fn label_parameter_name(index: usize, single: bool) -> String {
 
 /// The label text parameters of a hollow bin with a tab: names and texts. None for a blank text.
 fn label_parameters(input: &BinInput) -> Vec<(String, String)> {
-    if !input.has_tab || input.bin_type != BinType::Hollow || input.label_text.trim().is_empty() || !input.generate_body {
+    if !input.has_tab || input.bin_type != BinType::Hollow || !input.generate_body {
         return vec![];
     }
-    let count = normalize(&input.compartment_pockets, input.compartments_x, input.compartments_y).len();
-    (0..count).map(|i| (label_parameter_name(i, count == 1), input.label_text.clone())).collect()
+    let labels = input.compartment_labels();
+    let single = labels.len() == 1;
+    labels.into_iter().enumerate().filter(|(_, (text, _))| !text.trim().is_empty()).map(|(i, (text, _))| (label_parameter_name(i, single), text)).collect()
 }
 
 /// The cavity of a shaped hollow bin (`createShapeCavity`): the outline moved in by the clearance
@@ -375,17 +375,20 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         }
         // Every compartment gets its own label, also where the tabs come from a pattern.
         if input.has_tab && input.bin_type == BinType::Hollow {
-            let icon = icon(&input.label_icon);
+            let compartment_labels = input.compartment_labels();
             let label_top = &top - &Dim::length(input.tab_top_clearance());
             let single = spots.len() == 1;
-            let names: Vec<(String, Option<String>)> = (0..spots.len())
-                .map(|i| {
+            let names: Vec<(String, Option<String>, Option<&'static super::icons::Icon>)> = compartment_labels
+                .iter()
+                .enumerate()
+                .map(|(i, (text, icon))| {
                     let name = if single { "Label".to_string() } else { format!("Compartment {} label", i + 1) };
-                    (name, (!input.label_text.trim().is_empty()).then(|| format!("{prefix}_{}", label_parameter_name(i, single))))
+                    (name, (!text.trim().is_empty()).then(|| format!("{prefix}_{}", label_parameter_name(i, single))), *icon)
                 })
                 .collect();
             let mut inputs = vec![];
-            for ((min_x, max_x, back_y), (name, parameter)) in spots.iter().zip(&names) {
+            for ((min_x, max_x, back_y), (name, parameter, icon)) in spots.iter().zip(&names) {
+                let icon = *icon;
                 if parameter.is_none() && icon.is_none() {
                     continue;
                 }

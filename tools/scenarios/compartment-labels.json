@@ -1,0 +1,55 @@
+{
+  "description": "Compartments with labels of their own: the middle one has its own text and icon, the last has no icon; each label with text gets its own text parameter, the others the bin's text",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 3,
+        "binLength": 1,
+        "binHeight": 3,
+        "compartmentsX": 3,
+        "hasTab": true,
+        "labelText": "All",
+        "labelIcon": "Washer",
+        "compartmentPockets": "1,0,1,1: Screws: Hex nut; 2,0,1,1:: None"
+      }
+    },
+    {
+      "command": "parameters.list",
+      "params": {
+        "filter": "user"
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 2,
+      "pointer": "/body_count",
+      "equals": 1
+    },
+    {
+      "step": 1,
+      "pointer": "/count",
+      "equals": 7
+    },
+    {
+      "step": 1,
+      "pointer": "/parameters/4/name",
+      "equals": "gfBin1_label1"
+    },
+    {
+      "step": 1,
+      "pointer": "/parameters/5/name",
+      "equals": "gfBin1_label2"
+    },
+    {
+      "step": 1,
+      "pointer": "/parameters/6/name",
+      "equals": "gfBin1_label3"
+    }
+  ]
+}

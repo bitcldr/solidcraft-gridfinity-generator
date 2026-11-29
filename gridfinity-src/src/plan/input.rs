@@ -124,6 +124,19 @@ impl BinInput {
         BinInput::parse(&params)
     }
 
+    /// Each compartment's label text and icon, in compartment order: its own, or the bin's where it
+    /// has none.
+    pub fn compartment_labels(&self) -> Vec<(String, Option<&'static super::icons::Icon>)> {
+        super::compartments::normalize(&self.compartment_pockets, self.compartments_x, self.compartments_y)
+            .into_iter()
+            .map(|p| {
+                let text = if p.label.trim().is_empty() { self.label_text.clone() } else { p.label.clone() };
+                let icon = super::icons::icon(p.icon.as_deref().unwrap_or(&self.label_icon));
+                (text, icon)
+            })
+            .collect()
+    }
+
     /// Feet along X and Y, a half foot counting as one: the grid a shape is drawn on.
     pub fn feet_grid_size(&self) -> (i64, i64) {
         let per_unit = super::grid::feet_per_unit(self.is_half_grid) as f64;
@@ -528,6 +541,13 @@ mod tests {
         assert!(!input.has_custom_shape);
         // Other errors still fail the preview.
         assert_eq!(field_of(BinInput::parse_for_preview(&json!({"binWidth": 0.3})).unwrap_err()), "binWidth");
+    }
+
+    #[test]
+    fn compartments_take_their_own_label_or_the_bins() {
+        let input = BinInput::parse(&json!({"compartmentsX": 3, "compartmentsY": 1, "labelText": "All", "labelIcon": "Washer", "compartmentPockets": "1,0,1,1: Screws: Hex nut; 2,0,1,1:: None"})).unwrap();
+        let labels: Vec<(String, Option<&str>)> = input.compartment_labels().into_iter().map(|(t, i)| (t, i.map(|i| i.name))).collect();
+        assert_eq!(labels, [("All".to_string(), Some("Washer")), ("Screws".to_string(), Some("Hex nut")), ("All".to_string(), None)]);
     }
 
     #[test]

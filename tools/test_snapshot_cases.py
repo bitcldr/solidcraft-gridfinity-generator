@@ -34,6 +34,11 @@ class PluginSettings(unittest.TestCase):
         params = sc.plugin_settings({"binWidth": 3, "showCompartmentsLayout": True, "compartmentPockets": pockets})
         self.assertEqual(params, {"binWidth": 3, "compartmentPockets": "0,0,2,1; 2,0,1,2,10"})
 
+    def test_a_pocket_label_and_icon_follow_a_colon_each(self):
+        pockets = [{"x": 0, "y": 0, "width": 1, "length": 1, "label": "Screws", "icon": "Hex nut"}, {"x": 1, "y": 0, "width": 1, "length": 1, "label": "", "icon": "None"}, {"x": 2, "y": 0, "width": 1, "length": 1, "label": "Nuts", "icon": "Default"}]
+        params = sc.plugin_settings({"showCompartmentsLayout": True, "compartmentPockets": pockets})
+        self.assertEqual(params["compartmentPockets"], "0,0,1,1: Screws: Hex nut; 1,0,1,1: : None; 2,0,1,1: Nuts")
+
     def test_a_hidden_layout_is_dropped(self):
         params = sc.plugin_settings({"showCompartmentsLayout": False, "compartmentPockets": [{"x": 0, "y": 0, "width": 2, "length": 1}]})
         self.assertEqual(params, {})
