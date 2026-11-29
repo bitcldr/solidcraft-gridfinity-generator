@@ -142,6 +142,17 @@ fn place_text(args: &Value) -> Result<Value, String> {
         // In the middle of the label.
         [min_x + content_w / 2.0 - (x0 + x1) / 2.0 * scale, min_y + content_h / 2.0 - (y0 + y1) / 2.0 * scale]
     };
+    // Relative to the tab's corner expressions, so the text follows the parameters.
+    let relative = |value: f64, expr: &Value, at: f64| -> Value {
+        match expr.as_str() {
+            Some(e) if !e.is_empty() => json!(format!("({e}) + ({} mm)", super::dim::format_number(value - at))),
+            _ => json!(value),
+        }
+    };
+    let at = [
+        relative(at[0], &args["layout"]["x_expr"], f("x_value")),
+        relative(at[1], &args["layout"]["y_expr"], f("y_value")),
+    ];
     Ok(json!({"link": link, "height": height0 * scale, "at": at}))
 }
 
@@ -164,6 +175,8 @@ fn draw_text(plan: &mut Plan, input: &LabelInput, parameter: &str, sketch: &str,
                 "drawn_height": lay.content_height, "content_width": lay.content_width, "content_height": lay.content_height,
                 "content_min_x": lay.content_min_x, "content_min_y": lay.content_min_y,
                 "icon_width": icon_width, "gap": gap, "icon_min_y": lay.icon_min_y, "has_icon": input.icon.is_some(),
+                "x_expr": input.min_x.length_expr(), "x_value": input.min_x.value,
+                "y_expr": input.back_y.length_expr(), "y_value": input.back_y.value,
             },
         }),
         place_text,
@@ -176,11 +189,17 @@ fn draw_icon(plan: &mut Plan, input: &LabelInput, icon: &Icon, lay: &Layout) {
     let name = input.name;
     let b = icon.bounds();
     let s = lay.icon_size / (b[3] - b[1]);
-    let to_sketch = |p: [f64; 2]| [lay.content_min_x + (p[0] - b[0]) * s, lay.icon_min_y + (b[3] - p[1]) * s];
+    // Relative to the tab's corner expressions, so the icon follows the parameters.
+    let (x_expr, y_expr) = (input.min_x.length_expr(), input.back_y.length_expr());
+    let (x0, y0) = (input.min_x.value, input.back_y.value);
+    let to_sketch = |p: [f64; 2]| {
+        let (x, y) = (lay.content_min_x + (p[0] - b[0]) * s, lay.icon_min_y + (b[3] - p[1]) * s);
+        [format!("({x_expr}) + ({} mm)", format_number(x - x0)), format!("({y_expr}) + ({} mm)", format_number(y - y0))]
+    };
     for (i, shape) in icon.shapes().iter().enumerate() {
         match shape {
             Shape::Polygon(points) => {
-                let points: Vec<[f64; 2]> = points.iter().map(|p| to_sketch(*p)).collect();
+                let points: Vec<[String; 2]> = points.iter().map(|p| to_sketch(*p)).collect();
                 plan.push(format!("{name} icon loop {}", i + 1), "sketch.line", json!({"points": points, "closed": true, "infer": false}));
             }
             Shape::Circle { center, radius } => {
@@ -216,7 +235,8 @@ pub fn outline_labels(plan: &mut Plan, scope: &str, inputs: &[LabelInput], body:
     let mut sketches = vec![];
     if inputs.iter().any(|i| i.text_parameter.is_some()) {
         let sketch = format!("{scope} Labels text sketch");
-        plan.push("labels text sketch", "sketch.create", json!({"plane": "XY", "offset": format!("{} mm", format_number(z)), "name": sketch}));
+        // At the tab top's expression, so the sketch follows the height parameters.
+        plan.push("labels text sketch", "sketch.create", json!({"plane": "XY", "offset": first.top.length_expr(), "name": sketch}));
         for input in inputs {
             if let Some(parameter) = input.text_parameter {
                 let (lay, icon_width, gap) = label_layout(input);
@@ -228,7 +248,7 @@ pub fn outline_labels(plan: &mut Plan, scope: &str, inputs: &[LabelInput], body:
     }
     if inputs.iter().any(|i| i.icon.is_some()) {
         let sketch = format!("{scope} Labels icon sketch");
-        plan.push("labels icon sketch", "sketch.create", json!({"plane": "XY", "offset": format!("{} mm", format_number(z)), "name": sketch}));
+        plan.push("labels icon sketch", "sketch.create", json!({"plane": "XY", "offset": first.top.length_expr(), "name": sketch}));
         for input in inputs {
             if let Some(icon) = input.icon {
                 let (lay, _, _) = label_layout(input);
@@ -377,6 +397,11 @@ mod tests {
         assert!((out["height"].as_f64().unwrap() - 11.0 * 0.79).abs() < 1e-9);
         let at = out["at"].as_array().unwrap();
         assert!((at[0].as_f64().unwrap() - (3.0 + 77.5 / 2.0 - 11.0 * 0.79)).abs() < 1e-9);
+        let mut with_expr = args.clone();
+        with_expr["layout"]["x_expr"] = json!("W");
+        with_expr["layout"]["x_value"] = json!(1.0);
+        let out = place_text(&with_expr).unwrap();
+        assert!(out["at"][0].as_str().unwrap().starts_with("(W) + ("));
     }
 
     #[test]
