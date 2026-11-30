@@ -22,8 +22,8 @@ description = "Unit tests"
 run = "cargo test --manifest-path gridfinity-src/Cargo.toml"
 
 [tasks.generator]
-description = "Case generator and GIF script tests"
-run = "python3 -m unittest tools/test_snapshot_cases.py tools/test_make_gifs.py"
+description = "Case generator, GIF script and settings panel tests"
+run = "python3 -m unittest tools/test_snapshot_cases.py tools/test_make_gifs.py tools/test_settings_panel.py"
 
 [tasks.cases]
 description = "Every plugin case on the real host (about 6 minutes)"

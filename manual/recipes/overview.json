@@ -45,5 +45,6 @@
       }
     }
   ],
-  "grid": false
+  "grid": false,
+  "panel": false
 }

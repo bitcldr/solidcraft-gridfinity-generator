@@ -20,9 +20,15 @@ ffmpeg. Steps have the format of the scenarios (see tools/scenario.py): {"plugin
       "zoom": 1.0,              # below 1 shows more around the part, default 1
       "yaw": 0.0, "pitch": 0.0, # radians added to the iso view, default 0
       "grid": true,             # the ground grid; a turntable is far smaller without it
-      "bodies": {"Bin label": "color=#e4572e"}  # how a body is drawn where the design has it, as
+      "bodies": {"Bin label": "color=#e4572e"}, # how a body is drawn where the design has it, as
                                                 # snapshot --body takes it (turntable and variants)
+      "panel": true,            # the settings panel right of the model, default true
+      "panel_width": 340        # its width in pixels, default 340
     }
+
+The settings panel lists the fields each plugin step sets, under the dialog's sections, with the
+values as the dialog shows them (see tools/settings_panel.py). In variants, it marks the fields
+that changed since the variant before.
 
 A plugin step gets the schema default of every field it leaves out. Without that, SolidCraft
 fills them with the values of the run before (the remembered dialog values), and a recipe's
@@ -49,6 +55,7 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
+import settings_panel  # noqa: E402
 from scenario import CLI, approval, script_for  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
@@ -56,6 +63,7 @@ PLUGIN = ROOT / "gridfinity" / "plugin.json"
 RECIPES = ROOT / "manual" / "recipes"
 IMAGES = ROOT / "manual" / "images"
 CAPTION_FONT = "Arial:bold"
+PANEL_FONT = "Arial"
 
 
 def font_file(name):
@@ -81,6 +89,7 @@ def schema_defaults():
 
 
 DEFAULTS = schema_defaults()
+FIELDS = settings_panel.schema_fields(json.loads(PLUGIN.read_text()))
 
 
 def with_defaults(steps):
@@ -206,9 +215,38 @@ class Recipe:
         frames = [self.caption(f, v["caption"]) if v.get("caption") else f for f, v in zip(self.render(shots), variants)]
         return [(f, self.data.get("hold", 1.5)) for f in frames]
 
+    def panel(self, steps, previous, name):
+        """The settings panel of these steps as a PNG, as tall as the frames."""
+        width = self.data.get("panel_width", 340)
+        fonts = font_file(PANEL_FONT), font_file(f"{PANEL_FONT}:bold")
+        text, used = settings_panel.draw(settings_panel.blocks(FIELDS, steps, previous), width, self.height, *fonts)
+        if used > self.height:
+            raise RuntimeError(f"{self.name}: the settings take {used} pixels of {self.height}: make the recipe's size taller or its panel wider")
+        source = self.tmp / f"{name}.mvg"
+        source.write_text(text)
+        out = self.tmp / f"{name}.png"
+        subprocess.run(["magick", "-size", f"{width}x{self.height}", "xc:white", "-draw", f"@{source}", out], check=True)
+        return out
+
+    def with_panels(self, frames):
+        """Each frame with its settings panel to the right."""
+        if self.data["kind"] == "variants":
+            variants = self.data["variants"]
+            panels = [self.panel(v["steps"], variants[i - 1]["steps"] if i else None, f"panel-{i}") for i, v in enumerate(variants)]
+        else:
+            panels = [self.panel(self.data["steps"], None, "panel")] * len(frames)
+        out = []
+        for i, ((frame, seconds), panel) in enumerate(zip(frames, panels)):
+            joined = self.tmp / f"panelled-{i:04}.png"
+            subprocess.run(["magick", frame, panel, "+append", joined], check=True)
+            out.append((joined, seconds))
+        return out
+
     def make(self):
         kind = self.data["kind"]
         frames = {"build": self.build, "turntable": self.turntable, "variants": self.variants}[kind]()
+        if self.data.get("panel", True):
+            frames = self.with_panels(frames)
         return gif(frames, IMAGES / f"{self.name}.gif", self.tmp, palette_each_frame=kind == "variants")
 
 
