@@ -10,7 +10,8 @@ mod component {
     use crate::exec::{Runner, execute};
     use crate::plan::{Plan, PlanError, baseplate::{BaseplateInput, plan_baseplate}, bin::plan_bin, input::BinInput, params::names_from_list, placement::{Kind, extents, owned_names}};
     use crate::parts::{self, Part, REPLACE};
-    use craft::plugin::{commands, forms, user_storage};
+    use crate::plan::budget::{self, JOB_CALLS, RUN_CALLS};
+    use craft::plugin::{commands, control, forms, user_storage};
     use craft::plugin::types::{CommandFailure, FieldFailure, PluginError};
     use exports::craft::plugin::entry::Guest;
     use serde_json::{Value, json};
@@ -20,6 +21,8 @@ mod component {
     #[derive(Default)]
     struct Host {
         passthrough: Option<PluginError>,
+        /// A long job reports each step as its progress.
+        job: bool,
     }
 
     impl Runner for Host {
@@ -33,7 +36,30 @@ mod component {
                 }
             })
         }
+
+        fn starting(&mut self, index: usize, total: usize, name: &str) {
+            if self.job {
+                control::progress(index as f32 / total.max(1) as f32, name);
+            }
+        }
     }
+
+    /// The entry a long job shares its code, its remembered values and its parts with.
+    fn kind(entry: &str) -> &str {
+        match entry {
+            "large-baseplate" => "baseplate",
+            other => other,
+        }
+    }
+
+    /// The host calls one run of `entry` may make.
+    fn calls_allowed(entry: &str) -> usize {
+        if entry == "large-baseplate" { JOB_CALLS } else { RUN_CALLS }
+    }
+
+    /// Commands a kept run makes after its plan: the record of the part, the preview check and
+    /// the remembered values.
+    const AFTER_PLAN: usize = 3;
 
     /// The names of the design's parameters.
     fn parameter_names() -> Result<Vec<String>, PluginError> {
@@ -67,8 +93,8 @@ mod component {
     }
 
     /// Runs the plan; `queries` is the number of commands run before it, for the count.
-    fn run_plan(plan: &Plan, queries: usize) -> Result<Made, PluginError> {
-        let mut host = Host::default();
+    fn run_plan(plan: &Plan, queries: usize, job: bool) -> Result<Made, PluginError> {
+        let mut host = Host { job, ..Host::default() };
         let outcome = execute(plan, &mut host).map_err(|e| host.passthrough.take().unwrap_or_else(|| to_error(e)))?;
         let id = |step: &str, key: &str| outcome.replies.get(step).and_then(|r| r[key].as_u64());
         Ok(Made { commands: outcome.commands + queries, component: id("component", "component"), folder: id("folder", "group") })
@@ -84,7 +110,7 @@ mod component {
         let Some(prefix) = params.get(REPLACE).and_then(Value::as_str).filter(|p| !p.is_empty()) else { return Ok(None) };
         let storage = query("storage.get", json!({}))?;
         match parts::find(&storage, prefix) {
-            Some(part) if part.entry == entry => Ok(Some(part)),
+            Some(part) if kind(&part.entry) == kind(entry) => Ok(Some(part)),
             _ => Err(to_error(PlanError::invalid(REPLACE, format!("this design has no {entry} `{prefix}` made by this plugin to build again")))),
         }
     }
@@ -127,7 +153,7 @@ mod component {
     /// Records a kept run's part in the design, so it can be edited later.
     fn record(entry: &str, params: &Value, prefix: &str, made: &Made, spot: Option<(i64, i64)>, replaced: Option<&Part>) -> Result<(), PluginError> {
         let Some(component) = made.component else { return Ok(()) };
-        let part = Part { entry: entry.into(), prefix: prefix.into(), component, folder: made.folder, params: crate::settings::to_save(entry, params), spot };
+        let part = Part { entry: entry.into(), prefix: prefix.into(), component, folder: made.folder, params: crate::settings::to_save(kind(entry), params), spot };
         commands::run("storage.patch", &json!({"patch": parts::record(&part, replaced.map(|p| p.prefix.as_str()))}).to_string())?;
         Ok(())
     }
@@ -151,13 +177,15 @@ mod component {
 
     /// Saves a kept run's inputs, the dialog's next defaults. A preview saves nothing.
     fn remember(entry: &str, params: &Value) -> Result<(), PluginError> {
+        let entry = kind(entry);
         user_storage::set(entry, &crate::settings::to_save(entry, params).to_string())
     }
 
     impl exports::craft::plugin::dialog_provider::Guest for Plugin {
         fn update_fields(entry: String, _values: String) -> Result<String, PluginError> {
-            let saved = user_storage::get(&entry)?.and_then(|s| serde_json::from_str::<Value>(&s).ok());
-            Ok(crate::settings::hook_reply(&entry, saved.as_ref()).to_string())
+            let entry = kind(&entry);
+            let saved = user_storage::get(entry)?.and_then(|s| serde_json::from_str::<Value>(&s).ok());
+            Ok(crate::settings::hook_reply(entry, saved.as_ref()).to_string())
         }
     }
 
@@ -188,22 +216,45 @@ mod component {
                     let removed = replaced.as_ref().map(remove).transpose()?.unwrap_or(0);
                     let (occupied, queries) = occupied(Kind::Bin)?;
                     let input = BinInput { is_preview: preview, occupied, spot: replaced.as_ref().and_then(|p| p.spot), ..parsed };
-                    let bin = plan_bin(&input, &parameter_names()?);
-                    let made = run_plan(&bin.plan, 2 + queries + removed)?;
+                    let names = parameter_names()?;
+                    let bin = plan_bin(&input, &names);
+                    let before = 2 + queries + removed;
+                    let needed = before + bin.plan.steps.len() + AFTER_PLAN;
+                    if needed > calls_allowed(entry) {
+                        let count = |changed: &Value| {
+                            let parsed = BinInput::parse(changed).ok()?;
+                            Some(before + plan_bin(&BinInput { occupied: input.occupied.clone(), spot: input.spot, is_preview: preview, ..parsed }, &names).plan.steps.len() + AFTER_PLAN)
+                        };
+                        let savings = budget::savings(&params, &crate::settings::fields(entry), needed, count);
+                        budget::check("bin", needed, calls_allowed(entry), &savings, None).map_err(to_error)?;
+                    }
+                    let made = run_plan(&bin.plan, before, false)?;
                     if !preview {
                         record(entry, &params, &bin.prefix, &made, bin.spot, replaced.as_ref())?;
                     }
                     Ok(json!({"prefix": bin.prefix, "commands": made.commands, "folder": made.folder, "component": made.component}).to_string())
                 }
-                "baseplate" => {
+                "baseplate" | "large-baseplate" => {
                     let preview = is_preview()?;
                     let parsed = BaseplateInput::parse(&params).map_err(to_error)?;
                     let replaced = replaced_part(entry, &params)?;
                     let removed = replaced.as_ref().map(remove).transpose()?.unwrap_or(0);
                     let (occupied, queries) = occupied(Kind::Baseplate)?;
                     let input = BaseplateInput { is_preview: preview, occupied, spot: replaced.as_ref().and_then(|p| p.spot), ..parsed };
-                    let plate = plan_baseplate(&input, &parameter_names()?);
-                    let made = run_plan(&plate.plan, 2 + queries + removed)?;
+                    let names = parameter_names()?;
+                    let plate = plan_baseplate(&input, &names);
+                    let before = 2 + queries + removed;
+                    let needed = before + plate.plan.steps.len() + AFTER_PLAN;
+                    if needed > calls_allowed(entry) {
+                        let count = |changed: &Value| {
+                            let parsed = BaseplateInput::parse(changed).ok()?;
+                            Some(before + plan_baseplate(&BaseplateInput { occupied: input.occupied.clone(), spot: input.spot, is_preview: preview, ..parsed }, &names).plan.steps.len() + AFTER_PLAN)
+                        };
+                        let savings = budget::savings(&params, &crate::settings::fields(entry), needed, count);
+                        let elsewhere = (entry == "baseplate").then_some("make it with Large baseplate, a long job without a preview");
+                        budget::check("baseplate", needed, calls_allowed(entry), &savings, elsewhere).map_err(to_error)?;
+                    }
+                    let made = run_plan(&plate.plan, before, entry == "large-baseplate")?;
                     if !preview {
                         record(entry, &params, &plate.prefix, &made, plate.spot, replaced.as_ref())?;
                     }

@@ -1,0 +1,50 @@
+{
+  "description": "Large baseplate remembers its values for Baseplate too, and records its part under its own entry, so Edit part opens its form",
+  "steps": [
+    {
+      "plugin": "large-baseplate",
+      "params": {
+        "plateWidth": 3,
+        "plateLength": 1
+      }
+    },
+    {
+      "plugin": "baseplate",
+      "params": {}
+    },
+    {
+      "command": "inspect.measure",
+      "params": {
+        "names_only": true
+      }
+    },
+    {
+      "command": "storage.get",
+      "params": {
+        "plugin": "gridfinity"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "step": 3,
+      "pointer": "/document/parts/gfPlate1/entry",
+      "equals": "large-baseplate"
+    },
+    {
+      "step": 3,
+      "pointer": "/document/parts/gfPlate2/entry",
+      "equals": "baseplate"
+    },
+    {
+      "step": 3,
+      "pointer": "/document/parts/gfPlate2/params/plateWidth",
+      "equals": 3
+    },
+    {
+      "step": 2,
+      "pointer": "/bodies/1/name",
+      "equals": "Gridfinity baseplate 1x3 (2)"
+    }
+  ]
+}

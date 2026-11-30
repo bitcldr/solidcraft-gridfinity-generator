@@ -707,584 +707,229 @@
               "$ref": "#/$defs/xyClearance"
             },
             "sizingMode": {
-              "type": "string",
-              "title": "Sizing",
-              "default": "Grid units",
-              "x-solidcraft-section": "Size",
-              "oneOf": [
-                {
-                  "const": "Grid units",
-                  "title": "Grid units",
-                  "description": "A plate of the cells you set"
-                },
-                {
-                  "const": "Fill area",
-                  "title": "Fill area",
-                  "description": "Fills an area such as a drawer, cut into pieces that fit the print bed"
-                }
-              ]
+              "$ref": "#/$defs/plate_sizingMode"
             },
             "plateWidth": {
-              "type": "integer",
-              "title": "Width",
-              "description": "Along X, in cells",
-              "default": 2,
-              "minimum": 1,
-              "maximum": 100,
-              "x-solidcraft-enabled-when": {
-                "field": "sizingMode",
-                "eq": "Grid units"
-              }
+              "$ref": "#/$defs/plate_plateWidth"
             },
             "plateLength": {
-              "type": "integer",
-              "title": "Length",
-              "description": "Along Y, in cells",
-              "default": 3,
-              "minimum": 1,
-              "maximum": 100,
-              "x-solidcraft-enabled-when": {
-                "field": "sizingMode",
-                "eq": "Grid units"
-              }
+              "$ref": "#/$defs/plate_plateLength"
             },
             "areaWidth": {
-              "type": "number",
-              "title": "Area width",
-              "description": "Along X",
-              "default": 400,
-              "minimum": 1,
-              "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "sizingMode",
-                "eq": "Fill area"
-              }
+              "$ref": "#/$defs/plate_areaWidth"
             },
             "areaLength": {
-              "type": "number",
-              "title": "Area length",
-              "description": "Along Y",
-              "default": 300,
-              "minimum": 1,
-              "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "sizingMode",
-                "eq": "Fill area"
-              }
+              "$ref": "#/$defs/plate_areaLength"
             },
             "alignmentX": {
-              "type": "string",
-              "title": "Grid position, X",
-              "description": "The side the grid is pushed to; the padding fills the rest",
-              "default": "Center",
-              "x-solidcraft-enabled-when": {
-                "field": "sizingMode",
-                "eq": "Fill area"
-              },
-              "oneOf": [
-                {
-                  "const": "Left",
-                  "title": "Left"
-                },
-                {
-                  "const": "Center",
-                  "title": "Center"
-                },
-                {
-                  "const": "Right",
-                  "title": "Right"
-                }
-              ]
+              "$ref": "#/$defs/plate_alignmentX"
             },
             "alignmentY": {
-              "type": "string",
-              "title": "Grid position, Y",
-              "description": "The side the grid is pushed to; the padding fills the rest",
-              "default": "Center",
-              "x-solidcraft-enabled-when": {
-                "field": "sizingMode",
-                "eq": "Fill area"
-              },
-              "oneOf": [
-                {
-                  "const": "Front",
-                  "title": "Front"
-                },
-                {
-                  "const": "Center",
-                  "title": "Center"
-                },
-                {
-                  "const": "Back",
-                  "title": "Back"
-                }
-              ]
+              "$ref": "#/$defs/plate_alignmentY"
             },
             "useHalfCells": {
-              "type": "boolean",
-              "title": "Fill gaps with half cells",
-              "description": "Where the space left past the grid fits a row of half cells, adds one instead of padding",
-              "default": true,
-              "x-solidcraft-enabled-when": {
-                "field": "sizingMode",
-                "eq": "Fill area"
-              }
+              "$ref": "#/$defs/plate_useHalfCells"
             },
             "printBed": {
-              "type": "string",
-              "title": "Printer",
-              "default": "Custom",
-              "x-solidcraft-section": "Print bed",
-              "x-solidcraft-enabled-when": {
-                "field": "sizingMode",
-                "eq": "Fill area"
-              },
-              "oneOf": [
-                {
-                  "const": "Custom",
-                  "title": "Custom",
-                  "description": "The bed width and length below"
-                },
-                {
-                  "const": "Bambu Lab A1 mini",
-                  "title": "Bambu Lab A1 mini (180 x 180 mm)"
-                },
-                {
-                  "const": "Bambu Lab A1",
-                  "title": "Bambu Lab A1 (256 x 256 mm)"
-                },
-                {
-                  "const": "Bambu Lab A2L",
-                  "title": "Bambu Lab A2L (330 x 320 mm)"
-                },
-                {
-                  "const": "Bambu Lab P1P, P1S, X1, X1C, X1E",
-                  "title": "Bambu Lab P1P, P1S, X1, X1C, X1E (256 x 256 mm)"
-                },
-                {
-                  "const": "Bambu Lab P2S, X2D",
-                  "title": "Bambu Lab P2S, X2D (256 x 256 mm)"
-                },
-                {
-                  "const": "Bambu Lab H2C",
-                  "title": "Bambu Lab H2C (330 x 320 mm)"
-                },
-                {
-                  "const": "Bambu Lab H2D, H2D Pro",
-                  "title": "Bambu Lab H2D, H2D Pro (350 x 320 mm)"
-                },
-                {
-                  "const": "Bambu Lab H2S",
-                  "title": "Bambu Lab H2S (340 x 320 mm)"
-                },
-                {
-                  "const": "Bambu Lab H3C",
-                  "title": "Bambu Lab H3C (330 x 320 mm)"
-                },
-                {
-                  "const": "Prusa MINI",
-                  "title": "Prusa MINI (180 x 180 mm)"
-                },
-                {
-                  "const": "Prusa MK3, MK4",
-                  "title": "Prusa MK3, MK4 (250 x 210 mm)"
-                },
-                {
-                  "const": "Prusa CORE One",
-                  "title": "Prusa CORE One (250 x 220 mm)"
-                },
-                {
-                  "const": "Prusa XL",
-                  "title": "Prusa XL (360 x 360 mm)"
-                },
-                {
-                  "const": "Creality Ender-3",
-                  "title": "Creality Ender-3 (220 x 220 mm)"
-                },
-                {
-                  "const": "Creality K1, K1C",
-                  "title": "Creality K1, K1C (220 x 220 mm)"
-                },
-                {
-                  "const": "Creality K1 Max",
-                  "title": "Creality K1 Max (300 x 300 mm)"
-                },
-                {
-                  "const": "Elegoo Neptune 4",
-                  "title": "Elegoo Neptune 4 (225 x 225 mm)"
-                },
-                {
-                  "const": "Voron 0",
-                  "title": "Voron 0 (120 x 120 mm)"
-                },
-                {
-                  "const": "Voron 250",
-                  "title": "Voron 250 (250 x 250 mm)"
-                },
-                {
-                  "const": "Voron 300",
-                  "title": "Voron 300 (300 x 300 mm)"
-                },
-                {
-                  "const": "Voron 350",
-                  "title": "Voron 350 (350 x 350 mm)"
-                }
-              ]
+              "$ref": "#/$defs/plate_printBed"
             },
             "bedWidth": {
-              "type": "number",
-              "title": "Bed width",
-              "default": 256,
-              "minimum": 10,
-              "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "all": [
-                  {
-                    "field": "sizingMode",
-                    "eq": "Fill area"
-                  },
-                  {
-                    "field": "printBed",
-                    "eq": "Custom"
-                  }
-                ]
-              }
+              "$ref": "#/$defs/plate_bedWidth"
             },
             "bedLength": {
-              "type": "number",
-              "title": "Bed length",
-              "default": 256,
-              "minimum": 10,
-              "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "all": [
-                  {
-                    "field": "sizingMode",
-                    "eq": "Fill area"
-                  },
-                  {
-                    "field": "printBed",
-                    "eq": "Custom"
-                  }
-                ]
-              }
+              "$ref": "#/$defs/plate_bedLength"
             },
             "bedMargin": {
-              "type": "number",
-              "title": "Bed margin",
-              "description": "Kept free on every side of the bed",
-              "default": 5,
-              "minimum": 0,
-              "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "sizingMode",
-                "eq": "Fill area"
-              }
+              "$ref": "#/$defs/plate_bedMargin"
             },
             "plateType": {
-              "type": "string",
-              "title": "Type",
-              "default": "Light",
-              "x-solidcraft-section": "Type",
-              "oneOf": [
-                {
-                  "const": "Light",
-                  "title": "Light",
-                  "description": "Only the walls between the sockets"
-                },
-                {
-                  "const": "Skeletonized",
-                  "title": "Skeletonized",
-                  "description": "Thick, hollowed out under the sockets, with magnet sockets, screw holes and connection holes"
-                },
-                {
-                  "const": "Full",
-                  "title": "Full",
-                  "description": "Thick and solid, with magnet sockets and screw holes"
-                }
-              ]
+              "$ref": "#/$defs/plate_plateType"
             },
             "hasJointOrigins": {
-              "type": "boolean",
-              "title": "Joint origins",
-              "description": "A joint origin at the bottom centre of every socket, to join bins to the plate",
-              "default": false
+              "$ref": "#/$defs/plate_hasJointOrigins"
             },
             "hasMagnetSockets": {
-              "type": "boolean",
-              "title": "Magnet sockets",
-              "default": true,
-              "x-solidcraft-enabled-when": {
-                "field": "plateType",
-                "in": [
-                  "Full",
-                  "Skeletonized"
-                ]
-              }
+              "$ref": "#/$defs/plate_hasMagnetSockets"
             },
             "magnetSocketSize": {
-              "type": "number",
-              "title": "Magnet diameter",
-              "default": 6.5,
-              "minimum": 0.1,
-              "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "all": [
-                  {
-                    "field": "plateType",
-                    "in": [
-                      "Full",
-                      "Skeletonized"
-                    ]
-                  },
-                  {
-                    "field": "hasMagnetSockets",
-                    "eq": true
-                  }
-                ]
-              }
+              "$ref": "#/$defs/plate_magnetSocketSize"
             },
             "magnetSocketDepth": {
-              "type": "number",
-              "title": "Magnet depth",
-              "default": 2.4,
-              "minimum": 0.1,
-              "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "all": [
-                  {
-                    "field": "plateType",
-                    "in": [
-                      "Full",
-                      "Skeletonized"
-                    ]
-                  },
-                  {
-                    "field": "hasMagnetSockets",
-                    "eq": true
-                  }
-                ]
-              }
+              "$ref": "#/$defs/plate_magnetSocketDepth"
             },
             "hasScrewHoles": {
-              "type": "boolean",
-              "title": "Screw holes",
-              "description": "Countersunk from below",
-              "default": true,
-              "x-solidcraft-enabled-when": {
-                "field": "plateType",
-                "in": [
-                  "Full",
-                  "Skeletonized"
-                ]
-              }
+              "$ref": "#/$defs/plate_hasScrewHoles"
             },
             "screwHoleSize": {
-              "type": "number",
-              "title": "Screw hole diameter",
-              "default": 3.2,
-              "minimum": 0.1,
-              "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "all": [
-                  {
-                    "field": "plateType",
-                    "in": [
-                      "Full",
-                      "Skeletonized"
-                    ]
-                  },
-                  {
-                    "field": "hasScrewHoles",
-                    "eq": true
-                  }
-                ]
-              }
+              "$ref": "#/$defs/plate_screwHoleSize"
             },
             "screwHeadSize": {
-              "type": "number",
-              "title": "Screw head diameter",
-              "default": 6,
-              "minimum": 0.1,
-              "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "all": [
-                  {
-                    "field": "plateType",
-                    "in": [
-                      "Full",
-                      "Skeletonized"
-                    ]
-                  },
-                  {
-                    "field": "hasScrewHoles",
-                    "eq": true
-                  }
-                ]
-              }
+              "$ref": "#/$defs/plate_screwHeadSize"
             },
             "hasPadding": {
-              "type": "boolean",
-              "title": "Padding",
-              "description": "Widens the plate past the cells, to fill a drawer",
-              "default": false,
-              "x-solidcraft-section": "Padding",
-              "x-solidcraft-enabled-when": {
-                "field": "sizingMode",
-                "eq": "Grid units"
-              }
+              "$ref": "#/$defs/plate_hasPadding"
             },
             "paddingLeft": {
-              "type": "number",
-              "title": "Left",
-              "default": 0,
-              "minimum": 0,
-              "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "all": [
-                  {
-                    "field": "sizingMode",
-                    "eq": "Grid units"
-                  },
-                  {
-                    "field": "hasPadding",
-                    "eq": true
-                  }
-                ]
-              }
+              "$ref": "#/$defs/plate_paddingLeft"
             },
             "paddingRight": {
-              "type": "number",
-              "title": "Right",
-              "default": 0,
-              "minimum": 0,
-              "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "all": [
-                  {
-                    "field": "sizingMode",
-                    "eq": "Grid units"
-                  },
-                  {
-                    "field": "hasPadding",
-                    "eq": true
-                  }
-                ]
-              }
+              "$ref": "#/$defs/plate_paddingRight"
             },
             "paddingTop": {
-              "type": "number",
-              "title": "Back",
-              "default": 0,
-              "minimum": 0,
-              "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "all": [
-                  {
-                    "field": "sizingMode",
-                    "eq": "Grid units"
-                  },
-                  {
-                    "field": "hasPadding",
-                    "eq": true
-                  }
-                ]
-              }
+              "$ref": "#/$defs/plate_paddingTop"
             },
             "paddingBottom": {
-              "type": "number",
-              "title": "Front",
-              "default": 0,
-              "minimum": 0,
-              "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "all": [
-                  {
-                    "field": "sizingMode",
-                    "eq": "Grid units"
-                  },
-                  {
-                    "field": "hasPadding",
-                    "eq": true
-                  }
-                ]
-              }
+              "$ref": "#/$defs/plate_paddingBottom"
             },
             "hasConnectionHoles": {
-              "type": "boolean",
-              "title": "Connection holes",
-              "description": "Holes along the edges without padding, to screw plates side by side together",
-              "default": false,
-              "x-solidcraft-section": "Connection",
-              "x-solidcraft-enabled-when": {
-                "field": "plateType",
-                "eq": "Skeletonized"
-              }
+              "$ref": "#/$defs/plate_hasConnectionHoles"
             },
             "connectionHoleSize": {
-              "type": "number",
-              "title": "Connection hole diameter",
-              "default": 3.2,
-              "minimum": 0.1,
-              "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "all": [
-                  {
-                    "field": "plateType",
-                    "eq": "Skeletonized"
-                  },
-                  {
-                    "field": "hasConnectionHoles",
-                    "eq": true
-                  }
-                ]
-              }
+              "$ref": "#/$defs/plate_connectionHoleSize"
             },
             "extraBottomThickness": {
-              "type": "number",
-              "title": "Extra bottom thickness",
-              "description": "Below the sockets of a full plate",
-              "default": 6.4,
-              "minimum": 0.1,
-              "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "plateType",
-                "in": [
-                  "Full",
-                  "Skeletonized"
-                ]
-              },
-              "x-solidcraft-section": "Advanced"
+              "$ref": "#/$defs/plate_extraBottomThickness"
             },
             "verticalClearance": {
-              "type": "number",
-              "title": "Vertical clearance",
-              "description": "How far the plate top stays below the socket tops, so bins rest on their feet",
-              "default": 0.5,
-              "minimum": 0,
-              "unit": "mm"
+              "$ref": "#/$defs/plate_verticalClearance"
             },
             "plateEdgeClearance": {
-              "type": "number",
-              "title": "Edge clearance",
-              "description": "How far the plate edge stops short of the outer cells, half the gap between plates side by side",
-              "default": 0.05,
-              "minimum": 0,
-              "unit": "mm"
+              "$ref": "#/$defs/plate_plateEdgeClearance"
             },
             "replace": {
-              "type": "string",
-              "title": "Builds again",
-              "default": "",
-              "maxLength": 64,
-              "description": "The part this run builds again in its place, set by Edit part. Empty: a new part",
-              "x-solidcraft-section": "Edit",
-              "x-solidcraft-enabled-when": {
-                "any": []
-              }
+              "$ref": "#/$defs/plate_replace"
             }
           }
         }
+      },
+      {
+        "name": "large-baseplate",
+        "effect": "edit",
+        "dialog_hook": true,
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Model",
+            "label": "Large baseplate"
+          },
+          {
+            "kind": "menu",
+            "name": "Gridfinity large baseplate"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-icon": "icons/baseplate.svg",
+          "x-solidcraft-field-order": "declared",
+          "x-solidcraft-sections": "collapsible",
+          "properties": {
+            "baseWidth": {
+              "$ref": "#/$defs/baseWidth",
+              "x-solidcraft-section": "Grid"
+            },
+            "baseLength": {
+              "$ref": "#/$defs/baseLength"
+            },
+            "xyClearance": {
+              "$ref": "#/$defs/xyClearance"
+            },
+            "sizingMode": {
+              "$ref": "#/$defs/plate_sizingMode"
+            },
+            "plateWidth": {
+              "$ref": "#/$defs/plate_plateWidth"
+            },
+            "plateLength": {
+              "$ref": "#/$defs/plate_plateLength"
+            },
+            "areaWidth": {
+              "$ref": "#/$defs/plate_areaWidth"
+            },
+            "areaLength": {
+              "$ref": "#/$defs/plate_areaLength"
+            },
+            "alignmentX": {
+              "$ref": "#/$defs/plate_alignmentX"
+            },
+            "alignmentY": {
+              "$ref": "#/$defs/plate_alignmentY"
+            },
+            "useHalfCells": {
+              "$ref": "#/$defs/plate_useHalfCells"
+            },
+            "printBed": {
+              "$ref": "#/$defs/plate_printBed"
+            },
+            "bedWidth": {
+              "$ref": "#/$defs/plate_bedWidth"
+            },
+            "bedLength": {
+              "$ref": "#/$defs/plate_bedLength"
+            },
+            "bedMargin": {
+              "$ref": "#/$defs/plate_bedMargin"
+            },
+            "plateType": {
+              "$ref": "#/$defs/plate_plateType"
+            },
+            "hasJointOrigins": {
+              "$ref": "#/$defs/plate_hasJointOrigins"
+            },
+            "hasMagnetSockets": {
+              "$ref": "#/$defs/plate_hasMagnetSockets"
+            },
+            "magnetSocketSize": {
+              "$ref": "#/$defs/plate_magnetSocketSize"
+            },
+            "magnetSocketDepth": {
+              "$ref": "#/$defs/plate_magnetSocketDepth"
+            },
+            "hasScrewHoles": {
+              "$ref": "#/$defs/plate_hasScrewHoles"
+            },
+            "screwHoleSize": {
+              "$ref": "#/$defs/plate_screwHoleSize"
+            },
+            "screwHeadSize": {
+              "$ref": "#/$defs/plate_screwHeadSize"
+            },
+            "hasPadding": {
+              "$ref": "#/$defs/plate_hasPadding"
+            },
+            "paddingLeft": {
+              "$ref": "#/$defs/plate_paddingLeft"
+            },
+            "paddingRight": {
+              "$ref": "#/$defs/plate_paddingRight"
+            },
+            "paddingTop": {
+              "$ref": "#/$defs/plate_paddingTop"
+            },
+            "paddingBottom": {
+              "$ref": "#/$defs/plate_paddingBottom"
+            },
+            "hasConnectionHoles": {
+              "$ref": "#/$defs/plate_hasConnectionHoles"
+            },
+            "connectionHoleSize": {
+              "$ref": "#/$defs/plate_connectionHoleSize"
+            },
+            "extraBottomThickness": {
+              "$ref": "#/$defs/plate_extraBottomThickness"
+            },
+            "verticalClearance": {
+              "$ref": "#/$defs/plate_verticalClearance"
+            },
+            "plateEdgeClearance": {
+              "$ref": "#/$defs/plate_plateEdgeClearance"
+            },
+            "replace": {
+              "$ref": "#/$defs/plate_replace"
+            }
+          },
+          "description": "The Baseplate dialog as a long job, for a plate too large for one ordinary run: no preview, and a progress bar in the operations panel"
+        },
+        "job": true
       },
       {
         "name": "edit",
@@ -1356,6 +1001,583 @@
       "minimum": 0,
       "maximum": 1,
       "unit": "mm"
+    },
+    "plate_sizingMode": {
+      "type": "string",
+      "title": "Sizing",
+      "default": "Grid units",
+      "x-solidcraft-section": "Size",
+      "oneOf": [
+        {
+          "const": "Grid units",
+          "title": "Grid units",
+          "description": "A plate of the cells you set"
+        },
+        {
+          "const": "Fill area",
+          "title": "Fill area",
+          "description": "Fills an area such as a drawer, cut into pieces that fit the print bed"
+        }
+      ]
+    },
+    "plate_plateWidth": {
+      "type": "integer",
+      "title": "Width",
+      "description": "Along X, in cells",
+      "default": 2,
+      "minimum": 1,
+      "maximum": 100,
+      "x-solidcraft-enabled-when": {
+        "field": "sizingMode",
+        "eq": "Grid units"
+      }
+    },
+    "plate_plateLength": {
+      "type": "integer",
+      "title": "Length",
+      "description": "Along Y, in cells",
+      "default": 3,
+      "minimum": 1,
+      "maximum": 100,
+      "x-solidcraft-enabled-when": {
+        "field": "sizingMode",
+        "eq": "Grid units"
+      }
+    },
+    "plate_areaWidth": {
+      "type": "number",
+      "title": "Area width",
+      "description": "Along X",
+      "default": 400,
+      "minimum": 1,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "field": "sizingMode",
+        "eq": "Fill area"
+      }
+    },
+    "plate_areaLength": {
+      "type": "number",
+      "title": "Area length",
+      "description": "Along Y",
+      "default": 300,
+      "minimum": 1,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "field": "sizingMode",
+        "eq": "Fill area"
+      }
+    },
+    "plate_alignmentX": {
+      "type": "string",
+      "title": "Grid position, X",
+      "description": "The side the grid is pushed to; the padding fills the rest",
+      "default": "Center",
+      "x-solidcraft-enabled-when": {
+        "field": "sizingMode",
+        "eq": "Fill area"
+      },
+      "oneOf": [
+        {
+          "const": "Left",
+          "title": "Left"
+        },
+        {
+          "const": "Center",
+          "title": "Center"
+        },
+        {
+          "const": "Right",
+          "title": "Right"
+        }
+      ]
+    },
+    "plate_alignmentY": {
+      "type": "string",
+      "title": "Grid position, Y",
+      "description": "The side the grid is pushed to; the padding fills the rest",
+      "default": "Center",
+      "x-solidcraft-enabled-when": {
+        "field": "sizingMode",
+        "eq": "Fill area"
+      },
+      "oneOf": [
+        {
+          "const": "Front",
+          "title": "Front"
+        },
+        {
+          "const": "Center",
+          "title": "Center"
+        },
+        {
+          "const": "Back",
+          "title": "Back"
+        }
+      ]
+    },
+    "plate_useHalfCells": {
+      "type": "boolean",
+      "title": "Fill gaps with half cells",
+      "description": "Where the space left past the grid fits a row of half cells, adds one instead of padding",
+      "default": true,
+      "x-solidcraft-enabled-when": {
+        "field": "sizingMode",
+        "eq": "Fill area"
+      }
+    },
+    "plate_printBed": {
+      "type": "string",
+      "title": "Printer",
+      "default": "Custom",
+      "x-solidcraft-section": "Print bed",
+      "x-solidcraft-enabled-when": {
+        "field": "sizingMode",
+        "eq": "Fill area"
+      },
+      "oneOf": [
+        {
+          "const": "Custom",
+          "title": "Custom",
+          "description": "The bed width and length below"
+        },
+        {
+          "const": "Bambu Lab A1 mini",
+          "title": "Bambu Lab A1 mini (180 x 180 mm)"
+        },
+        {
+          "const": "Bambu Lab A1",
+          "title": "Bambu Lab A1 (256 x 256 mm)"
+        },
+        {
+          "const": "Bambu Lab A2L",
+          "title": "Bambu Lab A2L (330 x 320 mm)"
+        },
+        {
+          "const": "Bambu Lab P1P, P1S, X1, X1C, X1E",
+          "title": "Bambu Lab P1P, P1S, X1, X1C, X1E (256 x 256 mm)"
+        },
+        {
+          "const": "Bambu Lab P2S, X2D",
+          "title": "Bambu Lab P2S, X2D (256 x 256 mm)"
+        },
+        {
+          "const": "Bambu Lab H2C",
+          "title": "Bambu Lab H2C (330 x 320 mm)"
+        },
+        {
+          "const": "Bambu Lab H2D, H2D Pro",
+          "title": "Bambu Lab H2D, H2D Pro (350 x 320 mm)"
+        },
+        {
+          "const": "Bambu Lab H2S",
+          "title": "Bambu Lab H2S (340 x 320 mm)"
+        },
+        {
+          "const": "Bambu Lab H3C",
+          "title": "Bambu Lab H3C (330 x 320 mm)"
+        },
+        {
+          "const": "Prusa MINI",
+          "title": "Prusa MINI (180 x 180 mm)"
+        },
+        {
+          "const": "Prusa MK3, MK4",
+          "title": "Prusa MK3, MK4 (250 x 210 mm)"
+        },
+        {
+          "const": "Prusa CORE One",
+          "title": "Prusa CORE One (250 x 220 mm)"
+        },
+        {
+          "const": "Prusa XL",
+          "title": "Prusa XL (360 x 360 mm)"
+        },
+        {
+          "const": "Creality Ender-3",
+          "title": "Creality Ender-3 (220 x 220 mm)"
+        },
+        {
+          "const": "Creality K1, K1C",
+          "title": "Creality K1, K1C (220 x 220 mm)"
+        },
+        {
+          "const": "Creality K1 Max",
+          "title": "Creality K1 Max (300 x 300 mm)"
+        },
+        {
+          "const": "Elegoo Neptune 4",
+          "title": "Elegoo Neptune 4 (225 x 225 mm)"
+        },
+        {
+          "const": "Voron 0",
+          "title": "Voron 0 (120 x 120 mm)"
+        },
+        {
+          "const": "Voron 250",
+          "title": "Voron 250 (250 x 250 mm)"
+        },
+        {
+          "const": "Voron 300",
+          "title": "Voron 300 (300 x 300 mm)"
+        },
+        {
+          "const": "Voron 350",
+          "title": "Voron 350 (350 x 350 mm)"
+        }
+      ]
+    },
+    "plate_bedWidth": {
+      "type": "number",
+      "title": "Bed width",
+      "default": 256,
+      "minimum": 10,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "all": [
+          {
+            "field": "sizingMode",
+            "eq": "Fill area"
+          },
+          {
+            "field": "printBed",
+            "eq": "Custom"
+          }
+        ]
+      }
+    },
+    "plate_bedLength": {
+      "type": "number",
+      "title": "Bed length",
+      "default": 256,
+      "minimum": 10,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "all": [
+          {
+            "field": "sizingMode",
+            "eq": "Fill area"
+          },
+          {
+            "field": "printBed",
+            "eq": "Custom"
+          }
+        ]
+      }
+    },
+    "plate_bedMargin": {
+      "type": "number",
+      "title": "Bed margin",
+      "description": "Kept free on every side of the bed",
+      "default": 5,
+      "minimum": 0,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "field": "sizingMode",
+        "eq": "Fill area"
+      }
+    },
+    "plate_plateType": {
+      "type": "string",
+      "title": "Type",
+      "default": "Light",
+      "x-solidcraft-section": "Type",
+      "oneOf": [
+        {
+          "const": "Light",
+          "title": "Light",
+          "description": "Only the walls between the sockets"
+        },
+        {
+          "const": "Skeletonized",
+          "title": "Skeletonized",
+          "description": "Thick, hollowed out under the sockets, with magnet sockets, screw holes and connection holes"
+        },
+        {
+          "const": "Full",
+          "title": "Full",
+          "description": "Thick and solid, with magnet sockets and screw holes"
+        }
+      ]
+    },
+    "plate_hasJointOrigins": {
+      "type": "boolean",
+      "title": "Joint origins",
+      "description": "A joint origin at the bottom centre of every socket, to join bins to the plate",
+      "default": false
+    },
+    "plate_hasMagnetSockets": {
+      "type": "boolean",
+      "title": "Magnet sockets",
+      "default": true,
+      "x-solidcraft-enabled-when": {
+        "field": "plateType",
+        "in": [
+          "Full",
+          "Skeletonized"
+        ]
+      }
+    },
+    "plate_magnetSocketSize": {
+      "type": "number",
+      "title": "Magnet diameter",
+      "default": 6.5,
+      "minimum": 0.1,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "all": [
+          {
+            "field": "plateType",
+            "in": [
+              "Full",
+              "Skeletonized"
+            ]
+          },
+          {
+            "field": "hasMagnetSockets",
+            "eq": true
+          }
+        ]
+      }
+    },
+    "plate_magnetSocketDepth": {
+      "type": "number",
+      "title": "Magnet depth",
+      "default": 2.4,
+      "minimum": 0.1,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "all": [
+          {
+            "field": "plateType",
+            "in": [
+              "Full",
+              "Skeletonized"
+            ]
+          },
+          {
+            "field": "hasMagnetSockets",
+            "eq": true
+          }
+        ]
+      }
+    },
+    "plate_hasScrewHoles": {
+      "type": "boolean",
+      "title": "Screw holes",
+      "description": "Countersunk from below",
+      "default": true,
+      "x-solidcraft-enabled-when": {
+        "field": "plateType",
+        "in": [
+          "Full",
+          "Skeletonized"
+        ]
+      }
+    },
+    "plate_screwHoleSize": {
+      "type": "number",
+      "title": "Screw hole diameter",
+      "default": 3.2,
+      "minimum": 0.1,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "all": [
+          {
+            "field": "plateType",
+            "in": [
+              "Full",
+              "Skeletonized"
+            ]
+          },
+          {
+            "field": "hasScrewHoles",
+            "eq": true
+          }
+        ]
+      }
+    },
+    "plate_screwHeadSize": {
+      "type": "number",
+      "title": "Screw head diameter",
+      "default": 6,
+      "minimum": 0.1,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "all": [
+          {
+            "field": "plateType",
+            "in": [
+              "Full",
+              "Skeletonized"
+            ]
+          },
+          {
+            "field": "hasScrewHoles",
+            "eq": true
+          }
+        ]
+      }
+    },
+    "plate_hasPadding": {
+      "type": "boolean",
+      "title": "Padding",
+      "description": "Widens the plate past the cells, to fill a drawer",
+      "default": false,
+      "x-solidcraft-section": "Padding",
+      "x-solidcraft-enabled-when": {
+        "field": "sizingMode",
+        "eq": "Grid units"
+      }
+    },
+    "plate_paddingLeft": {
+      "type": "number",
+      "title": "Left",
+      "default": 0,
+      "minimum": 0,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "all": [
+          {
+            "field": "sizingMode",
+            "eq": "Grid units"
+          },
+          {
+            "field": "hasPadding",
+            "eq": true
+          }
+        ]
+      }
+    },
+    "plate_paddingRight": {
+      "type": "number",
+      "title": "Right",
+      "default": 0,
+      "minimum": 0,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "all": [
+          {
+            "field": "sizingMode",
+            "eq": "Grid units"
+          },
+          {
+            "field": "hasPadding",
+            "eq": true
+          }
+        ]
+      }
+    },
+    "plate_paddingTop": {
+      "type": "number",
+      "title": "Back",
+      "default": 0,
+      "minimum": 0,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "all": [
+          {
+            "field": "sizingMode",
+            "eq": "Grid units"
+          },
+          {
+            "field": "hasPadding",
+            "eq": true
+          }
+        ]
+      }
+    },
+    "plate_paddingBottom": {
+      "type": "number",
+      "title": "Front",
+      "default": 0,
+      "minimum": 0,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "all": [
+          {
+            "field": "sizingMode",
+            "eq": "Grid units"
+          },
+          {
+            "field": "hasPadding",
+            "eq": true
+          }
+        ]
+      }
+    },
+    "plate_hasConnectionHoles": {
+      "type": "boolean",
+      "title": "Connection holes",
+      "description": "Holes along the edges without padding, to screw plates side by side together",
+      "default": false,
+      "x-solidcraft-section": "Connection",
+      "x-solidcraft-enabled-when": {
+        "field": "plateType",
+        "eq": "Skeletonized"
+      }
+    },
+    "plate_connectionHoleSize": {
+      "type": "number",
+      "title": "Connection hole diameter",
+      "default": 3.2,
+      "minimum": 0.1,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "all": [
+          {
+            "field": "plateType",
+            "eq": "Skeletonized"
+          },
+          {
+            "field": "hasConnectionHoles",
+            "eq": true
+          }
+        ]
+      }
+    },
+    "plate_extraBottomThickness": {
+      "type": "number",
+      "title": "Extra bottom thickness",
+      "description": "Below the sockets of a full plate",
+      "default": 6.4,
+      "minimum": 0.1,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "field": "plateType",
+        "in": [
+          "Full",
+          "Skeletonized"
+        ]
+      },
+      "x-solidcraft-section": "Advanced"
+    },
+    "plate_verticalClearance": {
+      "type": "number",
+      "title": "Vertical clearance",
+      "description": "How far the plate top stays below the socket tops, so bins rest on their feet",
+      "default": 0.5,
+      "minimum": 0,
+      "unit": "mm"
+    },
+    "plate_plateEdgeClearance": {
+      "type": "number",
+      "title": "Edge clearance",
+      "description": "How far the plate edge stops short of the outer cells, half the gap between plates side by side",
+      "default": 0.05,
+      "minimum": 0,
+      "unit": "mm"
+    },
+    "plate_replace": {
+      "type": "string",
+      "title": "Builds again",
+      "default": "",
+      "maxLength": 64,
+      "description": "The part this run builds again in its place, set by Edit part. Empty: a new part",
+      "x-solidcraft-section": "Edit",
+      "x-solidcraft-enabled-when": {
+        "any": []
+      }
     }
   }
 }

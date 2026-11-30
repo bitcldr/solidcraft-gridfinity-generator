@@ -8,6 +8,9 @@ use std::collections::HashMap;
 pub trait Runner {
     /// Runs one SolidCraft command; `Err` holds SolidCraft's message.
     fn run(&mut self, command: &str, args: &str) -> Result<String, String>;
+
+    /// Called before step `index` of `total`, named `name`: a long job reports its progress here.
+    fn starting(&mut self, _index: usize, _total: usize, _name: &str) {}
 }
 
 /// What a finished run gives back: each step's reply by step name, and the command count.
@@ -19,7 +22,8 @@ pub struct Outcome {
 
 pub fn execute(plan: &Plan, runner: &mut impl Runner) -> Result<Outcome, PlanError> {
     let mut outcome = Outcome::default();
-    for step in &plan.steps {
+    for (index, step) in plan.steps.iter().enumerate() {
+        runner.starting(index, plan.steps.len(), &step.name);
         let args = substitute(&step.args, &outcome.replies).map_err(|message| PlanError::CommandFailed {
             step: step.name.clone(),
             command: step.command.clone(),
@@ -158,6 +162,26 @@ mod tests {
         let mut fake = Fake { calls: vec![], replies: vec![Ok(r#"{"size": 3}"#.into()), Ok("{}".into())] };
         execute(&plan, &mut fake).unwrap();
         assert_eq!(fake.calls[1].1, json!({"size": 6.0}));
+    }
+
+    #[test]
+    fn the_runner_hears_of_each_step_before_it_runs() {
+        struct Progress(Vec<String>);
+        impl Runner for Progress {
+            fn run(&mut self, command: &str, _args: &str) -> Result<String, String> {
+                self.0.push(format!("run {command}"));
+                Ok("{}".into())
+            }
+            fn starting(&mut self, index: usize, total: usize, name: &str) {
+                self.0.push(format!("{index}/{total} {name}"));
+            }
+        }
+        let mut plan = Plan::default();
+        plan.push("a", "x.one", json!({}));
+        plan.push("b", "x.two", json!({}));
+        let mut runner = Progress(vec![]);
+        execute(&plan, &mut runner).unwrap();
+        assert_eq!(runner.0, ["0/2 a", "run x.one", "1/2 b", "run x.two"]);
     }
 
     #[test]

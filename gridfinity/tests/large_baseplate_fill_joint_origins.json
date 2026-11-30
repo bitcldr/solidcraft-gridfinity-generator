@@ -1,0 +1,224 @@
+{
+  "description": "A 700 x 500 mm fill plate with joint origins, 292 host calls: Large baseplate builds it as a long job.",
+  "entry": "large-baseplate",
+  "params": {
+    "sizingMode": "Fill area",
+    "areaWidth": 700,
+    "areaLength": 500,
+    "hasJointOrigins": true,
+    "hasMagnetSockets": false,
+    "hasScrewHoles": false
+  },
+  "expect": {
+    "model": {
+      "body_count": 12,
+      "bodies": [
+        {
+          "name": "Gridfinity baseplate 4x4 (1-1)",
+          "volume_mm3": 30242.828571,
+          "bbox": {
+            "min": [
+              -3.75,
+              -8.75,
+              -5.0
+            ],
+            "max": [
+              167.7,
+              167.7,
+              -0.5
+            ]
+          },
+          "area_mm2": 28663.012083
+        },
+        {
+          "name": "Gridfinity baseplate 4x4 (3-1)",
+          "volume_mm3": 27424.927321,
+          "bbox": {
+            "min": [
+              335.8,
+              -8.75,
+              -5.0
+            ],
+            "max": [
+              503.7,
+              167.7,
+              -0.5
+            ]
+          },
+          "area_mm2": 27380.346625
+        },
+        {
+          "name": "Gridfinity baseplate 4x4 (4-1)",
+          "volume_mm3": 34974.08426,
+          "bbox": {
+            "min": [
+              503.8,
+              -8.75,
+              -5.0
+            ],
+            "max": [
+              696.25,
+              167.7,
+              -0.5
+            ]
+          },
+          "area_mm2": 33145.762246
+        },
+        {
+          "name": "Gridfinity baseplate 4x4 (1-2)",
+          "volume_mm3": 23648.427321,
+          "bbox": {
+            "min": [
+              -3.75,
+              167.8,
+              -5.0
+            ],
+            "max": [
+              167.7,
+              335.7,
+              -0.5
+            ]
+          },
+          "area_mm2": 25659.275557
+        },
+        {
+          "name": "Gridfinity baseplate 4x4 (2-2)",
+          "volume_mm3": 20967.112321,
+          "bbox": {
+            "min": [
+              167.8,
+              167.8,
+              -5.0
+            ],
+            "max": [
+              335.7,
+              335.7,
+              -0.5
+            ]
+          },
+          "area_mm2": 24437.315099
+        },
+        {
+          "name": "Gridfinity baseplate 4x4 (3-2)",
+          "volume_mm3": 20967.112321,
+          "bbox": {
+            "min": [
+              335.8,
+              167.8,
+              -5.0
+            ],
+            "max": [
+              503.7,
+              335.7,
+              -0.5
+            ]
+          },
+          "area_mm2": 24437.315099
+        },
+        {
+          "name": "Gridfinity baseplate 4x4 (4-2)",
+          "volume_mm3": 27571.70801,
+          "bbox": {
+            "min": [
+              503.8,
+              167.8,
+              -5.0
+            ],
+            "max": [
+              696.25,
+              335.7,
+              -0.5
+            ]
+          },
+          "area_mm2": 29782.92572
+        },
+        {
+          "name": "Gridfinity baseplate 3x4 (1-3)",
+          "volume_mm3": 28546.133571,
+          "bbox": {
+            "min": [
+              -3.75,
+              335.8,
+              -5.0
+            ],
+            "max": [
+              167.7,
+              491.25,
+              -0.5
+            ]
+          },
+          "area_mm2": 26859.926327
+        },
+        {
+          "name": "Gridfinity baseplate 3x4 (2-3)",
+          "volume_mm3": 26063.707321,
+          "bbox": {
+            "min": [
+              167.8,
+              335.8,
+              -5.0
+            ],
+            "max": [
+              335.7,
+              491.25,
+              -0.5
+            ]
+          },
+          "area_mm2": 25726.360868
+        },
+        {
+          "name": "Gridfinity baseplate 3x4 (3-3)",
+          "volume_mm3": 26063.707321,
+          "bbox": {
+            "min": [
+              335.8,
+              335.8,
+              -5.0
+            ],
+            "max": [
+              503.7,
+              491.25,
+              -0.5
+            ]
+          },
+          "area_mm2": 25726.360868
+        },
+        {
+          "name": "Gridfinity baseplate 3x4 (4-3)",
+          "volume_mm3": 32933.40926,
+          "bbox": {
+            "min": [
+              503.8,
+              335.8,
+              -5.0
+            ],
+            "max": [
+              696.25,
+              491.25,
+              -0.5
+            ]
+          },
+          "area_mm2": 30972.304671
+        },
+        {
+          "name": "Gridfinity baseplate 4x4 (2-1)",
+          "volume_mm3": 27424.927321,
+          "bbox": {
+            "min": [
+              167.8,
+              -8.75,
+              -5.0
+            ],
+            "max": [
+              335.7,
+              167.7,
+              -0.5
+            ]
+          },
+          "area_mm2": 27380.346625
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

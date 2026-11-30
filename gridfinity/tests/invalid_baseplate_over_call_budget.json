@@ -1,0 +1,16 @@
+{
+  "description": "The same plate from the Baseplate dialog needs more host calls than one run may make: refused before it starts, with what to turn off.",
+  "entry": "baseplate",
+  "params": {
+    "sizingMode": "Fill area",
+    "areaWidth": 700,
+    "areaLength": 500,
+    "hasJointOrigins": true,
+    "hasMagnetSockets": false,
+    "hasScrewHoles": false
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "turn off Joint origins"
+  }
+}

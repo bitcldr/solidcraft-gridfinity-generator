@@ -4,6 +4,7 @@
 pub mod baseplate;
 pub mod bin;
 pub mod body;
+pub mod budget;
 pub mod compartments;
 pub mod consts;
 pub mod creases;
