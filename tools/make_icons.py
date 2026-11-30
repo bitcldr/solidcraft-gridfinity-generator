@@ -76,7 +76,7 @@ def bin_icon(title="Gridfinity bin"):
 
 def edit_icon():
     # The bin with a pencil over its lower right corner.
-    body = bin_icon("Edit Gridfinity part").split("\n")[2:-2]
+    body = bin_icon("Edit Gridfinity Part").split("\n")[2:-2]
     tip, end, half = (37.0, 61.0), (61.0, 37.0), 4.2
     dx, dy = end[0] - tip[0], end[1] - tip[1]
     length = math.hypot(dx, dy)
@@ -91,7 +91,7 @@ def edit_icon():
         path([at(cone, -1), at(cone, 1)], stroke=1.8, close=False),
         path([at(ferrule, -1), at(ferrule, 1)], stroke=1.8, close=False),
     ]
-    return svg("Edit Gridfinity part", out)
+    return svg("Edit Gridfinity Part", out)
 
 
 def baseplate_icon():

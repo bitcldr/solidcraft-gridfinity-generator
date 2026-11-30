@@ -751,7 +751,7 @@
               "title": "Builds again",
               "default": "",
               "maxLength": 64,
-              "description": "The part this run builds again in its place, set by Edit part. Empty: a new part",
+              "description": "The part this run builds again in its place, set by Edit Part. Empty: a new part",
               "x-solidcraft-section": "Edit",
               "x-solidcraft-enabled-when": {
                 "any": []
@@ -767,7 +767,7 @@
           },
           {
             "kind": "menu",
-            "name": "Gridfinity bin"
+            "name": "Gridfinity Bin"
           }
         ]
       },
@@ -783,7 +783,7 @@
           },
           {
             "kind": "menu",
-            "name": "Gridfinity baseplate"
+            "name": "Baseplate"
           }
         ],
         "input_schema": {
@@ -920,7 +920,7 @@
         "slots": [
           {
             "kind": "menu",
-            "name": "Gridfinity large baseplate"
+            "name": "Large Baseplate"
           }
         ],
         "input_schema": {
@@ -1059,11 +1059,11 @@
           {
             "kind": "ribbon",
             "name": "Model",
-            "label": "Edit part"
+            "label": "Edit Part"
           },
           {
             "kind": "menu",
-            "name": "Edit Gridfinity part"
+            "name": "Edit Gridfinity Part"
           }
         ],
         "input_schema": {
@@ -1090,6 +1090,9 @@
           }
         }
       }
+    ],
+    "ribbon_groups": [
+      {"label": "Baseplate", "icon": "icons/baseplate.svg", "entries": ["baseplate", "large-baseplate"]}
     ],
     "limits": {
       "fuel": 10000000000,
@@ -1694,7 +1697,7 @@
       "title": "Builds again",
       "default": "",
       "maxLength": 64,
-      "description": "The part this run builds again in its place, set by Edit part. Empty: a new part",
+      "description": "The part this run builds again in its place, set by Edit Part. Empty: a new part",
       "x-solidcraft-section": "Edit",
       "x-solidcraft-enabled-when": {
         "any": []

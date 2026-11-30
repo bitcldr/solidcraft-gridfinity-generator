@@ -12,6 +12,6 @@ Every test case of the Fusion add-in has a matching plugin case, and the plugin 
 ## Limits
 
 - The plugin builds the shell of a shelled bin from pieces, because SolidCraft cannot shell a bin with feet. It is always the sharp shell, and it can differ from Fusion's by up to 1 percent.
-- One ordinary plugin run can make 256 commands. The plugin counts a part's commands before it builds anything. If a part needs more, the plugin refuses it at once and names the options that save the most. A plate that needs more can be built with Gridfinity large baseplate, a long job with no such limit.
+- One ordinary plugin run can make 256 commands. The plugin counts a part's commands before it builds anything. If a part needs more, the plugin refuses it at once and names the options that save the most. A plate that needs more can be built with Large Baseplate, a long job with no such limit.
 - Plugin dialogs have no tabs, and their sections always open expanded.
 - The plugin does not export files, take screenshots, or load and save settings as JSON.

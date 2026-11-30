@@ -6,7 +6,7 @@ Each part gets a component named for its size, for example `Bin 3x2x5 (125.5 x 8
 
 ## Edit a part
 
-1. Click Edit part.
+1. Click Edit Part.
 2. Pick one of the part's bodies. The plugin opens the part's dialog with the values it was made with. The greyed field Builds again shows which part the run replaces.
 3. Change the values and click Run.
 

@@ -1,5 +1,5 @@
 {
-  "description": "Large baseplate remembers its values for Baseplate too, and records its part under its own entry, so Edit part opens its form",
+  "description": "Large baseplate remembers its values for Baseplate too, and records its part under its own entry, so Edit Part opens its form",
   "steps": [
     {
       "plugin": "large-baseplate",

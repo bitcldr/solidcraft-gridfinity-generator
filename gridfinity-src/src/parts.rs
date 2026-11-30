@@ -8,7 +8,7 @@
 use serde_json::{Map, Value, json};
 
 /// The input that tells a run to build the part with this prefix again, in place. It is a greyed
-/// field of the form: Edit part fills it, and nobody types it.
+/// field of the form: Edit Part fills it, and nobody types it.
 pub const REPLACE: &str = "replace";
 
 /// A part as stored in the design.

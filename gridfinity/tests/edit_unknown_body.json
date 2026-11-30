@@ -1,5 +1,5 @@
 {
-  "description": "Edit part on an empty design: the picked body is no part this plugin made, refused as invalid input.",
+  "description": "Edit Part on an empty design: the picked body is no part this plugin made, refused as invalid input.",
   "entry": "edit",
   "params": {
     "part": [

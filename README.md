@@ -12,7 +12,7 @@ You need SolidCraft 0.52 or later.
 2. Paste `https://github.com/bitcldr/solidcraft-gridfinity-generator`.
 3. Click Install.
 
-The Model tab then has a Gridfinity Generator group with the buttons Bin, Baseplate and Edit part. SolidCraft offers each new release as an update.
+The Model tab then has the buttons Bin, Baseplate and Edit Part in its Plugins group. The Baseplate button opens a menu with Baseplate and Large Baseplate. SolidCraft offers each new release as an update.
 
 ## More
 

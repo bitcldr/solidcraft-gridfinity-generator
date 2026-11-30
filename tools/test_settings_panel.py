@@ -13,7 +13,7 @@ FIELDS = sp.schema_fields(json.loads(PLUGIN.read_text()))
 class Fields(unittest.TestCase):
     def test_entries_have_their_ribbon_or_menu_title_and_sections(self):
         self.assertEqual(FIELDS["bin"][0], "Bin")
-        self.assertEqual(FIELDS["large-baseplate"][0], "Gridfinity large baseplate")
+        self.assertEqual(FIELDS["large-baseplate"][0], "Large Baseplate")
         by_key = {f["key"]: f for f in FIELDS["baseplate"][1]}
         # A $ref field takes its title from $defs, and a field without a section of its own is in
         # the one before it.

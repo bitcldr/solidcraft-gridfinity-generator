@@ -32,4 +32,4 @@ Dovetails lock the pieces of a filled plate together. One dovetail sits at the m
 
 ## Large plates
 
-One ordinary run can make 256 commands. If a plate needs more, the Baseplate dialog refuses it and names the options that save the most. Gridfinity large baseplate, in the Plugins menu, opens the same dialog as a long job, with no such limit. It has no preview. A progress bar in the operations panel shows each step, and you can cancel it there. It shares its remembered values with Baseplate.
+One ordinary run can make 256 commands. If a plate needs more, the Baseplate dialog refuses it and names the options that save the most. Large Baseplate, under the Baseplate button and in the Plugins menu, opens the same dialog as a long job, with no such limit. It has no preview. A progress bar in the operations panel shows each step, and you can cancel it there. It shares its remembered values with Baseplate.
