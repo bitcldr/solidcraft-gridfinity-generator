@@ -1,6 +1,7 @@
 """Makes the manual's animated GIFs from the recipes in manual/recipes/.
 
-Each recipe is a JSON file. Its GIF goes to manual/images/<recipe name>.gif. A recipe runs the
+Each recipe is a JSON file. Its GIF goes to the same path in manual/assets/, with .gif for
+.json: manual/recipes/bin/lids.json makes manual/assets/bin/lids.gif. A recipe runs the
 plugin with solidcraft-cli, renders frames with `solidcraft-cli snapshot` and joins them with
 ffmpeg. Steps have the format of the scenarios (see tools/scenario.py): {"plugin": entry,
 "params": {...}} or {"command": id, "params": {...}}.
@@ -61,7 +62,7 @@ from scenario import CLI, approval, script_for  # noqa: E402
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 PLUGIN = ROOT / "gridfinity" / "plugin.json"
 RECIPES = ROOT / "manual" / "recipes"
-IMAGES = ROOT / "manual" / "images"
+ASSETS = ROOT / "manual" / "assets"
 CAPTION_FONT = "Arial:bold"
 PANEL_FONT = "Arial"
 
@@ -98,7 +99,7 @@ def with_defaults(steps):
 
 class Recipe:
     def __init__(self, path, approval_hash, tmp, jobs):
-        self.path = path
+        self.path = path.resolve()
         self.name = path.stem
         self.data = json.loads(path.read_text())
         self.approval = approval_hash
@@ -247,7 +248,7 @@ class Recipe:
         frames = {"build": self.build, "turntable": self.turntable, "variants": self.variants}[kind]()
         if self.data.get("panel", True):
             frames = self.with_panels(frames)
-        return gif(frames, IMAGES / f"{self.name}.gif", self.tmp, palette_each_frame=kind == "variants")
+        return gif(frames, (ASSETS / self.path.relative_to(RECIPES)).with_suffix(".gif"), self.tmp, palette_each_frame=kind == "variants")
 
 
 def gif(frames, out, tmp, palette_each_frame=False):
@@ -274,7 +275,7 @@ def main(argv):
     parser.add_argument("recipes", nargs="*", type=pathlib.Path, help="recipe files (default: every recipe)")
     parser.add_argument("--jobs", type=int, default=max(1, (os.cpu_count() or 2) // 2), help="snapshots rendered at once")
     args = parser.parse_args(argv)
-    paths = args.recipes or sorted(RECIPES.glob("*.json"))
+    paths = args.recipes or sorted(RECIPES.rglob("*.json"))
     approval_hash = approval()
     failed = 0
     for path in paths:

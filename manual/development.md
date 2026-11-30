@@ -29,7 +29,7 @@ The tag starts the Release workflow, which publishes a release with `gridfinity-
 
 ## The animations
 
-The manual's GIFs are in `manual/images/`. Each GIF has a recipe in `manual/recipes/` with the same name. `tools/make_gifs.py` runs a recipe with `solidcraft-cli`, renders the frames with `solidcraft-cli snapshot` and joins them with `ffmpeg`. Its first lines describe the recipe format.
+The manual's GIFs are in `manual/assets/`, in a folder for each kind of part: `bin/` and `baseplate/`. Each GIF has a recipe at the same path in `manual/recipes/`, for example `manual/recipes/bin/lids.json` for `manual/assets/bin/lids.gif`. `tools/make_gifs.py` runs a recipe with `solidcraft-cli`, renders the frames with `solidcraft-cli snapshot` and joins them with `ffmpeg`. Its first lines describe the recipe format.
 
 A script cannot open a plugin dialog, so the GIFs do not show the real one. Instead, `tools/settings_panel.py` draws a settings panel to the right of the model. The panel lists the fields that the recipe sets, under the dialog's sections and with the dialog's titles. In a GIF with one frame for each variant, the panel marks in orange the fields that changed since the frame before.
 
@@ -37,7 +37,7 @@ You need `ffmpeg` and ImageMagick (`magick`), and the Arial font for the labels 
 
 ```sh
 mise run gifs                                               # every GIF, about 2 minutes
-python3 tools/make_gifs.py manual/recipes/bin-lids.json     # one GIF
+python3 tools/make_gifs.py manual/recipes/bin/lids.json     # one GIF
 ```
 
-If a change alters how the parts look, make the GIFs again. To add a GIF, add a recipe, make the GIF, and show it on a page with `![text](images/<name>.gif)`.
+If a change alters how the parts look, make the GIFs again. To add a GIF, add a recipe, make the GIF, and show it on a page with `![text](assets/<kind>/<name>.gif)`.

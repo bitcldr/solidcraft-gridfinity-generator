@@ -27,7 +27,7 @@ class Defaults(unittest.TestCase):
 
 class Recipes(unittest.TestCase):
     def test_every_recipe_names_a_kind_and_known_fields(self):
-        recipes = sorted(mg.RECIPES.glob("*.json"))
+        recipes = sorted(mg.RECIPES.rglob("*.json"))
         self.assertTrue(recipes)
         for path in recipes:
             recipe = json.loads(path.read_text())

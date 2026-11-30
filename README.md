@@ -2,7 +2,7 @@
 
 A [SolidCraft](https://solidcraft.io) plugin that makes parametric Gridfinity bins and baseplates. It is a port of the [Fusion 360 Gridfinity Generator](https://github.com/Le0Michine/FusionGridfinityGenerator) add-in.
 
-![Two bins on a baseplate](manual/images/overview.gif)
+![Two bins on a baseplate](manual/assets/overview.gif)
 
 ## Install
 
