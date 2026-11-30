@@ -1,0 +1,37 @@
+{
+  "description": "An L-shaped 2x2 light plate, the back right cell left out: trimmed along the shape, its outer corners as round as a plain plate's, the inner one filled round.",
+  "entry": "baseplate",
+  "params": {
+    "plateWidth": 2,
+    "plateLength": 2,
+    "hasCustomShape": true,
+    "shapeCells": "#./##",
+    "hasMagnetSockets": false,
+    "hasScrewHoles": false
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity baseplate 2x2",
+          "volume_mm3": 3815.676765,
+          "bbox": {
+            "min": [
+              -0.2,
+              -0.2,
+              -5.0
+            ],
+            "max": [
+              83.7,
+              83.7,
+              -0.5
+            ]
+          },
+          "area_mm2": 5387.853465
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

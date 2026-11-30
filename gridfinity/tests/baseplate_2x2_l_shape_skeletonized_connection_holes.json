@@ -1,0 +1,37 @@
+{
+  "description": "The L shape as a skeletonized plate with connection holes: the holes and cutouts of the left-out cell go with it.",
+  "entry": "baseplate",
+  "params": {
+    "plateWidth": 2,
+    "plateLength": 2,
+    "hasCustomShape": true,
+    "shapeCells": "#./##",
+    "plateType": "Skeletonized",
+    "hasConnectionHoles": true
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity baseplate 2x2",
+          "volume_mm3": 17035.962765,
+          "bbox": {
+            "min": [
+              -0.2,
+              -0.2,
+              -11.4
+            ],
+            "max": [
+              83.7,
+              83.7,
+              -0.5
+            ]
+          },
+          "area_mm2": 12955.68511
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

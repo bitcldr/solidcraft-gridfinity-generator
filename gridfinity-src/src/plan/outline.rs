@@ -72,6 +72,14 @@ impl ShapeOutline {
         [(x as f64 + 0.5) * self.unit_width.value - c, (y as f64 + 0.5) * self.unit_length.value - c]
     }
 
+    /// A point on the straight part of every side of the outline moved in by `offset`, its middle,
+    /// for picks of its edges.
+    pub fn side_points(&self, offset: f64) -> Vec<[f64; 2]> {
+        let points = self.points(offset);
+        let n = points.len();
+        (0..n).map(|i| [(points[i].0.value + points[(i + 1) % n].0.value) / 2.0, (points[i].1.value + points[(i + 1) % n].1.value) / 2.0]).collect()
+    }
+
     /// A point on the straight part of the first side of the outline moved in by `offset`, for a
     /// pick of its edge.
     pub fn first_side_point(&self, offset: f64) -> [f64; 2] {
@@ -94,6 +102,12 @@ impl ShapeOutline {
 
     /// Draws the outline into the sketch being edited.
     pub fn draw(&self, plan: &mut Plan, step: &str, offset: f64, min_convex_radius: f64) {
+        let outer = corner_radius(true, BIN_CORNER_FILLET_RADIUS, offset).max(min_convex_radius);
+        self.draw_with(plan, step, offset, outer, corner_radius(false, BIN_CORNER_FILLET_RADIUS, offset));
+    }
+
+    /// Draws the outline moved in by `offset`, its outer and inner corners of these radii.
+    pub fn draw_with(&self, plan: &mut Plan, step: &str, offset: f64, outer: f64, inner: f64) {
         let points: Vec<Value> = self.points(offset).iter().map(|(x, y)| json!([x.length_expr(), y.length_expr()])).collect();
         let lines = format!("{step} outline");
         plan.push(lines.clone(), "sketch.line", json!({"points": points, "closed": true}));
@@ -105,8 +119,7 @@ impl ShapeOutline {
             if corners.is_empty() {
                 continue;
             }
-            let radius = corner_radius(convex, BIN_CORNER_FILLET_RADIUS, offset);
-            let radius = if convex { radius.max(min_convex_radius) } else { radius };
+            let radius = if convex { outer } else { inner };
             let kind = if convex { "outer" } else { "inner" };
             plan.push(format!("{step} {kind} corners"), "sketch.fillet", json!({"points": corners, "radius": format!("{} mm", format_number(radius))}));
         }
@@ -115,11 +128,19 @@ impl ShapeOutline {
     /// Cuts everything outside the outline, a clearance in from the cell lines, off the targets,
     /// through their full height (`cutOutsideShape`).
     pub fn trim(&self, plan: &mut Plan, scope: &str, name: &str, targets: Value) {
+        let c = self.xy_clearance;
+        self.trim_with(plan, scope, name, targets, c, corner_radius(true, BIN_CORNER_FILLET_RADIUS, c), corner_radius(false, BIN_CORNER_FILLET_RADIUS, c));
+    }
+
+    /// Cuts everything outside the outline moved in by `offset`, its corners of these radii, off
+    /// the targets through their full height.
+    #[allow(clippy::too_many_arguments)]
+    pub fn trim_with(&self, plan: &mut Plan, scope: &str, name: &str, targets: Value, offset: f64, outer: f64, inner: f64) {
         let sketch = format!("{scope} {name} sketch");
         plan.push(format!("{name} sketch"), "sketch.create", json!({"plane": "XY", "name": sketch}));
-        self.draw(plan, name, self.xy_clearance, 0.0);
+        self.draw_with(plan, name, offset, outer, inner);
         // A frame as far again past the outline on every side; its region less the outline is cut.
-        let [x0, y0, x1, y1] = self.extent(self.xy_clearance);
+        let [x0, y0, x1, y1] = self.extent(offset);
         let margin = (x1 - x0).max(y1 - y0);
         plan.push(
             format!("{name} frame"),

@@ -21,6 +21,7 @@ use super::input::{Reader, at_least, parse_object, positive};
 use super::layout::{Align, FillInput, FillLayout, compute_fill_layout};
 use super::placement::find_placement;
 use super::joints::{centers as joint_centers, joint_origins};
+use super::outline::ShapeOutline;
 use super::params::{BASEPLATE_BASE_NAME, BASEPLATE_OWN_NAMES, Paddings, baseplate_parameters, next_free_prefix};
 use super::{Plan, PlanError, reply_ref};
 use serde_json::{Value, json};
@@ -108,6 +109,9 @@ pub struct BaseplateInput {
     /// Holes along the edges, to screw plates side by side together: skeletonized plates only.
     pub has_connection_holes: bool,
     pub connection_hole_size: f64,
+    /// Leaves cells out of a grid units plate (`shape_cells`), an L or T for example.
+    pub has_custom_shape: bool,
+    pub shape_cells: Vec<super::shape::Cell>,
     pub has_padding: bool,
     /// Extra plate past the cells on each side.
     pub padding: Paddings,
@@ -156,6 +160,8 @@ impl Default for BaseplateInput {
             plate_edge_clearance: 0.05,
             has_connection_holes: false,
             connection_hole_size: 3.2,
+            has_custom_shape: false,
+            shape_cells: vec![],
             has_padding: false,
             padding: Paddings { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 },
             area_width: 400.0,
@@ -209,6 +215,8 @@ impl BaseplateInput {
             plate_edge_clearance: at_least("plateEdgeClearance", r.number("plateEdgeClearance", d.plate_edge_clearance)?, 0.0)?,
             has_connection_holes: r.boolean("hasConnectionHoles", d.has_connection_holes)?,
             connection_hole_size: positive("connectionHoleSize", r.number("connectionHoleSize", d.connection_hole_size)?)?,
+            has_custom_shape: r.boolean("hasCustomShape", d.has_custom_shape)?,
+            shape_cells: super::shape::parse(&r.text("shapeCells", "")?).map_err(|e| PlanError::invalid("shapeCells", e))?,
             has_padding: r.boolean("hasPadding", d.has_padding)?,
             padding: Paddings {
                 left: at_least("paddingLeft", r.number("paddingLeft", d.padding.left)?, 0.0)?,
@@ -232,6 +240,15 @@ impl BaseplateInput {
         };
         if input.xy_clearance * 2.0 >= input.base_width.min(input.base_length) {
             return Err(PlanError::invalid("xyClearance", "leaves no room for the sockets"));
+        }
+        if input.sizing == Sizing::GridUnits && input.has_custom_shape {
+            let cells = super::shape::normalize(&input.shape_cells, input.plate_width as i64, input.plate_length as i64);
+            if let Some(error) = super::shape::shape_error(&cells) {
+                return Err(PlanError::invalid("shapeCells", error));
+            }
+            if input.has_padding && !super::shape::is_rectangle(&cells, input.plate_width as i64, input.plate_length as i64) {
+                return Err(PlanError::invalid("hasPadding", "a plate with a custom shape takes no padding"));
+            }
         }
         if input.has_extended_bottom() && input.has_magnet_sockets && input.magnet_socket_depth >= input.extra_bottom_thickness {
             return Err(PlanError::invalid("magnetSocketDepth", format!("must be less than the extra bottom thickness, {} mm", input.extra_bottom_thickness)));
@@ -281,7 +298,10 @@ impl BaseplateInput {
     pub fn shape(&self) -> Result<PlateShape, PlanError> {
         let grid_name = |columns: u32, rows: u32| format!("Gridfinity baseplate {rows}x{columns}");
         if self.sizing == Sizing::GridUnits {
+            let (columns, rows) = (self.plate_width as i64, self.plate_length as i64);
+            let cells = self.has_custom_shape.then(|| super::shape::normalize(&self.shape_cells, columns, rows));
             return Ok(PlateShape {
+                cells: cells.filter(|c| !super::shape::is_rectangle(c, columns, rows)),
                 name: grid_name(self.plate_width, self.plate_length),
                 columns: self.plate_width,
                 rows: self.plate_length,
@@ -315,6 +335,7 @@ impl BaseplateInput {
             // A fill keeps the bin clearance on its outer edges, which face the area's walls.
             edge_clearance: self.xy_clearance,
             pieces: Some(pieces),
+            cells: None,
         })
     }
 
@@ -406,6 +427,8 @@ pub struct PlateShape {
     pub edge_clearance: f64,
     /// The pieces of a fill, row by row.
     pub pieces: Option<Vec<Piece>>,
+    /// The cells of a plate with cells left out; `None` for a full grid.
+    pub cells: Option<Vec<super::shape::Cell>>,
 }
 
 pub struct BaseplatePlan {
@@ -869,8 +892,20 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
 
     let radius = BIN_CORNER_FILLET_RADIUS - c;
     let Some(pieces) = &shape.pieces else {
-        cut_outside_rounded_rectangle_at(&mut plan, scope, "Plate outline trim", [&min_x, &min_y, &max_x, &max_y], radius, vec![plate.clone()]);
-        let edges = bottom_chamfer_edges([min_x.value, min_y.value], [max_x.value, max_y.value], radius, -grid_height);
+        let edges = match &shape.cells {
+            None => {
+                cut_outside_rounded_rectangle_at(&mut plan, scope, "Plate outline trim", [&min_x, &min_y, &max_x, &max_y], radius, vec![plate.clone()]);
+                bottom_chamfer_edges([min_x.value, min_y.value], [max_x.value, max_y.value], radius, -grid_height)
+            }
+            Some(cells) => {
+                // Outer corners as round as a plain plate's; inner ones keep the edge clearance
+                // twice over to a plate filling the notch.
+                let outline = ShapeOutline::new(cells.clone(), w.clone(), l.clone(), c, Default::default());
+                let inner = radius + 2.0 * shape.edge_clearance;
+                outline.trim_with(&mut plan, scope, "Plate outline trim", json!([plate.clone()]), shape.edge_clearance, radius, inner);
+                outline.side_points(shape.edge_clearance).into_iter().map(|[x, y]| [x, y, -grid_height]).collect()
+            }
+        };
         if !edges.is_empty() {
             let picks: Vec<Value> = edges.into_iter().map(pick).collect();
             plan.push(
@@ -950,7 +985,10 @@ fn place(plan: &mut Plan, scope: &str, input: &BaseplateInput, shape: &PlateShap
     // Whole cells only: half cells take no bin foot of their own. A preview goes without them.
     if input.has_joint_origins && !input.is_preview {
         let spans = |n: u32| (0..n).map(|i| (i as f64, 1.0)).collect::<Vec<_>>();
-        let centers = joint_centers(&spans(shape.columns), &spans(shape.rows), w, l, input.xy_clearance, offset.as_ref());
+        let mut centers = joint_centers(&spans(shape.columns), &spans(shape.rows), w, l, input.xy_clearance, offset.as_ref());
+        if let Some(cells) = &shape.cells {
+            centers.retain(|(c, r, _, _)| cells.contains(&(*c as i64, *r as i64)));
+        }
         joint_origins(plan, scope, "Socket joint origin", &centers);
     }
     // The run's features in one folder of the history, named like the component.
@@ -994,10 +1032,46 @@ mod tests {
                 Value::String(s) if s == "Custom" => json!("Prusa XL"),
                 Value::String(s) if s == "Center" && key == "alignmentX" => json!("Left"),
                 Value::String(s) if s == "Center" => json!("Back"),
+                Value::String(s) if s.is_empty() => json!("#./##"),
                 other => panic!("no change for {key}: {other}"),
             };
+            // A custom shape needs its cells.
+            if key == "hasCustomShape" {
+                changed["shapeCells"] = json!("##/##/#.");
+            }
             assert_ne!(BaseplateInput::parse(&Value::Object(changed)).unwrap(), BaseplateInput::default(), "{key} is ignored");
         }
+    }
+
+    #[test]
+    fn a_custom_shape_leaves_cells_out_of_a_grid_units_plate() {
+        let shape = |params: Value| BaseplateInput::parse(&params).unwrap().shape().unwrap().cells;
+        // An L on a 2 by 2 plate: the back right cell left out.
+        assert_eq!(shape(json!({"plateWidth": 2, "plateLength": 2, "hasCustomShape": true, "shapeCells": "#./##"})), Some(vec![(0, 0), (0, 1), (1, 0)]));
+        // Every cell, or the option off: a plain plate.
+        assert_eq!(shape(json!({"plateWidth": 2, "plateLength": 2, "hasCustomShape": true, "shapeCells": "##/##"})), None);
+        assert_eq!(shape(json!({"plateWidth": 2, "plateLength": 2, "shapeCells": "#./##"})), None);
+        // A fill takes no shape.
+        assert_eq!(shape(fill(json!({"hasCustomShape": true, "shapeCells": "#./##"}))), None);
+        let refused = |params: Value| field_of(BaseplateInput::parse(&params).unwrap_err());
+        assert_eq!(refused(json!({"plateWidth": 2, "plateLength": 2, "hasCustomShape": true, "shapeCells": "#./.#"})), "shapeCells");
+        assert_eq!(refused(json!({"plateWidth": 2, "plateLength": 2, "hasCustomShape": true, "shapeCells": "#./##", "hasPadding": true})), "hasPadding");
+    }
+
+    #[test]
+    fn a_shaped_plate_is_trimmed_along_its_outline_with_its_joint_origins_on_its_cells() {
+        let input = BaseplateInput::parse(&json!({"plateWidth": 2, "plateLength": 2, "hasCustomShape": true, "shapeCells": "#./##", "hasJointOrigins": true})).unwrap();
+        let plan = plan_baseplate(&input, &[]).plan;
+        let commands: Vec<&str> = plan.steps.iter().map(|s| s.name.as_str()).collect();
+        assert!(commands.contains(&"Plate outline trim outline"));
+        // Six sides, six chamfer picks; the outer corners as round as a plain plate's.
+        let chamfer = plan.steps.iter().find(|s| s.name == "Plate bottom chamfer").unwrap();
+        assert_eq!(chamfer.args["edges"].as_array().unwrap().len(), 6);
+        let outer = plan.steps.iter().find(|s| s.name == "Plate outline trim outer corners").unwrap();
+        assert_eq!(outer.args["radius"], "3.75 mm");
+        let inner = plan.steps.iter().find(|s| s.name == "Plate outline trim inner corners").unwrap();
+        assert_eq!(inner.args["radius"], "3.85 mm");
+        assert_eq!(plan.steps.iter().filter(|s| s.command == "joint.origin").count(), 3);
     }
 
     #[test]

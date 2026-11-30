@@ -725,6 +725,12 @@
             "plateLength": {
               "$ref": "#/$defs/plate_plateLength"
             },
+            "hasCustomShape": {
+              "$ref": "#/$defs/plate_hasCustomShape"
+            },
+            "shapeCells": {
+              "$ref": "#/$defs/plate_shapeCells"
+            },
             "areaWidth": {
               "$ref": "#/$defs/plate_areaWidth"
             },
@@ -846,6 +852,12 @@
             },
             "plateLength": {
               "$ref": "#/$defs/plate_plateLength"
+            },
+            "hasCustomShape": {
+              "$ref": "#/$defs/plate_hasCustomShape"
+            },
+            "shapeCells": {
+              "$ref": "#/$defs/plate_shapeCells"
             },
             "areaWidth": {
               "$ref": "#/$defs/plate_areaWidth"
@@ -1582,6 +1594,34 @@
       "x-solidcraft-section": "Edit",
       "x-solidcraft-enabled-when": {
         "any": []
+      }
+    },
+    "plate_hasCustomShape": {
+      "type": "boolean",
+      "title": "Custom shape",
+      "description": "Leave cells out, an L or T shape round something in the drawer for example",
+      "default": false,
+      "x-solidcraft-enabled-when": {
+        "field": "sizingMode",
+        "eq": "Grid units"
+      }
+    },
+    "plate_shapeCells": {
+      "type": "string",
+      "title": "Shape",
+      "description": "A row of # (a cell) and . (no cell) per row of cells, from the back row to the front, rows separated by /. An L: #../#../###",
+      "default": "",
+      "x-solidcraft-enabled-when": {
+        "all": [
+          {
+            "field": "sizingMode",
+            "eq": "Grid units"
+          },
+          {
+            "field": "hasCustomShape",
+            "eq": true
+          }
+        ]
       }
     }
   }

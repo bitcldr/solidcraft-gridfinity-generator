@@ -1,0 +1,36 @@
+{
+  "description": "A T-shaped 3x3 light plate with joint origins on its five cells only.",
+  "entry": "baseplate",
+  "params": {
+    "plateWidth": 3,
+    "plateLength": 3,
+    "hasCustomShape": true,
+    "shapeCells": "###/.#./.#.",
+    "hasJointOrigins": true
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity baseplate 3x3",
+          "volume_mm3": 6414.968791,
+          "bbox": {
+            "min": [
+              -0.2,
+              -0.2,
+              -5.0
+            ],
+            "max": [
+              125.7,
+              125.7,
+              -0.5
+            ]
+          },
+          "area_mm2": 8780.769711
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}
