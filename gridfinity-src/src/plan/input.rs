@@ -128,15 +128,15 @@ impl BinInput {
 
     /// Each compartment's label text and icon, in compartment order (by column, then row).
     ///
-    /// The label text is one label for every compartment, or, with `;`, one per compartment in
-    /// reading order: the back row first, left to right; a merged compartment is in the row of
-    /// its back edge. An empty entry, or a compartment past the last one, gets no text. A label of
-    /// the compartment's own (the compartment layout's) comes first, and so does its icon.
+    /// A compartment with a label of its own (from the compartment layout) shows it, and its
+    /// icon. The label text labels the others: with one text all of them, or, with `;`, one each
+    /// in reading order: the back row first, left to right, a merged compartment in the row of its
+    /// back edge. An empty entry, or a compartment past the last one, gets no text.
     pub fn compartment_labels(&self) -> Vec<(String, Option<&'static super::icons::Icon>)> {
         let pockets = super::compartments::normalize(&self.compartment_pockets, self.compartments_x, self.compartments_y);
         let per_compartment: Option<Vec<String>> = self.label_text.contains(';').then(|| self.label_text.split(';').map(|t| t.trim().to_string()).collect());
-        // Each compartment's place in reading order.
-        let mut reading: Vec<usize> = (0..pockets.len()).collect();
+        // Each unlabelled compartment's place in reading order.
+        let mut reading: Vec<usize> = (0..pockets.len()).filter(|&i| pockets[i].label.trim().is_empty()).collect();
         reading.sort_by_key(|&i| (std::cmp::Reverse(pockets[i].y + pockets[i].length), pockets[i].x));
         let mut rank = vec![0; pockets.len()];
         for (place, &i) in reading.iter().enumerate() {
@@ -586,8 +586,12 @@ mod tests {
         assert_eq!(labels(json!({"compartmentsX": 2, "labelText": "All"})), ["All", "All"]);
         // A merged compartment counts in the row of its back edge; its own label comes first.
         let merged = labels(json!({"compartmentsX": 3, "compartmentsY": 2, "labelText": "A; B; C; D; E", "compartmentPockets": "2,0,1,2; 0,0,1,1: Own"}));
-        // Reading order: (0,1) A, (1,1) B, (2,0)+2 rows C, (0,0) D, (1,0) E.
-        assert_eq!(merged, ["Own", "A", "E", "B", "C"]);
+        // Reading order of the unlabelled ones: (0,1) A, (1,1) B, (2,0)+2 rows C, (1,0) D.
+        assert_eq!(merged, ["Own", "A", "D", "B", "C"]);
+        // The label text fills only the compartments without a label of their own.
+        let mixed = labels(json!({"compartmentsX": 2, "compartmentsY": 3, "labelText": "M3;M1", "compartmentPockets": "0,0,1,2:L1;0,2,1,1:L2;1,2,1,1:L3;"}));
+        // Compartment order (0,0) (0,2) (1,0) (1,1) (1,2): the right column's middle gets M3, its front M1.
+        assert_eq!(mixed, ["L1", "L2", "M1", "M3", "L3"]);
     }
 
     #[test]

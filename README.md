@@ -33,7 +33,9 @@ A custom shape is a row of `#` (a cell) and `.` (no cell) for each row of feet, 
 
 Merged compartments are a list with a semicolon between the items. Each item is `x,y,width,length` in cells of the compartment grid. An optional depth in mm from the top follows after a comma. An optional label and icon follow after a colon each, for example `0,0,2,1: M3 screws: Hex nut; 2,0,1,2,10`. A compartment without a label shows the bin's label text and icon. The icon `None` leaves the icon out.
 
-The Label text field labels every compartment with one text, or each compartment with its own when the labels are separated by `;`. The order is the reading order: the back row first, left to right. A merged compartment counts in the row of its back edge. An empty entry, or a compartment past the last label, gets no text. A label in Merged compartments comes first. For 3 by 2 compartments, `M3; M4; M5; Nuts; Washers; Springs` puts M3, M4 and M5 on the back row and Nuts, Washers and Springs on the front row.
+The Label text field labels the compartments without a label of their own from Merged compartments. One text labels all of them. Labels separated by `;` label them one each, in reading order: the back row first, left to right. A merged compartment counts in the row of its back edge. An empty entry, or a compartment past the last label, gets no text. For 3 by 2 compartments, `M3; M4; M5; Nuts; Washers; Springs` puts M3, M4 and M5 on the back row and Nuts, Washers and Springs on the front row.
+
+Both fields together: with 2 by 3 compartments, Merged compartments `0,0,1,2: L1; 0,2,1,1: L2; 1,2,1,1: L3` and Label text `M3; M1` label the left column L2 and L1, the back right compartment L3, and the two compartments in front of it M3 and M1.
 
 ## Baseplates
 

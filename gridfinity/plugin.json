@@ -516,7 +516,7 @@
                 "field": "hasTab",
                 "eq": true
               },
-              "description": "One label for every compartment, or one per compartment separated by ';', in reading order: back row first, left to right. Example: M3; M4; Nuts"
+              "description": "Labels the compartments without a label of their own: one text for all, or one each separated by ';', in reading order, back row first, left to right. Example: M3; M4; Nuts"
             },
             "labelIcon": {
               "type": "string",
