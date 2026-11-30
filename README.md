@@ -13,7 +13,7 @@ You need SolidCraft 0.52 or later.
 
 You can also download `gridfinity-<version>.zip` from a [release](https://github.com/bitcldr/solidcraft-gridfinity-generator/releases), or build it (see [Build and test](#build-and-test)), and choose Install plugin….
 
-The Model tab then has a Gridfinity Generator group with four buttons: Bin, Baseplate, Large baseplate and Edit part. SolidCraft checks the repository for new releases and offers the updates.
+The Model tab then has a Gridfinity Generator group with three buttons: Bin, Baseplate and Edit part. The Plugins menu also has Gridfinity large baseplate. SolidCraft checks the repository for new releases and offers the updates.
 
 ## Bins
 
@@ -44,7 +44,7 @@ The Baseplate dialog makes a light, skeletonized or full plate. A plate is sized
 - Grid units: the cells along X and Y, with optional padding on each side.
 - Fill area: the plate fills an area, such as a drawer. The plugin finds the cells, then fills the rest with padding or a row of half cells. It cuts the plate into pieces that fit your print bed. Pick the printer from the list, or choose Custom and enter the bed size. A preview spreads the pieces 5 mm apart, so you can tell them apart.
 
-Large baseplate opens the same dialog as a long job, for a plate too large for one ordinary run (see [Limits](#limits)). It has no preview. A progress bar in the operations panel shows each step, and you can cancel it there. It shares its remembered values with Baseplate.
+Gridfinity large baseplate, in the Plugins menu, opens the same dialog as a long job, for a plate too large for one ordinary run (see [Limits](#limits)). It has no preview. A progress bar in the operations panel shows each step, and you can cancel it there. It shares its remembered values with Baseplate.
 
 A full or skeletonized plate can have magnet sockets and countersunk screw holes. A skeletonized plate can have connection holes along the edges without padding, for screws that hold plates together. Joint origins under every socket are optional.
 
@@ -73,7 +73,7 @@ SolidCraft also runs this step before a script or an MCP call. If such a call le
 ## Limits
 
 - The plugin builds the shell of a shelled bin from pieces, because SolidCraft cannot shell a bin with feet. It is always the sharp shell, and it can differ from Fusion's by up to 1 percent.
-- SolidCraft lets one ordinary plugin run make 256 commands. The plugin counts a part's commands before it builds anything. If a part needs more, the plugin refuses it at once and names the options that save the most, for example joint origins, which take one command per cell. A plate that needs more can be built with Large baseplate, a long job with no such limit.
+- SolidCraft lets one ordinary plugin run make 256 commands. The plugin counts a part's commands before it builds anything. If a part needs more, the plugin refuses it at once and names the options that save the most, for example joint origins, which take one command per cell. A plate that needs more can be built with Gridfinity large baseplate from the Plugins menu, a long job with no such limit.
 - Plugin dialogs have no tabs, and their sections always open expanded.
 - The plugin does not export files, take screenshots, or load and save settings as JSON.
 

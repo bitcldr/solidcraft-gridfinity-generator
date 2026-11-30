@@ -818,11 +818,6 @@
         "dialog_hook": true,
         "slots": [
           {
-            "kind": "ribbon",
-            "name": "Model",
-            "label": "Large baseplate"
-          },
-          {
             "kind": "menu",
             "name": "Gridfinity large baseplate"
           }

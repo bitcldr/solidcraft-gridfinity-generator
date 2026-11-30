@@ -251,7 +251,7 @@ mod component {
                             Some(before + plan_baseplate(&BaseplateInput { occupied: input.occupied.clone(), spot: input.spot, is_preview: preview, ..parsed }, &names).plan.steps.len() + AFTER_PLAN)
                         };
                         let savings = budget::savings(&params, &crate::settings::fields(entry), needed, count);
-                        let elsewhere = (entry == "baseplate").then_some("make it with Large baseplate, a long job without a preview");
+                        let elsewhere = (entry == "baseplate").then_some("make it with Gridfinity large baseplate in the Plugins menu, a long job without a preview");
                         budget::check("baseplate", needed, calls_allowed(entry), &savings, elsewhere).map_err(to_error)?;
                     }
                     let made = run_plan(&plate.plan, before, entry == "large-baseplate")?;
