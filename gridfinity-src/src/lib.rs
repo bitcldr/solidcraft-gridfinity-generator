@@ -158,6 +158,22 @@ mod component {
         Ok(())
     }
 
+    /// For a fill with a picked floor: the params with the floor's area, the area's corner and
+    /// height, and the commands that took. Grid units plates leave a pick alone.
+    fn with_floor(params: &Value) -> Result<(Value, Option<[f64; 3]>, usize), PluginError> {
+        let fill = params.get("sizingMode").and_then(Value::as_str) == Some("Fill area");
+        let Some((body, index)) = crate::plan::floor::picked_face(params).filter(|_| fill) else { return Ok((params.clone(), None, 0)) };
+        let faces = query("model.faces", json!({"body": body}))?;
+        let edges = query("model.edges", json!({"body": body}))?;
+        let floor = crate::plan::floor::floor_extent(&faces, &edges, index).map_err(|e| to_error(PlanError::invalid("floor", e)))?;
+        let clearance = params.get("xyClearance").and_then(Value::as_f64).unwrap_or(crate::plan::consts::BIN_XY_CLEARANCE);
+        let (width, length, [x, y]) = crate::plan::floor::fill_area(&floor, clearance);
+        let mut params = params.clone();
+        params["areaWidth"] = json!(width);
+        params["areaLength"] = json!(length);
+        Ok((params, Some([x, y, floor.z]), 2))
+    }
+
     /// The `edit` entry: opens the form of the part that holds the picked body, filled with the
     /// values it was made with.
     fn edit(params: &Value) -> Result<String, PluginError> {
@@ -236,14 +252,17 @@ mod component {
                 }
                 "baseplate" | "large-baseplate" => {
                     let preview = is_preview()?;
+                    // A fill on a picked drawer floor takes the floor's size and sits on it.
+                    let (params, floor, floor_queries) = with_floor(&params)?;
                     let parsed = BaseplateInput::parse(&params).map_err(to_error)?;
+                    let parsed = BaseplateInput { floor, ..parsed };
                     let replaced = replaced_part(entry, &params)?;
                     let removed = replaced.as_ref().map(remove).transpose()?.unwrap_or(0);
                     let (occupied, queries) = occupied(Kind::Baseplate)?;
                     let input = BaseplateInput { is_preview: preview, occupied, spot: replaced.as_ref().and_then(|p| p.spot), ..parsed };
                     let names = parameter_names()?;
                     let plate = plan_baseplate(&input, &names);
-                    let before = 2 + queries + removed;
+                    let before = 2 + queries + removed + floor_queries;
                     let needed = before + plate.plan.steps.len() + AFTER_PLAN;
                     if needed > calls_allowed(entry) {
                         let count = |changed: &Value| {

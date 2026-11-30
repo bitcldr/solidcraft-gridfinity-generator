@@ -1,0 +1,53 @@
+{
+  "description": "A picked wall is no drawer floor: refused, naming the field",
+  "steps": [
+    {
+      "command": "solid.box",
+      "params": {
+        "length": 300,
+        "width": 200,
+        "height": 60
+      }
+    },
+    {
+      "command": "solid.shell",
+      "params": {
+        "body": "Body1",
+        "faces": [
+          [
+            150,
+            100,
+            60
+          ]
+        ],
+        "thickness": "3 mm"
+      }
+    },
+    {
+      "plugin": "baseplate",
+      "params": {
+        "sizingMode": "Fill area",
+        "printBed": "Custom",
+        "bedWidth": 180,
+        "bedLength": 180,
+        "hasJointOrigins": true,
+        "floor": [
+          {
+            "type": "face",
+            "body": "Body1",
+            "index": 9,
+            "point": [
+              3.0,
+              172.6,
+              27.4
+            ]
+          }
+        ]
+      }
+    }
+  ],
+  "fails": {
+    "step": 2,
+    "contains": "pick a flat floor that faces up"
+  }
+}

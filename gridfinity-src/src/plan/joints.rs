@@ -34,6 +34,11 @@ pub fn centers(spans_x: &[(f64, f64)], spans_y: &[(f64, f64)], unit_x: &Dim, uni
 /// Adds a joint origin at the base bottom of each centre, named `name` and the cell (`1-1` for
 /// the first).
 pub fn joint_origins(plan: &mut Plan, scope: &str, name: &str, centers: &[Center]) {
+    joint_origins_at(plan, scope, name, centers, 0.0);
+}
+
+/// Adds the joint origins `lift` above the base bottom: a plate built on a drawer floor.
+pub fn joint_origins_at(plan: &mut Plan, scope: &str, name: &str, centers: &[Center], lift: f64) {
     if centers.is_empty() {
         return;
     }
@@ -41,7 +46,7 @@ pub fn joint_origins(plan: &mut Plan, scope: &str, name: &str, centers: &[Center
     plan.push(
         format!("{name} sketch"),
         "sketch.create",
-        json!({"plane": "XY", "offset": format!("{} mm", format_number(-BIN_BASE_HEIGHT)), "name": sketch}),
+        json!({"plane": "XY", "offset": format!("{} mm", format_number(lift - BIN_BASE_HEIGHT)), "name": sketch}),
     );
     // All the points in one call: a construction line through them, its segments named, so each
     // point is a segment's start (the last one the last segment's end). One alone is a point.

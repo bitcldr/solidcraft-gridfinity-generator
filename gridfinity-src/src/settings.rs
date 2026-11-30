@@ -20,8 +20,8 @@ pub fn fields(entry: &str) -> Map<String, Value> {
     };
     let mut out = Map::new();
     for (key, property) in schema["input_schema"]["properties"].as_object().into_iter().flatten() {
-        // Which part a run builds again is no choice to remember.
-        if key == crate::parts::REPLACE {
+        // Which part a run builds again is no choice to remember, and a pick belongs to its design.
+        if key == crate::parts::REPLACE || property.get("x-solidcraft-selection").is_some() {
             continue;
         }
         let mut property = property.clone();

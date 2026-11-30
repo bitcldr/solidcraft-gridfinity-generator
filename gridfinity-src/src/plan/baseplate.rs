@@ -20,7 +20,7 @@ use super::holes::cylinder;
 use super::input::{Reader, at_least, parse_object, positive};
 use super::layout::{Align, FillInput, FillLayout, compute_fill_layout};
 use super::placement::find_placement;
-use super::joints::{centers as joint_centers, joint_origins};
+use super::joints::{centers as joint_centers, joint_origins, joint_origins_at};
 use super::outline::ShapeOutline;
 use super::dovetail::{PieceCells, dovetails, seams};
 use super::params::{BASEPLATE_BASE_NAME, BASEPLATE_OWN_NAMES, Paddings, baseplate_parameters, next_free_prefix};
@@ -139,6 +139,9 @@ pub struct BaseplateInput {
     pub occupied: Vec<[f64; 4]>,
     /// Not an input: the grid offset of the plate this run builds again, which keeps its spot.
     pub spot: Option<(i64, i64)>,
+    /// Not an input: a fill built on a picked drawer floor, its area's min corner and the floor's
+    /// height (see `floor`).
+    pub floor: Option<[f64; 3]>,
     /// Not an input: set when the dialog previews the plate, which then spreads the pieces apart.
     pub is_preview: bool,
 }
@@ -182,6 +185,7 @@ impl Default for BaseplateInput {
             has_joint_origins: false,
             occupied: vec![],
             spot: None,
+            floor: None,
             is_preview: false,
         }
     }
@@ -244,6 +248,7 @@ impl BaseplateInput {
             has_joint_origins: r.boolean("hasJointOrigins", d.has_joint_origins)?,
             occupied: vec![],
             spot: None,
+            floor: None,
             is_preview: false,
         };
         if input.xy_clearance * 2.0 >= input.base_width.min(input.base_length) {
@@ -955,7 +960,10 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
     if !picks.is_empty() {
         plan.push("Plate bottom chamfer", "solid.chamfer", json!({"edges": picks, "distance": format!("{} mm", format_number(BOTTOM_CHAMFER)), "name": format!("{scope} Plate bottom chamfer")}));
     }
-    plan.push("pieces measure", "inspect.measure", json!({"bodies": reply_ref("Plate pieces cut", "/bodies")}));
+    // The pieces are the bodies the cut changed and made: its `bodies` lists every body of the
+    // design, a drawer under the plate included.
+    let pieces_cut = json!([{"$splice": reply_ref("Plate pieces cut", "/changed_bodies")}, {"$splice": reply_ref("Plate pieces cut", "/created_bodies")}]);
+    plan.push("pieces measure", "inspect.measure", json!({"bodies": pieces_cut}));
     let mut renamed = vec![];
     for (piece, [x0, y0, x1, y1]) in pieces.iter().zip(&outlines) {
         let at = [(x0.value + x1.value) / 2.0, (y0.value + y1.value) / 2.0];
@@ -988,6 +996,23 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
 /// the plan. Returns the grid offset.
 #[allow(clippy::too_many_arguments)]
 fn place(plan: &mut Plan, scope: &str, input: &BaseplateInput, shape: &PlateShape, extent: [f64; 4], w: &Dim, l: &Dim, bodies: Vec<Value>) -> Option<(i64, i64)> {
+    // On a drawer floor: the area's corner on the floor's, the plate bottom on the floor.
+    if let Some([x, y, z]) = input.floor {
+        let lift = z + input.grid_height();
+        let offset = [Dim::length(x - extent[0]), Dim::length(y - extent[1])];
+        plan.push(
+            "placement",
+            "solid.move",
+            json!({"bodies": bodies, "translate": [offset[0].length_expr(), offset[1].length_expr(), format!("{} mm", format_number(lift))], "name": format!("{scope} Baseplate on the floor")}),
+        );
+        if input.has_joint_origins && !input.is_preview {
+            let spans = |n: u32| (0..n).map(|i| (i as f64, 1.0)).collect::<Vec<_>>();
+            let centers = joint_centers(&spans(shape.columns), &spans(shape.rows), w, l, input.xy_clearance, Some(&offset));
+            joint_origins_at(plan, scope, "Socket joint origin", &centers, lift);
+        }
+        finish(plan, input, shape);
+        return None;
+    }
     let (x, y) = input.spot.unwrap_or_else(|| find_placement(extent, &input.occupied, input.base_width, input.base_length));
     let offset = ((x, y) != (0, 0)).then(|| [w * x as f64, l * y as f64]);
     if let Some([dx, dy]) = &offset {
@@ -1006,11 +1031,15 @@ fn place(plan: &mut Plan, scope: &str, input: &BaseplateInput, shape: &PlateShap
         }
         joint_origins(plan, scope, "Socket joint origin", &centers);
     }
-    // The run's features in one folder of the history, named like the component.
-    plan.group_features(&component_name(input, &shape));
+    finish(plan, input, shape);
+    Some((x, y))
+}
+
+/// Ends a plate's plan: its features in one folder of the history, named like the component.
+fn finish(plan: &mut Plan, input: &BaseplateInput, shape: &PlateShape) {
+    plan.group_features(&component_name(input, shape));
     plan.push("activate root", "component.activate", json!({"component": 0}));
     plan.push("view fit", "view.fit", json!({}));
-    Some((x, y))
 }
 
 #[cfg(test)]

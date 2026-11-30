@@ -55,7 +55,9 @@
       "timeline.ungroup",
       "component.delete",
       "parameters.delete",
-      "component.list"
+      "component.list",
+      "model.faces",
+      "model.edges"
     ],
     "entries": [
       {
@@ -821,6 +823,9 @@
             "areaLength": {
               "$ref": "#/$defs/plate_areaLength"
             },
+            "floor": {
+              "$ref": "#/$defs/plate_floor"
+            },
             "alignmentX": {
               "$ref": "#/$defs/plate_alignmentX"
             },
@@ -954,6 +959,9 @@
             },
             "areaLength": {
               "$ref": "#/$defs/plate_areaLength"
+            },
+            "floor": {
+              "$ref": "#/$defs/plate_floor"
             },
             "alignmentX": {
               "$ref": "#/$defs/plate_alignmentX"
@@ -1748,6 +1756,19 @@
             "field": "hasDovetails",
             "eq": true
           }
+        ]
+      }
+    },
+    "plate_floor": {
+      "type": "array",
+      "title": "Drawer floor",
+      "description": "Optional, for Fill area: pick the floor of a drawer in the design. The plate takes its size, less the clearance on every side, and sits on it",
+      "minItems": 1,
+      "maxItems": 1,
+      "x-solidcraft-selection": {
+        "version": 1,
+        "accept": [
+          "face"
         ]
       }
     }
