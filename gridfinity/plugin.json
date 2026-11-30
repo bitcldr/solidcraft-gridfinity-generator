@@ -515,7 +515,8 @@
               "x-solidcraft-enabled-when": {
                 "field": "hasTab",
                 "eq": true
-              }
+              },
+              "description": "One label for every compartment, or one per compartment separated by ';', in reading order: back row first, left to right. Example: M3; M4; Nuts"
             },
             "labelIcon": {
               "type": "string",

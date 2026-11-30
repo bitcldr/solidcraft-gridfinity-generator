@@ -1,0 +1,70 @@
+{
+  "description": "Labels separated by ';' go to the compartments in reading order, back row first: each compartment gets its own text parameter with its own label",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 3,
+        "binLength": 2,
+        "binHeight": 3,
+        "compartmentsX": 3,
+        "compartmentsY": 2,
+        "hasTab": true,
+        "labelStyle": "Engraved",
+        "labelText": "M3; M4; M5; Nuts; Washers; Springs"
+      }
+    },
+    {
+      "command": "parameters.list",
+      "params": {
+        "filter": "user"
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 2,
+      "pointer": "/body_count",
+      "equals": 1
+    },
+    {
+      "step": 1,
+      "pointer": "/count",
+      "equals": 10
+    },
+    {
+      "step": 1,
+      "pointer": "/parameters/4/name",
+      "equals": "gfBin1_label1"
+    },
+    {
+      "step": 1,
+      "pointer": "/parameters/4/expression",
+      "equals": "Nuts"
+    },
+    {
+      "step": 1,
+      "pointer": "/parameters/5/name",
+      "equals": "gfBin1_label2"
+    },
+    {
+      "step": 1,
+      "pointer": "/parameters/5/expression",
+      "equals": "M3"
+    },
+    {
+      "step": 1,
+      "pointer": "/parameters/9/name",
+      "equals": "gfBin1_label6"
+    },
+    {
+      "step": 1,
+      "pointer": "/parameters/9/expression",
+      "equals": "M5"
+    }
+  ]
+}

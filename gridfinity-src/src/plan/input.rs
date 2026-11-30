@@ -126,13 +126,31 @@ impl BinInput {
         BinInput::parse(&params)
     }
 
-    /// Each compartment's label text and icon, in compartment order: its own, or the bin's where it
-    /// has none.
+    /// Each compartment's label text and icon, in compartment order (by column, then row).
+    ///
+    /// The label text is one label for every compartment, or, with `;`, one per compartment in
+    /// reading order: the back row first, left to right; a merged compartment is in the row of
+    /// its back edge. An empty entry, or a compartment past the last one, gets no text. A label of
+    /// the compartment's own (the compartment layout's) comes first, and so does its icon.
     pub fn compartment_labels(&self) -> Vec<(String, Option<&'static super::icons::Icon>)> {
-        super::compartments::normalize(&self.compartment_pockets, self.compartments_x, self.compartments_y)
-            .into_iter()
-            .map(|p| {
-                let text = if p.label.trim().is_empty() { self.label_text.clone() } else { p.label.clone() };
+        let pockets = super::compartments::normalize(&self.compartment_pockets, self.compartments_x, self.compartments_y);
+        let per_compartment: Option<Vec<String>> = self.label_text.contains(';').then(|| self.label_text.split(';').map(|t| t.trim().to_string()).collect());
+        // Each compartment's place in reading order.
+        let mut reading: Vec<usize> = (0..pockets.len()).collect();
+        reading.sort_by_key(|&i| (std::cmp::Reverse(pockets[i].y + pockets[i].length), pockets[i].x));
+        let mut rank = vec![0; pockets.len()];
+        for (place, &i) in reading.iter().enumerate() {
+            rank[i] = place;
+        }
+        pockets
+            .iter()
+            .enumerate()
+            .map(|(i, p)| {
+                let bins = match &per_compartment {
+                    Some(labels) => labels.get(rank[i]).cloned().unwrap_or_default(),
+                    None => self.label_text.clone(),
+                };
+                let text = if p.label.trim().is_empty() { bins } else { p.label.clone() };
                 let icon = super::icons::icon(p.icon.as_deref().unwrap_or(&self.label_icon));
                 (text, icon)
             })
@@ -552,6 +570,24 @@ mod tests {
         let input = BinInput::parse(&json!({"compartmentsX": 3, "compartmentsY": 1, "labelText": "All", "labelIcon": "Washer", "compartmentPockets": "1,0,1,1: Screws: Hex nut; 2,0,1,1:: None"})).unwrap();
         let labels: Vec<(String, Option<&str>)> = input.compartment_labels().into_iter().map(|(t, i)| (t, i.map(|i| i.name))).collect();
         assert_eq!(labels, [("All".to_string(), Some("Washer")), ("Screws".to_string(), Some("Hex nut")), ("All".to_string(), None)]);
+    }
+
+    #[test]
+    fn a_label_text_with_semicolons_labels_the_compartments_in_reading_order() {
+        let labels = |params: serde_json::Value| -> Vec<String> { BinInput::parse(&params).unwrap().compartment_labels().into_iter().map(|(t, _)| t).collect() };
+        // 3 by 2: compartment order is by column then row, (0,0), (0,1), (1,0)...; reading order is
+        // the back row (y = 1) left to right, then the front row.
+        let grid = labels(json!({"compartmentsX": 3, "compartmentsY": 2, "labelText": "M3; M4; M5; Nuts; Washers; Springs"}));
+        assert_eq!(grid, ["Nuts", "M3", "Washers", "M4", "Springs", "M5"]);
+        // An empty entry and the compartments past the last one get no text.
+        assert_eq!(labels(json!({"compartmentsX": 3, "labelText": "A;;"})), ["A", "", ""]);
+        assert_eq!(labels(json!({"compartmentsX": 3, "labelText": "A; B"})), ["A", "B", ""]);
+        // Without a semicolon one text labels them all.
+        assert_eq!(labels(json!({"compartmentsX": 2, "labelText": "All"})), ["All", "All"]);
+        // A merged compartment counts in the row of its back edge; its own label comes first.
+        let merged = labels(json!({"compartmentsX": 3, "compartmentsY": 2, "labelText": "A; B; C; D; E", "compartmentPockets": "2,0,1,2; 0,0,1,1: Own"}));
+        // Reading order: (0,1) A, (1,1) B, (2,0)+2 rows C, (0,0) D, (1,0) E.
+        assert_eq!(merged, ["Own", "A", "E", "B", "C"]);
     }
 
     #[test]

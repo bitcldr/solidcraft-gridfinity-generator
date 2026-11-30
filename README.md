@@ -33,6 +33,8 @@ A custom shape is a row of `#` (a cell) and `.` (no cell) for each row of feet, 
 
 Merged compartments are a list with a semicolon between the items. Each item is `x,y,width,length` in cells of the compartment grid. An optional depth in mm from the top follows after a comma. An optional label and icon follow after a colon each, for example `0,0,2,1: M3 screws: Hex nut; 2,0,1,2,10`. A compartment without a label shows the bin's label text and icon. The icon `None` leaves the icon out.
 
+The Label text field labels every compartment with one text, or each compartment with its own when the labels are separated by `;`. The order is the reading order: the back row first, left to right. A merged compartment counts in the row of its back edge. An empty entry, or a compartment past the last label, gets no text. A label in Merged compartments comes first. For 3 by 2 compartments, `M3; M4; M5; Nuts; Washers; Springs` puts M3, M4 and M5 on the back row and Nuts, Washers and Springs on the front row.
+
 ## Baseplates
 
 The Baseplate dialog makes a light, skeletonized or full plate. A plate is sized in one of two ways:
