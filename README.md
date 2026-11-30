@@ -44,7 +44,7 @@ Both fields together: with 2 by 3 compartments, Merged compartments `0,0,1,2: L1
 The Baseplate dialog makes a light, skeletonized or full plate. A plate is sized in one of two ways:
 
 - Grid units: the cells along X and Y, with optional padding on each side. A custom shape leaves cells out, for example an L or a T around something in the drawer. It uses the same text as a bin's shape, such as `#../#../###`. A shaped plate takes no padding.
-- Fill area: the plate fills an area, such as a drawer. The plugin finds the cells, then fills the rest with padding or a row of half cells. It cuts the plate into pieces that fit your print bed. Pick the printer from the list, or choose Custom and enter the bed size. A preview spreads the pieces 5 mm apart, so you can tell them apart.
+- Fill area: the plate fills an area, such as a drawer. The plugin finds the cells, then fills the rest with padding or a row of half cells. It cuts the plate into pieces that fit your print bed. Pick the printer from the list, or choose Custom and enter the bed size. A preview spreads the pieces 5 mm apart, so you can tell them apart. Dovetails can lock the pieces together: one at the middle of each cell edge along a seam, low in the wall, with a clearance you set (0.15 mm by default). The pieces lock sideways, and you join them by dropping one in from above.
 
 Gridfinity large baseplate, in the Plugins menu, opens the same dialog as a long job, for a plate too large for one ordinary run (see [Limits](#limits)). It has no preview. A progress bar in the operations panel shows each step, and you can cancel it there. It shares its remembered values with Baseplate.
 

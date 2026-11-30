@@ -22,6 +22,7 @@ use super::layout::{Align, FillInput, FillLayout, compute_fill_layout};
 use super::placement::find_placement;
 use super::joints::{centers as joint_centers, joint_origins};
 use super::outline::ShapeOutline;
+use super::dovetail::{PieceCells, dovetails, seams};
 use super::params::{BASEPLATE_BASE_NAME, BASEPLATE_OWN_NAMES, Paddings, baseplate_parameters, next_free_prefix};
 use super::{Plan, PlanError, reply_ref};
 use serde_json::{Value, json};
@@ -109,6 +110,9 @@ pub struct BaseplateInput {
     /// Holes along the edges, to screw plates side by side together: skeletonized plates only.
     pub has_connection_holes: bool,
     pub connection_hole_size: f64,
+    /// Dovetails between the pieces of a fill, and the play of their sockets.
+    pub has_dovetails: bool,
+    pub dovetail_clearance: f64,
     /// Leaves cells out of a grid units plate (`shape_cells`), an L or T for example.
     pub has_custom_shape: bool,
     pub shape_cells: Vec<super::shape::Cell>,
@@ -160,6 +164,8 @@ impl Default for BaseplateInput {
             plate_edge_clearance: 0.05,
             has_connection_holes: false,
             connection_hole_size: 3.2,
+            has_dovetails: false,
+            dovetail_clearance: 0.15,
             has_custom_shape: false,
             shape_cells: vec![],
             has_padding: false,
@@ -215,6 +221,8 @@ impl BaseplateInput {
             plate_edge_clearance: at_least("plateEdgeClearance", r.number("plateEdgeClearance", d.plate_edge_clearance)?, 0.0)?,
             has_connection_holes: r.boolean("hasConnectionHoles", d.has_connection_holes)?,
             connection_hole_size: positive("connectionHoleSize", r.number("connectionHoleSize", d.connection_hole_size)?)?,
+            has_dovetails: r.boolean("hasDovetails", d.has_dovetails)?,
+            dovetail_clearance: at_least("dovetailClearance", r.number("dovetailClearance", d.dovetail_clearance)?, 0.0)?,
             has_custom_shape: r.boolean("hasCustomShape", d.has_custom_shape)?,
             shape_cells: super::shape::parse(&r.text("shapeCells", "")?).map_err(|e| PlanError::invalid("shapeCells", e))?,
             has_padding: r.boolean("hasPadding", d.has_padding)?,
@@ -954,6 +962,13 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
         let step = format!("piece {}-{} rename", piece.column + 1, piece.row + 1);
         plan.push_computed(step.clone(), "body.rename", json!({"bodies": reply_ref("pieces measure", "/bodies"), "at": at, "name": piece.name}), rename_piece_at);
         renamed.push(reply_ref(&step, "/name"));
+    }
+    if input.has_dovetails {
+        let cells: Vec<PieceCells> = pieces.iter().map(|p| (p.column, p.row, p.first_column, p.columns, p.first_row, p.rows)).collect();
+        dovetails(&mut plan, scope, &seams(&cells), &renamed, w, l, c, input.dovetail_clearance, -grid_height);
+    }
+    for (piece, step) in pieces.iter().zip(&renamed) {
+        let step = step["$reply"].as_str().unwrap_or_default().to_string();
         // A preview spreads the pieces apart, so they can be told apart.
         if input.is_preview && (piece.column > 0 || piece.row > 0) {
             let gap = |n: usize| format!("{} mm", format_number(PREVIEW_PIECE_GAP * n as f64));

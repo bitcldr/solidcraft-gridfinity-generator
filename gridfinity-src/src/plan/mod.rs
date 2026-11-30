@@ -9,6 +9,7 @@ pub mod compartments;
 pub mod consts;
 pub mod creases;
 pub mod dim;
+pub mod dovetail;
 pub mod foot;
 pub mod grid;
 pub mod holes;

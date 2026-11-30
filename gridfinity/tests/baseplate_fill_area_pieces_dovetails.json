@@ -1,0 +1,93 @@
+{
+  "description": "The four-piece fill with dovetails: each seam has one per cell edge, the tab joined to the piece before it and its socket, 0.15 mm larger, cut from the piece after. The pieces lock sideways and lift apart.",
+  "entry": "baseplate",
+  "params": {
+    "sizingMode": "Fill area",
+    "plateLength": 2,
+    "hasMagnetSockets": false,
+    "hasScrewHoles": false,
+    "areaWidth": 300.0,
+    "areaLength": 200.0,
+    "bedWidth": 180.0,
+    "bedLength": 180.0,
+    "alignmentX": "Left",
+    "alignmentY": "Back",
+    "hasDovetails": true
+  },
+  "expect": {
+    "model": {
+      "body_count": 4,
+      "bodies": [
+        {
+          "name": "Gridfinity baseplate 2x4 (1-1)",
+          "volume_mm3": 22821.711633,
+          "bbox": {
+            "min": [
+              -0.0,
+              -32.5,
+              -5.0
+            ],
+            "max": [
+              168.95,
+              84.95,
+              -0.5
+            ]
+          },
+          "area_mm2": 20986.500909
+        },
+        {
+          "name": "Gridfinity baseplate 2x4 (1-2)",
+          "volume_mm3": 10141.116959,
+          "bbox": {
+            "min": [
+              -0.0,
+              83.8,
+              -5.0
+            ],
+            "max": [
+              168.95,
+              167.5,
+              -0.5
+            ]
+          },
+          "area_mm2": 12871.380674
+        },
+        {
+          "name": "Gridfinity baseplate 2x3 (2-2)",
+          "volume_mm3": 9961.153119,
+          "bbox": {
+            "min": [
+              167.8,
+              83.8,
+              -5.0
+            ],
+            "max": [
+              300.0,
+              167.5,
+              -0.5
+            ]
+          },
+          "area_mm2": 10934.930011
+        },
+        {
+          "name": "Gridfinity baseplate 2x3 (2-1)",
+          "volume_mm3": 20409.224124,
+          "bbox": {
+            "min": [
+              167.8,
+              -32.5,
+              -5.0
+            ],
+            "max": [
+              300.0,
+              84.95,
+              -0.5
+            ]
+          },
+          "area_mm2": 17507.260673
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

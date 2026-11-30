@@ -842,6 +842,12 @@
             "bedMargin": {
               "$ref": "#/$defs/plate_bedMargin"
             },
+            "hasDovetails": {
+              "$ref": "#/$defs/plate_hasDovetails"
+            },
+            "dovetailClearance": {
+              "$ref": "#/$defs/plate_dovetailClearance"
+            },
             "plateType": {
               "$ref": "#/$defs/plate_plateType"
             },
@@ -969,6 +975,12 @@
             },
             "bedMargin": {
               "$ref": "#/$defs/plate_bedMargin"
+            },
+            "hasDovetails": {
+              "$ref": "#/$defs/plate_hasDovetails"
+            },
+            "dovetailClearance": {
+              "$ref": "#/$defs/plate_dovetailClearance"
             },
             "plateType": {
               "$ref": "#/$defs/plate_plateType"
@@ -1703,6 +1715,37 @@
           },
           {
             "field": "hasCustomShape",
+            "eq": true
+          }
+        ]
+      }
+    },
+    "plate_hasDovetails": {
+      "type": "boolean",
+      "title": "Dovetails",
+      "description": "Lock the pieces together with dovetails low in the walls along each seam",
+      "default": false,
+      "x-solidcraft-enabled-when": {
+        "field": "sizingMode",
+        "eq": "Fill area"
+      }
+    },
+    "plate_dovetailClearance": {
+      "type": "number",
+      "title": "Dovetail clearance",
+      "description": "The play round each dovetail, in mm",
+      "default": 0.15,
+      "minimum": 0,
+      "maximum": 1,
+      "unit": "mm",
+      "x-solidcraft-enabled-when": {
+        "all": [
+          {
+            "field": "sizingMode",
+            "eq": "Fill area"
+          },
+          {
+            "field": "hasDovetails",
             "eq": true
           }
         ]
