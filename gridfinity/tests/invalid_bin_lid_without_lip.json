@@ -1,0 +1,12 @@
+{
+  "description": "A lid on a bin without a lip: refused as invalid input.",
+  "entry": "bin",
+  "params": {
+    "lidType": "Flat",
+    "hasLip": false
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "turn on the lip"
+  }
+}

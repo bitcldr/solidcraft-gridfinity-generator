@@ -18,7 +18,7 @@ impl Kind {
     /// Whether a body of this name is one of this kind that the plugin (or the Fusion add-in) made.
     pub fn owns(self, name: &str) -> bool {
         match self {
-            Kind::Bin => name.starts_with("Gridfinity bin ") || name.starts_with("Bin body"),
+            Kind::Bin => name.starts_with("Gridfinity bin ") || name.starts_with("Gridfinity lid ") || name.starts_with("Bin body"),
             Kind::Baseplate => name.starts_with("Gridfinity baseplate "),
         }
     }

@@ -17,6 +17,7 @@ pub mod label;
 pub mod layout;
 pub mod input;
 pub mod joints;
+pub mod lid;
 pub mod lip;
 pub mod outline;
 pub mod params;

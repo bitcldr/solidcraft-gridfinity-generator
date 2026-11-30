@@ -68,6 +68,8 @@ pub struct BinInput {
     pub lip_type: LipType,
     pub is_lip_top_trimmed: bool,
     pub has_lip_notches: bool,
+    /// A lid built beside the bin, for a bin with a lip.
+    pub lid_type: super::lid::LidType,
     pub is_shell_rounded: bool,
     pub holes: super::holes::Holes,
     pub compartments_x: u32,
@@ -287,6 +289,7 @@ impl Default for BinInput {
             lip_type: LipType::Light,
             is_lip_top_trimmed: true,
             has_lip_notches: false,
+            lid_type: super::lid::LidType::None,
             is_shell_rounded: true,
             holes: super::holes::Holes { screws: false, screw_diameter: 3.0, magnets: false, magnet_tabs: false, magnet_diameter: 6.5, magnet_depth: 2.4 },
             compartments_x: 1,
@@ -428,6 +431,10 @@ impl BinInput {
             lip_type: r.choice("lipType", d.lip_type, &[("Light", LipType::Light), ("Full", LipType::Full)])?,
             is_lip_top_trimmed: r.boolean("isLipTopTrimmed", d.is_lip_top_trimmed)?,
             has_lip_notches: r.boolean("hasLipNotches", d.has_lip_notches)?,
+            lid_type: {
+                use super::lid::LidType;
+                r.choice("lidType", d.lid_type, &[("None", LidType::None), ("Flat", LidType::Flat), ("Stackable", LidType::Stackable)])?
+            },
             is_shell_rounded: r.boolean("isShellRounded", d.is_shell_rounded)?,
             holes: super::holes::Holes {
                 screws: r.boolean("hasScrewHoles", d.holes.screws)?,
@@ -473,6 +480,18 @@ impl BinInput {
             let cells = super::shape::normalize(&input.shape_cells, columns, rows);
             if let Some(error) = super::shape::shape_error(&cells) {
                 return Err(PlanError::invalid("shapeCells", error));
+            }
+        }
+        if input.lid_type != super::lid::LidType::None {
+            if !(input.has_lip && input.generate_body) {
+                return Err(PlanError::invalid("lidType", "a lid sits on the lip: turn on the lip"));
+            }
+            if input.has_custom_shape && input.shape_feet().is_some() {
+                return Err(PlanError::invalid("lidType", "a lid needs a rectangular bin"));
+            }
+            let whole = |v: f64| v.fract() == 0.0;
+            if input.lid_type == super::lid::LidType::Stackable && !(whole(input.bin_width) && whole(input.bin_length)) {
+                return Err(PlanError::invalid("lidType", "a stackable lid needs a bin of whole bases"));
             }
         }
         if !input.generate_base && !input.generate_body {
@@ -665,6 +684,7 @@ pub(crate) mod schema_tests {
                 Value::String(s) if s == "Hollow" => json!("Solid"),
                 Value::String(s) if s == "Light" => json!("Full"),
                 Value::String(s) if s.is_empty() => json!("0,0,1,1,5"),
+                Value::String(s) if s == "None" && key == "lidType" => json!("Flat"),
                 Value::String(s) if s == "None" => json!("Hex nut"),
                 Value::String(s) if s == "Outline" => json!("Engraved"),
                 Value::String(s) if s == "Arial" => json!("Helvetica"),

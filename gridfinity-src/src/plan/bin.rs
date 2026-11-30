@@ -4,6 +4,7 @@ use super::body::{BodyInput, CavityInput, body_block, body_top_height, cavity, c
 use super::input::BinType;
 use super::tab::{TabCavity, TabOpenings, TabShape, hollow_cuts, tab_body};
 use super::label::{LabelInput, first_body, join_pieces, label, outline_labels};
+use super::lid::{LidInput, lid};
 use super::input::LabelStyle;
 use super::compartments::{Pocket, is_uniform, normalize};
 use super::lip::{LipInput, LipType, has_lip_bottom_chamfer, lip, lip_inner_inset, lip_support};
@@ -569,12 +570,29 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     };
     // Label bodies of their own go where the bin goes.
     moved.extend(label_bodies);
+    // The lid beside the bin, one bin width along X; it goes where the bin goes.
+    let lid_body = lid(&mut plan, &LidInput {
+        scope: &prefix,
+        lid_type: input.lid_type,
+        name: &bin_name(input).replacen("Gridfinity bin", "Gridfinity lid", 1),
+        cell_width: &grid.cell_width,
+        cell_length: &grid.cell_length,
+        columns: grid.columns,
+        rows: grid.rows,
+        xy_clearance: input.xy_clearance,
+    });
+    let lid_shift = &grid.cell_width * grid.columns;
+    if let Some(body) = &lid_body {
+        plan.push("lid beside", "solid.move", json!({"bodies": [body], "translate": [lid_shift.length_expr(), "0 mm", "0 mm"], "name": format!("{prefix} Lid beside")}));
+        moved.push(body.clone());
+    }
     // Last, so the bin is built where its parameters put it and only then moved as a whole.
     let mut spot = None;
     let translate = match input.placement {
         Placement::CenterOnOrigin => Some([&size_x * -0.5, &size_y * -0.5]),
         Placement::FreeSpot => {
-            let extent = [0.0, 0.0, size_x.value, size_y.value];
+            // With a lid, the spot takes both, the lid one bin width along X.
+            let extent = [0.0, 0.0, size_x.value + if lid_body.is_some() { lid_shift.value } else { 0.0 }, size_y.value];
             let (x, y) = input.spot.unwrap_or_else(|| find_placement(extent, &input.occupied, input.base_width, input.base_length));
             spot = Some((x, y));
             ((x, y) != (0, 0)).then(|| [&dims.base_width * x as f64, &dims.base_length * y as f64])
@@ -718,6 +736,33 @@ mod tests {
         let parse = |style: &str| BinInput::parse(&json!({"labelStyle": style})).unwrap().tab_top_clearance();
         assert_eq!(parse("Raised body"), parse("Embossed"));
         assert_eq!(parse("Inlaid body"), parse("Engraved"));
+    }
+
+    #[test]
+    fn a_lid_goes_beside_the_bin_and_the_spot_takes_both() {
+        let params = json!({"binWidth": 2, "binLength": 1, "lidType": "Flat"});
+        // A bin of 2 by 1 already at the origin: bin and lid, 4 cells along X, go above it.
+        let input = BinInput { occupied: vec![[0.0, 0.0, 83.5, 41.5]], ..BinInput::parse(&params).unwrap() };
+        let bin = plan_bin(&input, &[]);
+        assert_eq!(bin.spot, Some((0, 1)));
+        let beside = bin.plan.steps.iter().find(|s| s.name == "lid beside").unwrap();
+        assert_eq!(beside.args["translate"][0], "gfBin1_baseWidth * 2");
+        let placement = bin.plan.steps.iter().find(|s| s.name == "placement").unwrap();
+        assert_eq!(placement.args["bodies"], json!([reply_ref("body rename", "/name"), reply_ref("lid rename", "/name")]));
+        let rename = bin.plan.steps.iter().find(|s| s.name == "lid rename").unwrap();
+        assert_eq!(rename.args["name"], "Gridfinity lid 1x2x5");
+    }
+
+    #[test]
+    fn a_lid_needs_a_lip_and_a_rectangular_bin() {
+        let refused = |params: serde_json::Value| match BinInput::parse(&params) {
+            Err(crate::plan::PlanError::InvalidInput { field, reason }) => format!("{field}: {reason}"),
+            other => format!("{other:?}"),
+        };
+        assert_eq!(refused(json!({"lidType": "Flat", "hasLip": false})), "lidType: a lid sits on the lip: turn on the lip");
+        assert_eq!(refused(json!({"lidType": "Flat", "binWidth": 2, "binLength": 2, "hasCustomShape": true, "shapeCells": "#./##"})), "lidType: a lid needs a rectangular bin");
+        assert_eq!(refused(json!({"lidType": "Stackable", "binWidth": 1.5})), "lidType: a stackable lid needs a bin of whole bases");
+        assert!(BinInput::parse(&json!({"lidType": "Flat", "binWidth": 1.5})).is_ok());
     }
 
     #[test]

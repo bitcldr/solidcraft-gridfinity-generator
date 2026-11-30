@@ -1,0 +1,52 @@
+{
+  "description": "A flat lid beside the bin: a hollow plug that sits in the lip, under a 2 mm plate. Seated, it rests on the lip's slope and touches the bin nowhere else.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 2,
+    "binLength": 1,
+    "binHeight": 3,
+    "lidType": "Flat"
+  },
+  "expect": {
+    "model": {
+      "body_count": 2,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x2x3",
+          "volume_mm3": 24136.218175,
+          "bbox": {
+            "min": [
+              -0.0,
+              -0.0,
+              -5.0
+            ],
+            "max": [
+              83.5,
+              41.5,
+              19.8
+            ]
+          },
+          "area_mm2": 16904.618475
+        },
+        {
+          "name": "Gridfinity lid 1x2x3",
+          "volume_mm3": 9798.132594,
+          "bbox": {
+            "min": [
+              84.0,
+              -0.0,
+              -0.0
+            ],
+            "max": [
+              167.5,
+              41.5,
+              7.0
+            ]
+          },
+          "area_mm2": 9228.17434
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

@@ -241,6 +241,31 @@
                 "eq": true
               }
             },
+            "lidType": {
+              "type": "string",
+              "title": "Lid",
+              "default": "None",
+              "oneOf": [
+                {
+                  "const": "None",
+                  "title": "None"
+                },
+                {
+                  "const": "Flat",
+                  "title": "Flat",
+                  "description": "A plate on a plug that sits in the lip, built beside the bin"
+                },
+                {
+                  "const": "Stackable",
+                  "title": "Stackable",
+                  "description": "A flat lid with baseplate sockets on top, so bins stand on it"
+                }
+              ],
+              "x-solidcraft-enabled-when": {
+                "field": "hasLip",
+                "eq": true
+              }
+            },
             "generateBase": {
               "type": "boolean",
               "title": "Base",
