@@ -10,7 +10,7 @@ use super::lip::{LipInput, LipType, has_lip_bottom_chamfer, lip, lip_inner_inset
 use super::pockets::{PocketInput, cut_shape_wall_junction_pockets, cut_wall_junction_pockets};
 use super::consts::{BIN_COMPARTMENT_BOTTOM_THICKNESS, BIN_CORNER_FILLET_RADIUS, format_size};
 use super::shell::{ShellInput, shell};
-use super::dim::Dim;
+use super::dim::{Dim, format_number};
 use super::foot::{FootGrid, cut_outside_rounded_rectangle, flatten_targets, foot_grid};
 use super::grid::feet_per_unit;
 use super::input::{BinInput, Placement};
@@ -39,6 +39,30 @@ pub fn bin_name(input: &BinInput) -> String {
         input.bin_height.trunc(),
         if input.is_half_grid { " half grid" } else { "" }
     )
+}
+
+/// The bin's outside size in mm, in the order of its name: length, width, and the height from
+/// the bottom of the feet to the top of the lip.
+pub fn outside_size(input: &BinInput) -> (f64, f64, f64) {
+    use super::consts::{BIN_BASE_HEIGHT, BIN_LIP_EXTRA_HEIGHT};
+    let clearance = input.xy_clearance * 2.0;
+    let mut height = if input.generate_base { BIN_BASE_HEIGHT } else { 0.0 };
+    if input.generate_body {
+        let unit = input.height_unit;
+        height += if unit >= BIN_BASE_HEIGHT { input.bin_height * unit - BIN_BASE_HEIGHT } else { (input.bin_height - 1.0) * unit };
+        if input.has_lip {
+            height += BIN_LIP_EXTRA_HEIGHT - super::lip::lip_top_trim_height(input.is_lip_top_trimmed);
+        }
+    }
+    (input.base_length * input.bin_length - clearance, input.base_width * input.bin_width - clearance, height)
+}
+
+/// The component's name: the bin's size in bases and its outside size in mm (`Bin 3x2x5 (125.5 x
+/// 83.5 x 38.8 mm)`). The body keeps Fusion's name.
+pub fn component_name(input: &BinInput) -> String {
+    let mm = |v: f64| format_number((v * 10.0).round() / 10.0);
+    let (l, w, h) = outside_size(input);
+    format!("{} ({} x {} x {} mm)", bin_name(input).replacen("Gridfinity bin", "Bin", 1), mm(l), mm(w), mm(h))
 }
 
 /// The cavities of a hollow bin's compartments and the cut that lowers the dividers. A label tab is
@@ -263,7 +287,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     plan.anchor = Some(dims.base_width.expression.clone());
     // Under the design root, not under whatever component is active.
     // The component is named for the bin's size; the body keeps Fusion's name.
-    let component = bin_name(input).replacen("Gridfinity bin", "Bin", 1);
+    let component = component_name(input);
     plan.push("component", "component.create", json!({"name": component, "parent": 0}));
 
     let per_unit = feet_per_unit(input.is_half_grid) as f64;
@@ -580,6 +604,37 @@ mod tests {
         assert!(has_pockets(json!({}), false));
         assert!(!has_pockets(json!({}), true));
         assert!(has_pockets(json!({"binType": "Shelled", "wallThickness": 1.2}), true));
+    }
+
+    #[test]
+    fn the_component_is_named_with_the_outside_size() {
+        let name = |params: Value| component_name(&BinInput::parse(&params).unwrap());
+        // 2 wide, 3 long, 5 units: the feet, the body to 30 mm and the lip.
+        assert_eq!(name(json!({})), "Bin 3x2x5 (125.5 x 83.5 x 38.8 mm)");
+        assert_eq!(name(json!({"binWidth": 1, "binLength": 1, "binHeight": 3, "hasLip": false})), "Bin 1x1x3 (41.5 x 41.5 x 21 mm)");
+        assert_eq!(name(json!({"binWidth": 2, "binLength": 1, "generateBody": false})), "Bin 1x2x5 (41.5 x 83.5 x 5 mm)");
+    }
+
+    #[test]
+    fn the_outside_size_is_the_bounding_box_of_every_bin_case() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gridfinity/tests");
+        let mut checked = 0;
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let case: Value = serde_json::from_str(&std::fs::read_to_string(entry.unwrap().path()).unwrap()).unwrap();
+            let bodies = &case["expect"]["model"]["bodies"];
+            if case["entry"] != "bin" || bodies.as_array().map_or(true, |b| b.len() != 1) {
+                continue;
+            }
+            let input = BinInput::parse(&case["params"]).unwrap();
+            let (l, w, h) = outside_size(&input);
+            let (min, max) = (&bodies[0]["bbox"]["min"], &bodies[0]["bbox"]["max"]);
+            let size = |i: usize| max[i].as_f64().unwrap() - min[i].as_f64().unwrap();
+            for (axis, want, got) in [("y", size(1), l), ("x", size(0), w), ("z", size(2), h)] {
+                assert!((want - got).abs() < 1e-3, "{}: {axis} is {want}, outside_size says {got}", case["description"]);
+            }
+            checked += 1;
+        }
+        assert!(checked > 40, "only {checked} cases checked");
     }
 
     #[test]

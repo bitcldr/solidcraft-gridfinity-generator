@@ -351,6 +351,21 @@ pub fn baseplate_name(input: &BaseplateInput) -> String {
     input.shape().map(|s| s.name).unwrap_or_default()
 }
 
+/// The component's name: a grid units plate with its outline size in mm, in the order of its
+/// name (`Baseplate 2x3 (83.9 x 125.9 mm)`); a fill names its area already.
+pub fn component_name(input: &BaseplateInput, shape: &PlateShape) -> String {
+    let name = shape.name.replacen("Gridfinity baseplate", "Baseplate", 1);
+    if shape.pieces.is_some() {
+        return name;
+    }
+    let mm = |v: f64| format_number((v * 10.0).round() / 10.0);
+    let p = shape.padding.clone().unwrap_or(Paddings { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 });
+    let edge = shape.edge_clearance * 2.0;
+    let x = input.base_width * shape.columns as f64 - edge + p.left + p.right;
+    let y = input.base_length * shape.rows as f64 - edge + p.bottom + p.top;
+    format!("{name} ({} x {} mm)", mm(y), mm(x))
+}
+
 /// Sides with a row of half cells past the whole ones.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct HalfCells {
@@ -726,7 +741,7 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
     plan.anchor = Some(dims.base_width.expression.clone());
     let name = shape.name.clone();
     // The component is named for the plate's size; its bodies keep Fusion's names.
-    plan.push("component", "component.create", json!({"name": name.replacen("Gridfinity baseplate", "Baseplate", 1), "parent": 0}));
+    plan.push("component", "component.create", json!({"name": component_name(input, &shape), "parent": 0}));
 
     let (w, l) = (&dims.base_width, &dims.base_length);
     let c = input.xy_clearance;
@@ -932,7 +947,7 @@ fn place(plan: &mut Plan, scope: &str, input: &BaseplateInput, shape: &PlateShap
         joint_origins(plan, scope, "Socket joint origin", &centers);
     }
     // The run's features in one folder of the history, named like the component.
-    plan.group_features(&shape.name.replacen("Gridfinity baseplate", "Baseplate", 1));
+    plan.group_features(&component_name(input, &shape));
     plan.push("activate root", "component.activate", json!({"component": 0}));
     plan.push("view fit", "view.fit", json!({}));
 }
@@ -1212,5 +1227,17 @@ mod tests {
         // A fill moves all its pieces.
         let step = place(fill(json!({})), vec![[-0.2, -0.2, 83.7, 83.7]]).unwrap();
         assert_eq!(step.args["bodies"].as_array().unwrap().len(), 4);
+    }
+
+    #[test]
+    fn a_grid_units_plate_is_named_with_its_outline_size() {
+        let name = |params: Value| {
+            let input = BaseplateInput::parse(&params).unwrap();
+            let shape = input.shape().unwrap();
+            component_name(&input, &shape)
+        };
+        assert_eq!(name(json!({"plateWidth": 3, "plateLength": 2})), "Baseplate 2x3 (83.9 x 125.9 mm)");
+        assert_eq!(name(json!({"plateWidth": 2, "plateLength": 2, "hasPadding": true, "paddingLeft": 5, "paddingBottom": 3})), "Baseplate 2x2 (86.9 x 88.9 mm)");
+        assert_eq!(name(fill(json!({}))), "Baseplate fill 200x300 mm");
     }
 }
