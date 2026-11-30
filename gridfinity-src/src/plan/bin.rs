@@ -27,6 +27,9 @@ use serde_json::json;
 pub struct BinPlan {
     pub prefix: String,
     pub plan: Plan,
+    /// The grid offset, in cells, the bin was moved by to a free spot; `None` for a bin centred
+    /// on the origin.
+    pub spot: Option<(i64, i64)>,
 }
 
 /// "Gridfinity bin 1x2x3": length, width and height, as the Fusion add-in names it, with
@@ -557,11 +560,13 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         None => feet,
     };
     // Last, so the bin is built where its parameters put it and only then moved as a whole.
+    let mut spot = None;
     let translate = match input.placement {
         Placement::CenterOnOrigin => Some([&size_x * -0.5, &size_y * -0.5]),
         Placement::FreeSpot => {
             let extent = [0.0, 0.0, size_x.value, size_y.value];
-            let (x, y) = find_placement(extent, &input.occupied, input.base_width, input.base_length);
+            let (x, y) = input.spot.unwrap_or_else(|| find_placement(extent, &input.occupied, input.base_width, input.base_length));
+            spot = Some((x, y));
             ((x, y) != (0, 0)).then(|| [&dims.base_width * x as f64, &dims.base_length * y as f64])
         }
     };
@@ -580,7 +585,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     plan.group_features(&component);
     plan.push("activate root", "component.activate", json!({"component": 0}));
     plan.push("view fit", "view.fit", json!({}));
-    BinPlan { prefix, plan }
+    BinPlan { prefix, plan, spot }
 }
 
 #[cfg(test)]
@@ -689,6 +694,17 @@ mod tests {
         // Feet alone move as they are.
         let step = place(vec![[0.0, 0.0, 83.5, 125.5]], json!({"generateBody": false})).unwrap();
         assert_eq!(step.args["bodies"][0], reply_ref("Foot top section", "/created_bodies/0"));
+    }
+
+    #[test]
+    fn a_bin_built_again_keeps_its_spot_and_reports_it() {
+        let input = |spot| BinInput { occupied: vec![[0.0, 0.0, 83.5, 125.5]], spot, ..BinInput::parse(&json!({"binWidth": 2, "binLength": 3})).unwrap() };
+        assert_eq!(plan_bin(&input(None), &[]).spot, Some((2, 0)));
+        let bin = plan_bin(&input(Some((0, 0))), &[]);
+        assert_eq!(bin.spot, Some((0, 0)));
+        assert!(bin.plan.steps.iter().all(|s| s.name != "placement"));
+        let centred = BinInput { placement: crate::plan::input::Placement::CenterOnOrigin, ..input(Some((4, 4))) };
+        assert_eq!(plan_bin(&centred, &[]).spot, None);
     }
 
     #[test]

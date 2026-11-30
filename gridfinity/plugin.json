@@ -6,14 +6,17 @@
     "github": "bitcldr/solidcraft-gridfinity-generator"
   },
   "description": "Generates parametric Gridfinity bins and baseplates.",
-  "min_host_version": "0.51.0",
+  "min_host_version": "0.52.0",
   "capabilities": [
     "commands@0.2",
     "user-storage@0.1",
-    "dialog@0.1"
+    "dialog@0.1",
+    "storage@0.1",
+    "forms@0.1"
   ],
   "runtime": {
     "module": "gridfinity.wasm",
+    "data_format": 1,
     "commands": [
       "parameters.list",
       "parameters.add",
@@ -46,7 +49,13 @@
       "solid.remove",
       "sketch.point",
       "joint.origin",
-      "timeline.group"
+      "timeline.group",
+      "storage.get",
+      "storage.patch",
+      "timeline.ungroup",
+      "component.delete",
+      "parameters.delete",
+      "component.list"
     ],
     "entries": [
       {
@@ -639,6 +648,17 @@
               "x-solidcraft-enabled-when": {
                 "field": "hasTab",
                 "eq": true
+              }
+            },
+            "replace": {
+              "type": "string",
+              "title": "Builds again",
+              "default": "",
+              "maxLength": 64,
+              "description": "The part this run builds again in its place, set by Edit part. Empty: a new part",
+              "x-solidcraft-section": "Edit",
+              "x-solidcraft-enabled-when": {
+                "any": []
               }
             }
           }
@@ -1251,6 +1271,55 @@
               "default": 0.05,
               "minimum": 0,
               "unit": "mm"
+            },
+            "replace": {
+              "type": "string",
+              "title": "Builds again",
+              "default": "",
+              "maxLength": 64,
+              "description": "The part this run builds again in its place, set by Edit part. Empty: a new part",
+              "x-solidcraft-section": "Edit",
+              "x-solidcraft-enabled-when": {
+                "any": []
+              }
+            }
+          }
+        }
+      },
+      {
+        "name": "edit",
+        "effect": "read",
+        "slots": [
+          {
+            "kind": "ribbon",
+            "name": "Model",
+            "label": "Edit part"
+          },
+          {
+            "kind": "menu",
+            "name": "Edit Gridfinity part"
+          }
+        ],
+        "input_schema": {
+          "type": "object",
+          "x-solidcraft-icon": "icons/edit.svg",
+          "description": "Opens the form of a bin or baseplate this plugin made, with the values it was made with. Run there builds it again in its place.",
+          "required": [
+            "part"
+          ],
+          "properties": {
+            "part": {
+              "type": "array",
+              "title": "Part",
+              "description": "A body of the bin or baseplate to edit",
+              "minItems": 1,
+              "maxItems": 1,
+              "x-solidcraft-selection": {
+                "version": 1,
+                "accept": [
+                  "body"
+                ]
+              }
             }
           }
         }

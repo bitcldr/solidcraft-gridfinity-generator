@@ -20,6 +20,10 @@ pub fn fields(entry: &str) -> Map<String, Value> {
     };
     let mut out = Map::new();
     for (key, property) in schema["input_schema"]["properties"].as_object().into_iter().flatten() {
+        // Which part a run builds again is no choice to remember.
+        if key == crate::parts::REPLACE {
+            continue;
+        }
         let mut property = property.clone();
         if let Some(name) = property.get("$ref").and_then(Value::as_str).and_then(|r| r.strip_prefix("#/$defs/")) {
             let mut resolved = manifest["$defs"][name].clone();
@@ -96,7 +100,7 @@ mod tests {
 
     #[test]
     fn a_run_saves_only_the_entrys_fields() {
-        let saved = to_save("bin", &json!({"binWidth": 3, "labelText": "Screws", "unknown": 1}));
+        let saved = to_save("bin", &json!({"binWidth": 3, "labelText": "Screws", "unknown": 1, "replace": "gfBin1"}));
         assert_eq!(saved, json!({"binWidth": 3, "labelText": "Screws"}));
     }
 

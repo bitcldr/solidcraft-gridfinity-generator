@@ -1,0 +1,114 @@
+{
+  "description": "An edited bin is built again in its spot: its old component, history and parameters go, and the design's record of it follows",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 1,
+        "binLength": 1,
+        "binHeight": 2
+      }
+    },
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 1,
+        "binLength": 2,
+        "binHeight": 3,
+        "labelText": "Old"
+      }
+    },
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 2,
+        "binLength": 2,
+        "binHeight": 3,
+        "labelText": "New",
+        "replace": "gfBin2"
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    },
+    {
+      "command": "component.list",
+      "params": {
+        "compact": true
+      }
+    },
+    {
+      "command": "storage.get",
+      "params": {
+        "plugin": "gridfinity"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "step": 1,
+      "pointer": "/result/prefix",
+      "equals": "gfBin2"
+    },
+    {
+      "step": 2,
+      "pointer": "/result/prefix",
+      "equals": "gfBin2"
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/1/name",
+      "equals": "Gridfinity bin 2x2x3"
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/1/bbox/min/0",
+      "approx": 42.0,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/1/bbox/max/0",
+      "approx": 125.5,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 4,
+      "pointer": "/components/2/name",
+      "equals": "Bin 2x2x3 (83.5 x 83.5 x 24.8 mm)"
+    },
+    {
+      "step": 5,
+      "pointer": "/document/parts/gfBin2/params/binWidth",
+      "equals": 2
+    },
+    {
+      "step": 5,
+      "pointer": "/document/parts/gfBin2/spot",
+      "equals": [
+        1,
+        0
+      ]
+    },
+    {
+      "step": 5,
+      "pointer": "/document/parts/gfBin1/spot",
+      "equals": [
+        0,
+        0
+      ]
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/1/bbox/min/1",
+      "approx": 0,
+      "tolerance": 0.0001
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/2",
+      "missing": true
+    }
+  ]
+}

@@ -1,0 +1,28 @@
+{
+  "description": "The edit entry refuses a body the plugin did not make",
+  "steps": [
+    {
+      "command": "solid.box",
+      "params": {
+        "length": 10,
+        "width": 10,
+        "height": 10
+      }
+    },
+    {
+      "plugin": "edit",
+      "params": {
+        "part": [
+          {
+            "type": "body",
+            "name": "Body1"
+          }
+        ]
+      }
+    }
+  ],
+  "fails": {
+    "step": 1,
+    "contains": "`Body1` is not a bin or baseplate this plugin made"
+  }
+}

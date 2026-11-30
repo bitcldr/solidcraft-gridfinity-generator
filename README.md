@@ -5,7 +5,7 @@ A [SolidCraft](https://solidcraft.io) plugin that makes parametric Gridfinity bi
 
 ## Install
 
-You need SolidCraft 0.51 or later.
+You need SolidCraft 0.52 or later.
 
 1. In SolidCraft, open Preferences › Plugins and choose Install from URL….
 2. Paste `https://github.com/bitcldr/solidcraft-gridfinity-generator`.
@@ -13,7 +13,7 @@ You need SolidCraft 0.51 or later.
 
 You can also download `gridfinity-<version>.zip` from a [release](https://github.com/bitcldr/solidcraft-gridfinity-generator/releases), or build it (see [Build and test](#build-and-test)), and choose Install plugin….
 
-The Model tab then has a Gridfinity Generator group with two buttons, Bin and Baseplate. SolidCraft checks the repository for new releases and offers the updates.
+The Model tab then has a Gridfinity Generator group with three buttons: Bin, Baseplate and Edit part. SolidCraft checks the repository for new releases and offers the updates.
 
 ## Bins
 
@@ -52,9 +52,19 @@ Each bin and each baseplate has its own user parameters, for example `gfBin1_bas
 
 A new bin goes on the free grid spot nearest the origin, clear of the other bins. You can also center it on the origin. A new baseplate avoids the other baseplates.
 
+## Edit a part
+
+Each part gets a component named for its size, for example `Bin 3x2x5 (125.5 x 83.5 x 38.8 mm)` or `Baseplate 2x3 (83.9 x 125.9 mm)`. Its features are in one history folder with the same name.
+
+To change a part, click Edit part and pick one of the part's bodies. The plugin opens the part's dialog with the values it was made with. The greyed field Builds again shows which part the run replaces. Change the values and click Run. The plugin removes the old part, with its component, history folder and parameters, and builds the new one in the same spot. One undo puts the old part back.
+
+The plugin keeps each part's values in the design, so editing works after you save and open the design again. It can edit only the parts it made with version 0.1.1 or later.
+
+A script cannot open a dialog. Instead, it reads the stored values with `storage.get {"plugin": "gridfinity"}`, then runs `bin` or `baseplate` with the changed values and `"replace"` set to the part's prefix, for example `"gfBin2"`.
+
 ## Remembered values
 
-Each dialog opens with the values of your last run of that entry. The plugin keeps them in your SolidCraft settings for plugins, not in the design. A preview saves nothing.
+Each dialog opens with the values of your last new part of that kind. The plugin keeps them in your SolidCraft settings for plugins, not in the design. A preview saves nothing.
 
 SolidCraft also runs this step before a script or an MCP call. If such a call leaves a field out, it gets the last used value, not the schema default. To get the same result every time, a script gives every field it depends on.
 
@@ -67,7 +77,7 @@ SolidCraft also runs this step before a script or an MCP call. If such a call le
 
 ## Build and test
 
-The toolchain is pinned in `mise.toml` and `mise.lock`: Rust with the `wasm32-unknown-unknown` target, `wasm-tools`, Python, `actionlint` and `shellcheck`. Install [mise](https://mise.jdx.dev), then run `mise install` in this folder. You also need `solidcraft-cli` 0.51.2, which comes with SolidCraft. The label cases need the Arial font.
+The toolchain is pinned in `mise.toml` and `mise.lock`: Rust with the `wasm32-unknown-unknown` target, `wasm-tools`, Python, `actionlint` and `shellcheck`. Install [mise](https://mise.jdx.dev), then run `mise install` in this folder. You also need `solidcraft-cli` 0.52.0, which comes with SolidCraft. The label cases need the Arial font.
 
 ```sh
 mise run check      # everything CI runs, about 10 minutes

@@ -44,7 +44,7 @@ def svg(title, body):
     return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">\n' + f"  <title>{title}</title>\n" + "\n".join(body) + "\n</svg>\n"
 
 
-def bin_icon():
+def bin_icon(title="Gridfinity bin"):
     # A 2 by 1 bin on two feet, open at the top.
     wx, wy, h, wall, floor = 1.6, 0.85, 0.62, 0.11, 0.2
     foot_in, foot_h = 0.09, 0.14
@@ -71,7 +71,27 @@ def bin_icon():
     out.append(path([p(0, wy, h), p(wx, wy, h), p(wx, 0, h)], stroke=2.55, close=False))
     out.append(path([p(wx, wy, h), p(wx, wy, 0)], stroke=2.55, close=False))
     out.append(path(opening, stroke=2.2))
-    return svg("Gridfinity bin", out)
+    return svg(title, out)
+
+
+def edit_icon():
+    # The bin with a pencil over its lower right corner.
+    body = bin_icon("Edit Gridfinity part").split("\n")[2:-2]
+    tip, end, half = (37.0, 61.0), (61.0, 37.0), 4.2
+    dx, dy = end[0] - tip[0], end[1] - tip[1]
+    length = math.hypot(dx, dy)
+    ux, uy, nx, ny = dx / length, dy / length, -dy / length * half, dx / length * half
+    at = lambda t, side: (tip[0] + ux * t + nx * side, tip[1] + uy * t + ny * side)
+    cone, ferrule = 9.0, length - 7.0
+    out = body + [
+        path([at(cone, -1), at(ferrule, -1), at(ferrule, 1), at(cone, 1)], MID),
+        path([at(ferrule, -1), at(length, -1), at(length, 1), at(ferrule, 1)], PALE),
+        path([tip, at(cone, -1), at(cone, 1)], PALE),
+        path([tip, at(cone, -1), at(length, -1), at(length, 1), at(cone, 1)], stroke=2.2),
+        path([at(cone, -1), at(cone, 1)], stroke=1.8, close=False),
+        path([at(ferrule, -1), at(ferrule, 1)], stroke=1.8, close=False),
+    ]
+    return svg("Edit Gridfinity part", out)
 
 
 def baseplate_icon():
@@ -99,4 +119,5 @@ if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "bin.svg").write_text(bin_icon())
     (OUT / "baseplate.svg").write_text(baseplate_icon())
+    (OUT / "edit.svg").write_text(edit_icon())
     print("wrote", ", ".join(sorted(f.name for f in OUT.glob("*.svg"))))

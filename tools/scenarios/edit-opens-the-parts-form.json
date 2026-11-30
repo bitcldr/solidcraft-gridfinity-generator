@@ -1,0 +1,34 @@
+{
+  "description": "The edit entry finds the part of a picked body; a script gets the host's refusal to open a form, and a body the plugin did not make is refused",
+  "steps": [
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 2,
+        "plateLength": 1
+      }
+    },
+    {
+      "plugin": "edit",
+      "params": {
+        "part": [
+          {
+            "type": "body",
+            "name": "Gridfinity baseplate 1x2"
+          }
+        ]
+      }
+    }
+  ],
+  "fails": {
+    "step": 1,
+    "contains": "interactive_required: opening gridfinity.baseplate"
+  },
+  "expect": [
+    {
+      "step": 0,
+      "pointer": "/result/prefix",
+      "equals": "gfPlate1"
+    }
+  ]
+}

@@ -14,9 +14,13 @@ JSON file in tools/scenarios/:
       "expect": [
         {"step": 0, "pointer": "/result/prefix", "equals": "gfBin1"},
         {"step": 2, "pointer": "/bodies/0/volume_mm3", "approx": 23477.6, "tolerance": 1e-5},
-        {"step": 0, "pointer": "/result/folder", "type": "number"}
+        {"step": 0, "pointer": "/result/folder", "type": "number"},
+        {"step": 2, "pointer": "/bodies/1", "missing": true}
       ]
     }
+
+A scenario whose last step must fail names it: "fails": {"step": 3, "contains": "text of the
+error"}. The expectations then check the steps before it.
 
 Usage: python3 tools/scenario.py [scenario.json ...]   (default: every scenario)
 Each scenario runs with its own temporary SOLIDCRAFT_SETTINGS_DIR.
@@ -64,8 +68,11 @@ def check(expect, results):
         try:
             actual = pointer(results[e["step"]], e["pointer"])
         except (KeyError, IndexError, TypeError, ValueError):
-            problems.append(f"{where}: missing")
+            if not e.get("missing"):
+                problems.append(f"{where}: missing")
             continue
+        if e.get("missing"):
+            problems.append(f"{where}: expected nothing, got {actual!r}")
         if "equals" in e and actual != e["equals"]:
             problems.append(f"{where}: expected {e['equals']!r}, got {actual!r}")
         if "approx" in e:
@@ -92,8 +99,15 @@ def run(path, approval_hash):
             results = json.loads(proc.stdout)
         except json.JSONDecodeError:
             return [f"run failed: {proc.stderr.strip() or proc.stdout.strip()}"]
+    fails = scenario.get("fails")
     if isinstance(results, dict) and "error" in results:
-        return [f"step failed: {json.dumps(results['error'])}"]
+        error = results["error"]
+        # 1-based in the CLI's reply, like the scenario's steps are 0-based.
+        if not fails or error.get("step") != fails["step"] + 1 or fails["contains"] not in error.get("error", ""):
+            return [f"step failed: {json.dumps(error)}"]
+        return check(scenario.get("expect", []), results.get("results", []))
+    if fails:
+        return [f"step {fails['step']}: expected it to fail with {fails['contains']!r}, it ran"]
     return check(scenario.get("expect", []), results)
 
 

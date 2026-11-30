@@ -1,0 +1,16 @@
+{
+  "description": "Edit part on an empty design: the picked body is no part this plugin made, refused as invalid input.",
+  "entry": "edit",
+  "params": {
+    "part": [
+      {
+        "type": "body",
+        "name": "Body1"
+      }
+    ]
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "is not a bin or baseplate this plugin made"
+  }
+}

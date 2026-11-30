@@ -57,6 +57,8 @@ pub struct BinInput {
     pub placement: Placement,
     /// Not an input: the XY extents of the bins already in the design, which a new bin avoids.
     pub occupied: Vec<[f64; 4]>,
+    /// Not an input: the grid offset of the bin this run builds again, which keeps its spot.
+    pub spot: Option<(i64, i64)>,
     /// Not an input: set when the dialog previews the bin, which then leaves out the wall junction
     /// pockets, small and slow detail under the bin.
     pub is_preview: bool,
@@ -261,6 +263,7 @@ impl Default for BinInput {
             has_joint_origins: false,
             placement: Placement::FreeSpot,
             occupied: vec![],
+            spot: None,
             is_preview: false,
             bin_type: BinType::Hollow,
             has_lip: true,
@@ -401,6 +404,7 @@ impl BinInput {
             has_joint_origins: r.boolean("hasJointOrigins", d.has_joint_origins)?,
             placement: r.choice("placement", d.placement, &[("Snap to free spot", Placement::FreeSpot), ("Center on origin", Placement::CenterOnOrigin)])?,
             occupied: vec![],
+            spot: None,
             is_preview: false,
             bin_type: r.choice("binType", d.bin_type, &[("Hollow", BinType::Hollow), ("Shelled", BinType::Shelled), ("Solid", BinType::Solid)])?,
             has_lip: r.boolean("hasLip", d.has_lip)?,
@@ -611,6 +615,10 @@ pub(crate) mod schema_tests {
         let entry = manifest["runtime"]["entries"].as_array().unwrap().iter().find(|e| e["name"] == entry).unwrap();
         let mut defaults = Map::new();
         for (key, property) in entry["input_schema"]["properties"].as_object().unwrap() {
+            // Not a design input: the lib reads it, to build a stored part again.
+            if key == crate::parts::REPLACE {
+                continue;
+            }
             let mut property = property.clone();
             if let Some(name) = property.get("$ref").and_then(Value::as_str).and_then(|r| r.strip_prefix("#/$defs/")) {
                 let mut resolved = manifest["$defs"][name].clone();

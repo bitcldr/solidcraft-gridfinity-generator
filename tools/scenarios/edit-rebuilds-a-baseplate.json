@@ -1,0 +1,87 @@
+{
+  "description": "An edited baseplate is built again in its spot, with the same prefix, and its old parameters go",
+  "steps": [
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 2,
+        "plateLength": 1
+      }
+    },
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 1,
+        "plateLength": 1,
+        "hasJointOrigins": true
+      }
+    },
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 1,
+        "plateLength": 2,
+        "hasJointOrigins": true,
+        "replace": "gfPlate2"
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    },
+    {
+      "command": "storage.get",
+      "params": {
+        "plugin": "gridfinity"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "step": 2,
+      "pointer": "/result/prefix",
+      "equals": "gfPlate2"
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/1/name",
+      "equals": "Gridfinity baseplate 2x1"
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/2",
+      "missing": true
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/1/bbox/min/1",
+      "approx": 83.8,
+      "tolerance": 0.0001
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/1/bbox/max/1",
+      "approx": 167.7,
+      "tolerance": 0.0001
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/1/bbox/max/0",
+      "approx": 41.7,
+      "tolerance": 0.0001
+    },
+    {
+      "step": 4,
+      "pointer": "/document/parts/gfPlate2/spot",
+      "equals": [
+        0,
+        2
+      ]
+    },
+    {
+      "step": 4,
+      "pointer": "/document/parts/gfPlate2/params/plateLength",
+      "equals": 2
+    }
+  ]
+}

@@ -129,6 +129,8 @@ pub struct BaseplateInput {
     pub has_joint_origins: bool,
     /// Not an input: the XY extents of the baseplates already in the design, which a new one avoids.
     pub occupied: Vec<[f64; 4]>,
+    /// Not an input: the grid offset of the plate this run builds again, which keeps its spot.
+    pub spot: Option<(i64, i64)>,
     /// Not an input: set when the dialog previews the plate, which then spreads the pieces apart.
     pub is_preview: bool,
 }
@@ -167,6 +169,7 @@ impl Default for BaseplateInput {
             bed_margin: 5.0,
             has_joint_origins: false,
             occupied: vec![],
+            spot: None,
             is_preview: false,
         }
     }
@@ -224,6 +227,7 @@ impl BaseplateInput {
             bed_margin: at_least("bedMargin", r.number("bedMargin", d.bed_margin)?, 0.0)?,
             has_joint_origins: r.boolean("hasJointOrigins", d.has_joint_origins)?,
             occupied: vec![],
+            spot: None,
             is_preview: false,
         };
         if input.xy_clearance * 2.0 >= input.base_width.min(input.base_length) {
@@ -407,6 +411,8 @@ pub struct PlateShape {
 pub struct BaseplatePlan {
     pub prefix: String,
     pub plan: Plan,
+    /// The grid offset, in cells, the plate was moved by to its spot.
+    pub spot: Option<(i64, i64)>,
 }
 
 /// The hole cutters in the first corner of the socket, joined into one body: a magnet socket with
@@ -874,8 +880,8 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
             );
         }
         plan.push("body rename", "body.rename", json!({"bodies": [plate], "name": name}));
-        place(&mut plan, scope, input, &shape, [min_x.value, min_y.value, max_x.value, max_y.value], w, l, vec![reply_ref("body rename", "/name")]);
-        return BaseplatePlan { prefix, plan };
+        let spot = place(&mut plan, scope, input, &shape, [min_x.value, min_y.value, max_x.value, max_y.value], w, l, vec![reply_ref("body rename", "/name")]);
+        return BaseplatePlan { prefix, plan, spot };
     };
 
     // A fill: cut into its pieces in place, each the seam clearance short of the cell borders on
@@ -923,15 +929,16 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
             );
         }
     }
-    place(&mut plan, scope, input, &shape, [min_x.value, min_y.value, max_x.value, max_y.value], w, l, renamed);
-    BaseplatePlan { prefix, plan }
+    let spot = place(&mut plan, scope, input, &shape, [min_x.value, min_y.value, max_x.value, max_y.value], w, l, renamed);
+    BaseplatePlan { prefix, plan, spot }
 }
 
 /// Moves the plate's bodies to the free grid spot nearest the origin, clear of the other
-/// baseplates, adds the joint origins, then ends the plan.
+/// baseplates (or to the spot of the plate it builds again), adds the joint origins, then ends
+/// the plan. Returns the grid offset.
 #[allow(clippy::too_many_arguments)]
-fn place(plan: &mut Plan, scope: &str, input: &BaseplateInput, shape: &PlateShape, extent: [f64; 4], w: &Dim, l: &Dim, bodies: Vec<Value>) {
-    let (x, y) = find_placement(extent, &input.occupied, input.base_width, input.base_length);
+fn place(plan: &mut Plan, scope: &str, input: &BaseplateInput, shape: &PlateShape, extent: [f64; 4], w: &Dim, l: &Dim, bodies: Vec<Value>) -> Option<(i64, i64)> {
+    let (x, y) = input.spot.unwrap_or_else(|| find_placement(extent, &input.occupied, input.base_width, input.base_length));
     let offset = ((x, y) != (0, 0)).then(|| [w * x as f64, l * y as f64]);
     if let Some([dx, dy]) = &offset {
         plan.push(
@@ -950,6 +957,7 @@ fn place(plan: &mut Plan, scope: &str, input: &BaseplateInput, shape: &PlateShap
     plan.group_features(&component_name(input, &shape));
     plan.push("activate root", "component.activate", json!({"component": 0}));
     plan.push("view fit", "view.fit", json!({}));
+    Some((x, y))
 }
 
 #[cfg(test)]
@@ -1227,6 +1235,16 @@ mod tests {
         // A fill moves all its pieces.
         let step = place(fill(json!({})), vec![[-0.2, -0.2, 83.7, 83.7]]).unwrap();
         assert_eq!(step.args["bodies"].as_array().unwrap().len(), 4);
+    }
+
+    #[test]
+    fn a_plate_built_again_keeps_its_spot_and_reports_it() {
+        let input = |spot| BaseplateInput { occupied: vec![[-0.2, -0.2, 83.7, 83.7]], spot, ..BaseplateInput::parse(&json!({"plateLength": 2})).unwrap() };
+        assert_eq!(plan_baseplate(&input(None), &[]).spot, Some((3, 0)));
+        let plate = plan_baseplate(&input(Some((0, 5))), &[]);
+        assert_eq!(plate.spot, Some((0, 5)));
+        let step = plate.plan.steps.iter().find(|s| s.name == "placement").unwrap();
+        assert_eq!(step.args["translate"], json!(["gfPlate1_baseWidth * 0", "gfPlate1_baseLength * 5", "0 mm"]));
     }
 
     #[test]
