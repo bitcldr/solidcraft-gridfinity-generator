@@ -1,0 +1,62 @@
+{
+  "description": "An overhanging bin stands in a baseplate padded as far on the same sides, its body over the padding, touching the plate nowhere",
+  "steps": [
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 2,
+        "plateLength": 1,
+        "hasPadding": true,
+        "paddingLeft": 10,
+        "paddingTop": 7.5,
+        "hasMagnetSockets": false,
+        "hasScrewHoles": false
+      }
+    },
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 2,
+        "binLength": 1,
+        "binHeight": 3,
+        "hasOverhang": true,
+        "overhangLeft": 10,
+        "overhangBack": 7.5,
+        "hasJointOrigins": true
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    },
+    {
+      "command": "inspect.interference",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 2,
+      "pointer": "/bodies/1/bbox/min/0",
+      "approx": -10,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 2,
+      "pointer": "/bodies/1/bbox/max/1",
+      "approx": 49,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 2,
+      "pointer": "/bodies/0/bbox/min/0",
+      "approx": -10.2,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/count",
+      "equals": 0
+    }
+  ]
+}

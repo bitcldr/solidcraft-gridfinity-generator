@@ -58,7 +58,8 @@ pub fn outside_size(input: &BinInput) -> (f64, f64, f64) {
             height += BIN_LIP_EXTRA_HEIGHT - super::lip::lip_top_trim_height(input.is_lip_top_trimmed);
         }
     }
-    (input.base_length * input.bin_length - clearance, input.base_width * input.bin_width - clearance, height)
+    let o = input.overhang;
+    (input.base_length * input.bin_length - clearance + o.front + o.back, input.base_width * input.bin_width - clearance + o.left + o.right, height)
 }
 
 /// The component's name: the bin's size in bases and its outside size in mm (`Bin 3x2x5 (125.5 x
@@ -316,6 +317,12 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     let clearance = Dim::length(input.xy_clearance * 2.0);
     let size_x = &grid.cell_width * grid.columns - &clearance;
     let size_y = &grid.cell_length * grid.rows - &clearance;
+    // The body reaches past the feet over a baseplate's padding: it is built from the origin, the
+    // feet moved in by the left and front overhang, and the whole bin moved back at the end.
+    let over = input.overhang;
+    let grow = |size: &Dim, a: f64, b: f64| if a + b > 0.0 { size + &Dim::length(a + b) } else { size.clone() };
+    let body_x = grow(&size_x, over.left, over.right);
+    let body_y = grow(&size_y, over.front, over.back);
     let corner_radius = BIN_CORNER_FILLET_RADIUS - input.xy_clearance;
 
     // A shaped bin: its outline on a grid of half cells when the grid or a size has halves.
@@ -335,6 +342,10 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         if shape.is_none() {
             cut_outside_rounded_rectangle(&mut plan, &prefix, "Outer clearance trim", &size_x, &size_y, corner_radius, feet.clone());
         }
+        if over.left > 0.0 || over.front > 0.0 {
+            let mm = |v: f64| format!("{} mm", format_number(v));
+            plan.push("feet under overhang", "solid.move", json!({"bodies": flatten_targets(feet.clone()), "translate": [mm(over.left), mm(over.front), "0 mm"], "name": format!("{prefix} Feet under overhang")}));
+        }
     }
     let mut bin_body = None;
     let mut body_top: Option<Dim> = None;
@@ -345,8 +356,8 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             scope: &prefix,
             // A body without feet keeps the name of the body alone, as in Fusion.
             name: if input.generate_base { bin_name(input) } else { "Bin body".into() },
-            width: size_x.clone(),
-            length: size_y.clone(),
+            width: body_x.clone(),
+            length: body_y.clone(),
             height_u,
             height_unit,
             corner_radius,
@@ -367,8 +378,8 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             rows: grid.rows,
             grid_width: &grid_width,
             grid_length: &grid_length,
-            width: &size_x,
-            length: &size_y,
+            width: &body_x,
+            length: &body_y,
             top: &top,
             xy_clearance: input.xy_clearance,
             corner_radius,
@@ -390,7 +401,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         let mut spots = vec![];
         let mut hollows = vec![];
         if input.bin_type == BinType::Hollow && shape.is_none() {
-            let (cuts, label_spots, hollow_cuts) = compartment_cavities(&mut plan, &prefix, input, &grid, &size_x, &size_y, &top, corner_radius);
+            let (cuts, label_spots, hollow_cuts) = compartment_cavities(&mut plan, &prefix, input, &grid, &body_x, &body_y, &top, corner_radius);
             plan.push("cavities cut", "solid.combine", json!({"target": body, "tools": flatten_targets(cuts), "operation": "cut", "name": format!("{prefix} Bin body cutouts cut")}));
             spots = label_spots;
             hollows = hollow_cuts;
@@ -481,7 +492,8 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         shape.trim(&mut plan, &prefix, "Outer clearance trim", flatten_targets(feet.clone()));
     }
     // A shelled bin needs them: its shell keeps a wall around them.
-    let pockets = input.generate_base && !(input.is_preview && input.bin_type != BinType::Shelled);
+    // Not under an overhanging body, whose walls are off the grid lines on its wide sides.
+    let pockets = input.generate_base && !over.any() && !(input.is_preview && input.bin_type != BinType::Shelled);
     if let (true, Some(body), Some(shape)) = (pockets, &bin_body, &shape) {
         // Shaped bins need them at the inner corners too.
         cut_shape_wall_junction_pockets(&mut plan, &PocketInput {
@@ -523,7 +535,8 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     });
     // Folded before a shell, as in Fusion, so the shell follows the dents. The plugin's shell is
     // built from pieces and cannot follow them, so a shelled bin is folded after it instead.
-    if let (false, Some(folds), Some(body), false) = (creases.is_empty(), &fold_input, &bin_body, input.bin_type == BinType::Shelled) {
+    // Not on an overhanging body either: its walls are off the grid lines the creases follow.
+    if let (false, Some(folds), Some(body), false) = (creases.is_empty() || over.any(), &fold_input, &bin_body, input.bin_type == BinType::Shelled) {
         crease_walls(&mut plan, folds, &creases, body);
     }
     if let (Some((lip_body, top)), Some(body)) = (shell_after, &bin_body) {
@@ -591,14 +604,24 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     let translate = match input.placement {
         Placement::CenterOnOrigin => Some([&size_x * -0.5, &size_y * -0.5]),
         Placement::FreeSpot => {
-            // With a lid, the spot takes both, the lid one bin width along X.
-            let extent = [0.0, 0.0, size_x.value + if lid_body.is_some() { lid_shift.value } else { 0.0 }, size_y.value];
+            // With a lid, the spot takes both, the lid one bin width along X; and the overhang.
+            let extent = [-over.left, -over.front, size_x.value + over.right + if lid_body.is_some() { lid_shift.value } else { 0.0 }, size_y.value + over.back];
             let (x, y) = input.spot.unwrap_or_else(|| find_placement(extent, &input.occupied, input.base_width, input.base_length));
             spot = Some((x, y));
             ((x, y) != (0, 0)).then(|| [&dims.base_width * x as f64, &dims.base_length * y as f64])
         }
     };
-    if let Some([x, y]) = &translate {
+    // The move puts the feet where the placement says, the overhang back off the origin.
+    let back = |at: Option<&Dim>, by: f64| match (at, by > 0.0) {
+        (Some(at), true) => Some(at - &Dim::length(by)),
+        (Some(at), false) => Some(at.clone()),
+        (None, true) => Some(Dim::length(-by)),
+        (None, false) => None,
+    };
+    let (move_x, move_y) = (back(translate.as_ref().map(|t| &t[0]), over.left), back(translate.as_ref().map(|t| &t[1]), over.front));
+    if move_x.is_some() || move_y.is_some() {
+        let zero = Dim::length(0.0);
+        let (x, y) = (move_x.unwrap_or(zero.clone()), move_y.unwrap_or(zero));
         plan.push("placement", "solid.move", json!({"bodies": flatten_targets(moved), "translate": [x.length_expr(), y.length_expr(), "0 mm"], "name": format!("{prefix} Bin placement")}));
     }
     // After the placement, which the points take in: they do not follow body moves.
@@ -763,6 +786,45 @@ mod tests {
         assert_eq!(refused(json!({"lidType": "Flat", "binWidth": 2, "binLength": 2, "hasCustomShape": true, "shapeCells": "#./##"})), "lidType: a lid needs a rectangular bin");
         assert_eq!(refused(json!({"lidType": "Stackable", "binWidth": 1.5})), "lidType: a stackable lid needs a bin of whole bases");
         assert!(BinInput::parse(&json!({"lidType": "Flat", "binWidth": 1.5})).is_ok());
+    }
+
+    #[test]
+    fn an_overhanging_body_is_built_wide_and_moved_back_onto_the_feet() {
+        let params = json!({"binWidth": 2, "binLength": 1, "hasOverhang": true, "overhangLeft": 10, "overhangBack": 7.5});
+        let input = BinInput::parse(&params).unwrap();
+        let bin = plan_bin(&input, &[]);
+        let step = |name: &str| bin.plan.steps.iter().find(|s| s.name == name).unwrap_or_else(|| panic!("no {name}"));
+        // The feet move in by the left overhang, the body is that much wider and 7.5 mm longer.
+        assert_eq!(step("feet under overhang").args["translate"], json!(["10 mm", "0 mm", "0 mm"]));
+        assert_eq!(step("body outline").args["p1"], json!(["((gfBin1_baseWidth * 2) - 0.5 mm) + 10 mm", "((gfBin1_baseLength * 1) - 0.5 mm) + 7.5 mm"]));
+        // The first bin stays on its spot: the move only takes the overhang back off the origin.
+        assert_eq!(step("placement").args["translate"], json!(["-10 mm", "0 mm", "0 mm"]));
+        assert!(bin.plan.steps.iter().all(|s| !s.name.starts_with("Wall junction pocket")));
+        // Creases are on by default, and left out.
+        assert!(input.has_creases && bin.plan.steps.iter().all(|s| !s.name.contains("rease")));
+        assert_eq!(outside_size(&input), (49.0, 93.5, 26.8 + 7.0 + 5.0));
+        // A second one keeps clear of the overhang: the 10 mm on the left takes a cell.
+        let next = plan_bin(&BinInput { occupied: vec![[0.0, 0.0, 83.5, 41.5]], ..input }, &[]);
+        assert_eq!(next.spot, Some((0, 1)));
+    }
+
+    #[test]
+    fn an_overhang_refuses_what_follows_the_grid_lines() {
+        let field = |extra: serde_json::Value| {
+            let mut params = json!({"binWidth": 2, "binLength": 2, "hasOverhang": true, "overhangRight": 5});
+            params.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            match BinInput::parse(&params) {
+                Err(crate::plan::PlanError::InvalidInput { field, .. }) => field,
+                other => format!("{other:?}"),
+            }
+        };
+        assert_eq!(field(json!({"lidType": "Flat"})), "lidType");
+        assert_eq!(field(json!({"hasLipNotches": true})), "hasLipNotches");
+        assert_eq!(field(json!({"binType": "Shelled"})), "binType");
+        assert_eq!(field(json!({"hasCustomShape": true, "shapeCells": "#./##"})), "hasOverhang");
+        assert_eq!(field(json!({"overhangRight": 43})), "overhangRight");
+        // Off, the sides are ignored.
+        assert_eq!(BinInput::parse(&json!({"overhangRight": 5})).unwrap().overhang, crate::plan::input::Overhang::default());
     }
 
     #[test]

@@ -685,6 +685,65 @@
                 "eq": true
               }
             },
+            "hasOverhang": {
+              "type": "boolean",
+              "title": "Overhang",
+              "description": "Widens the body past the feet on chosen sides, over a baseplate's padding. The feet stay on the grid",
+              "default": false,
+              "x-solidcraft-section": "Overhang"
+            },
+            "overhangLeft": {
+              "type": "number",
+              "title": "Left",
+              "description": "Past the feet along -X, in mm",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 42,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "hasOverhang",
+                "eq": true
+              }
+            },
+            "overhangRight": {
+              "type": "number",
+              "title": "Right",
+              "description": "Past the feet along +X, in mm",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 42,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "hasOverhang",
+                "eq": true
+              }
+            },
+            "overhangFront": {
+              "type": "number",
+              "title": "Front",
+              "description": "Past the feet along -Y, in mm",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 42,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "hasOverhang",
+                "eq": true
+              }
+            },
+            "overhangBack": {
+              "type": "number",
+              "title": "Back",
+              "description": "Past the feet along +Y, in mm",
+              "default": 0,
+              "minimum": 0,
+              "maximum": 42,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "hasOverhang",
+                "eq": true
+              }
+            },
             "replace": {
               "type": "string",
               "title": "Builds again",

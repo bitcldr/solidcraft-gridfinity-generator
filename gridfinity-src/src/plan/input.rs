@@ -70,6 +70,8 @@ pub struct BinInput {
     pub has_lip_notches: bool,
     /// A lid built beside the bin, for a bin with a lip.
     pub lid_type: super::lid::LidType,
+    /// The body past the feet, over a baseplate's padding; zero when off.
+    pub overhang: Overhang,
     pub is_shell_rounded: bool,
     pub holes: super::holes::Holes,
     pub compartments_x: u32,
@@ -96,6 +98,24 @@ pub struct BinInput {
     pub is_label_bold: bool,
     /// An installed font family; Fusion's labels use Arial.
     pub label_font: String,
+}
+
+/// The most a side may overhang, in mm: more than a cell is a bin of its own.
+pub const MAX_OVERHANG: f64 = 42.0;
+
+/// How far the body reaches past the feet on each side, over a baseplate's padding, in mm.
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub struct Overhang {
+    pub left: f64,
+    pub right: f64,
+    pub front: f64,
+    pub back: f64,
+}
+
+impl Overhang {
+    pub fn any(&self) -> bool {
+        self.left > 0.0 || self.right > 0.0 || self.front > 0.0 || self.back > 0.0
+    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -290,6 +310,7 @@ impl Default for BinInput {
             is_lip_top_trimmed: true,
             has_lip_notches: false,
             lid_type: super::lid::LidType::None,
+            overhang: Overhang::default(),
             is_shell_rounded: true,
             holes: super::holes::Holes { screws: false, screw_diameter: 3.0, magnets: false, magnet_tabs: false, magnet_diameter: 6.5, magnet_depth: 2.4 },
             compartments_x: 1,
@@ -435,6 +456,18 @@ impl BinInput {
                 use super::lid::LidType;
                 r.choice("lidType", d.lid_type, &[("None", LidType::None), ("Flat", LidType::Flat), ("Stackable", LidType::Stackable)])?
             },
+            overhang: if r.boolean("hasOverhang", false)? {
+                let side = |key: &str| -> Result<f64, PlanError> {
+                    let v = at_least(key, r.number(key, 0.0)?, 0.0)?;
+                    if v > MAX_OVERHANG {
+                        return Err(PlanError::invalid(key, format!("must be at most {MAX_OVERHANG} mm")));
+                    }
+                    Ok(v)
+                };
+                Overhang { left: side("overhangLeft")?, right: side("overhangRight")?, front: side("overhangFront")?, back: side("overhangBack")? }
+            } else {
+                Overhang::default()
+            },
             is_shell_rounded: r.boolean("isShellRounded", d.is_shell_rounded)?,
             holes: super::holes::Holes {
                 screws: r.boolean("hasScrewHoles", d.holes.screws)?,
@@ -480,6 +513,21 @@ impl BinInput {
             let cells = super::shape::normalize(&input.shape_cells, columns, rows);
             if let Some(error) = super::shape::shape_error(&cells) {
                 return Err(PlanError::invalid("shapeCells", error));
+            }
+        }
+        if input.overhang.any() {
+            let refuse = |field: &str, what: &str| Err(PlanError::invalid(field, format!("{what} needs a bin without overhang")));
+            if input.has_custom_shape && input.shape_feet().is_some() {
+                return refuse("hasOverhang", "a custom shape");
+            }
+            if input.lid_type != super::lid::LidType::None {
+                return refuse("lidType", "a lid");
+            }
+            if input.has_lip && input.has_lip_notches {
+                return refuse("hasLipNotches", "lip notches");
+            }
+            if input.bin_type == BinType::Shelled {
+                return refuse("binType", "a shelled bin");
             }
         }
         if input.lid_type != super::lid::LidType::None {
@@ -691,6 +739,13 @@ pub(crate) mod schema_tests {
                 Value::String(s) if s == "Snap to free spot" => json!("Center on origin"),
                 other => panic!("no change for {key}: {other}"),
             };
+            // The sides count only with the overhang on.
+            if key.starts_with("overhang") {
+                changed["hasOverhang"] = json!(true);
+            }
+            if key == "hasOverhang" {
+                changed["overhangLeft"] = json!(5);
+            }
             assert_ne!(BinInput::parse(&Value::Object(changed)).ok(), Some(BinInput::default()), "{key} is not read");
         }
     }

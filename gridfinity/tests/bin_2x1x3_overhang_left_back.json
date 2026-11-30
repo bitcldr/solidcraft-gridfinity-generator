@@ -1,0 +1,42 @@
+{
+  "description": "A bin whose body reaches 10 mm past its feet on the left and 7.5 mm at the back, over a baseplate's padding: the feet stay on the grid, the compartments and the tab fill the wider body.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 2,
+    "binLength": 1,
+    "binHeight": 3,
+    "hasOverhang": true,
+    "overhangLeft": 10,
+    "overhangBack": 7.5,
+    "compartmentsX": 2,
+    "hasTab": true,
+    "labelText": "A;B",
+    "hasScrewHoles": true,
+    "hasMagnetCutouts": true
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x2x3",
+          "volume_mm3": 36553.041955,
+          "bbox": {
+            "min": [
+              -10.0,
+              -0.0,
+              -5.0
+            ],
+            "max": [
+              83.5,
+              49.0,
+              19.8
+            ]
+          },
+          "area_mm2": 25670.490916
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}
