@@ -3,6 +3,10 @@
 A [SolidCraft](https://solidcraft.io) plugin that makes parametric Gridfinity bins and baseplates. It is a port of the
 [Fusion 360 Gridfinity Generator](https://github.com/Le0Michine/FusionGridfinityGenerator) add-in. Every test case of the Fusion add-in has a matching plugin case. The plugin builds the same bodies to within 1e-5. Shelled bins are the exception, see [Limits](#limits).
 
+![Two bins on a baseplate](manual/images/overview.gif)
+
+The [wiki](https://github.com/bitcldr/solidcraft-gridfinity-generator/wiki) is the manual, with an animation for each feature. Its source is in [`manual/`](manual).
+
 ## Install
 
 You need SolidCraft 0.52 or later.
@@ -94,4 +98,4 @@ mise tasks          # all the tasks
 
 CI runs the same tasks on every push, with the toolchain from `mise.lock`. A tag `v<version>` that matches `version` in `gridfinity/plugin.json` publishes a release with the zip.
 
-The plugin cases in `gridfinity/tests/` come from the Fusion add-in's snapshots: `python3 tools/snapshot_cases.py --all` writes them again. The entry icons in `gridfinity/icons/` come from `tools/make_icons.py`.
+The plugin cases in `gridfinity/tests/` come from the Fusion add-in's snapshots: `python3 tools/snapshot_cases.py --all` writes them again. The entry icons in `gridfinity/icons/` come from `tools/make_icons.py`. The manual's GIFs come from `mise run gifs`, see [`manual/README.md`](manual/README.md).

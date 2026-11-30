@@ -1,0 +1,56 @@
+{
+  "description": "A 300 x 200 mm drawer filled with a plate, then the six pieces it is cut into for a 180 mm print bed",
+  "kind": "variants",
+  "size": [
+    800,
+    500
+  ],
+  "zoom": 1.2,
+  "hold": 2,
+  "variants": [
+    {
+      "caption": "Fill a 300 x 200 mm drawer",
+      "steps": [
+        {
+          "plugin": "baseplate",
+          "params": {
+            "sizingMode": "Fill area",
+            "printBed": "Custom",
+            "hasMagnetSockets": false,
+            "hasScrewHoles": false,
+            "areaWidth": 300.0,
+            "areaLength": 200.0,
+            "bedWidth": 180.0,
+            "bedLength": 180.0
+          }
+        }
+      ]
+    },
+    {
+      "caption": "Six pieces for a 180 x 180 mm bed",
+      "steps": [
+        {
+          "plugin": "baseplate",
+          "params": {
+            "sizingMode": "Fill area",
+            "printBed": "Custom",
+            "hasMagnetSockets": false,
+            "hasScrewHoles": false,
+            "areaWidth": 300.0,
+            "areaLength": 200.0,
+            "bedWidth": 180.0,
+            "bedLength": 180.0
+          }
+        }
+      ],
+      "bodies": {
+        "Gridfinity baseplate 2x2 (1-1)": "color=#4f86c6",
+        "Gridfinity baseplate 2x2 (3-1)": "color=#4f86c6",
+        "Gridfinity baseplate 2x2 (1-2)": "color=#e4572e",
+        "Gridfinity baseplate 2x3 (2-2)": "color=#4f86c6",
+        "Gridfinity baseplate 2x2 (3-2)": "color=#e4572e",
+        "Gridfinity baseplate 2x3 (2-1)": "color=#e4572e"
+      }
+    }
+  ]
+}

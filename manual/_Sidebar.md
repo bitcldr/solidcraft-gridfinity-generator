@@ -1,0 +1,5 @@
+- [Home](Home)
+- [Bins](Bins)
+- [Baseplates](Baseplates)
+- [Edit and parameters](Edit-and-parameters)
+- [Releases](https://github.com/bitcldr/solidcraft-gridfinity-generator/releases)

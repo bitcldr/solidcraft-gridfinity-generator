@@ -22,8 +22,8 @@ description = "Unit tests"
 run = "cargo test --manifest-path gridfinity-src/Cargo.toml"
 
 [tasks.generator]
-description = "Case generator tests"
-run = "python3 -m unittest tools/test_snapshot_cases.py"
+description = "Case generator and GIF script tests"
+run = "python3 -m unittest tools/test_snapshot_cases.py tools/test_make_gifs.py"
 
 [tasks.cases]
 description = "Every plugin case on the real host (about 6 minutes)"
@@ -34,6 +34,11 @@ run = "solidcraft-cli plugin test gridfinity --require-cases"
 description = "Every scenario (about 3 minutes)"
 depends = ["build"]
 run = "tools/scenario.sh"
+
+[tasks.gifs]
+description = "Make the manual's GIFs from manual/recipes (about 2 minutes; needs ffmpeg and ImageMagick)"
+depends = ["build"]
+run = "python3 tools/make_gifs.py"
 
 [tasks.lint]
 description = "Lint the GitHub workflows"

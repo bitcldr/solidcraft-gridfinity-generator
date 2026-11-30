@@ -1,0 +1,54 @@
+{
+  "description": "A bin without a lid, with a flat lid and with a stackable lid. The lid is built beside the bin",
+  "kind": "variants",
+  "size": [
+    800,
+    500
+  ],
+  "zoom": 1.2,
+  "hold": 1.5,
+  "variants": [
+    {
+      "caption": "No lid",
+      "steps": [
+        {
+          "plugin": "bin",
+          "params": {
+            "binWidth": 2,
+            "binLength": 2,
+            "binHeight": 3,
+            "lidType": "None"
+          }
+        }
+      ]
+    },
+    {
+      "caption": "Flat lid",
+      "steps": [
+        {
+          "plugin": "bin",
+          "params": {
+            "binWidth": 2,
+            "binLength": 2,
+            "binHeight": 3,
+            "lidType": "Flat"
+          }
+        }
+      ]
+    },
+    {
+      "caption": "Stackable lid",
+      "steps": [
+        {
+          "plugin": "bin",
+          "params": {
+            "binWidth": 2,
+            "binLength": 2,
+            "binHeight": 3,
+            "lidType": "Stackable"
+          }
+        }
+      ]
+    }
+  ]
+}

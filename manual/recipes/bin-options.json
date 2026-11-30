@@ -1,0 +1,96 @@
+{
+  "description": "One 3x2x4 bin, with one option more in each frame",
+  "kind": "variants",
+  "variants": [
+    {
+      "caption": "3x2x4 bin",
+      "steps": [
+        {
+          "plugin": "bin",
+          "params": {
+            "binWidth": 3,
+            "binLength": 2,
+            "binHeight": 4
+          }
+        }
+      ]
+    },
+    {
+      "caption": "3 by 2 compartments",
+      "steps": [
+        {
+          "plugin": "bin",
+          "params": {
+            "binWidth": 3,
+            "binLength": 2,
+            "binHeight": 4,
+            "compartmentsX": 3,
+            "compartmentsY": 2
+          }
+        }
+      ]
+    },
+    {
+      "caption": "Scoop",
+      "steps": [
+        {
+          "plugin": "bin",
+          "params": {
+            "binWidth": 3,
+            "binLength": 2,
+            "binHeight": 4,
+            "compartmentsX": 3,
+            "compartmentsY": 2,
+            "hasScoop": true
+          }
+        }
+      ]
+    },
+    {
+      "caption": "Label tabs",
+      "steps": [
+        {
+          "plugin": "bin",
+          "params": {
+            "binWidth": 3,
+            "binLength": 2,
+            "binHeight": 4,
+            "compartmentsX": 3,
+            "compartmentsY": 2,
+            "hasScoop": true,
+            "hasTab": true,
+            "labelText": "M3; M4; M5; Nuts; Washers; Springs"
+          }
+        }
+      ]
+    },
+    {
+      "caption": "Raised label body",
+      "steps": [
+        {
+          "plugin": "bin",
+          "params": {
+            "binWidth": 3,
+            "binLength": 2,
+            "binHeight": 4,
+            "compartmentsX": 3,
+            "compartmentsY": 2,
+            "hasScoop": true,
+            "hasTab": true,
+            "labelText": "M3; M4; M5; Nuts; Washers; Springs",
+            "labelStyle": "Raised body"
+          }
+        }
+      ]
+    }
+  ],
+  "hold": 1.5,
+  "size": [
+    800,
+    500
+  ],
+  "zoom": 1.25,
+  "bodies": {
+    "Bin label": "color=#e4572e"
+  }
+}

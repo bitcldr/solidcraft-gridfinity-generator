@@ -1,0 +1,56 @@
+{
+  "description": "The three plate types, the full plate with magnet sockets and screw holes",
+  "kind": "variants",
+  "size": [
+    800,
+    500
+  ],
+  "zoom": 1.2,
+  "hold": 1.5,
+  "variants": [
+    {
+      "caption": "Light",
+      "steps": [
+        {
+          "plugin": "baseplate",
+          "params": {
+            "plateWidth": 3,
+            "plateLength": 2,
+            "plateType": "Light",
+            "hasMagnetSockets": false,
+            "hasScrewHoles": false
+          }
+        }
+      ]
+    },
+    {
+      "caption": "Skeletonized, connection holes",
+      "steps": [
+        {
+          "plugin": "baseplate",
+          "params": {
+            "plateWidth": 3,
+            "plateLength": 2,
+            "plateType": "Skeletonized",
+            "hasConnectionHoles": true
+          }
+        }
+      ]
+    },
+    {
+      "caption": "Full, magnet sockets and screw holes",
+      "steps": [
+        {
+          "plugin": "baseplate",
+          "params": {
+            "plateWidth": 3,
+            "plateLength": 2,
+            "plateType": "Full",
+            "hasMagnetSockets": true,
+            "hasScrewHoles": true
+          }
+        }
+      ]
+    }
+  ]
+}

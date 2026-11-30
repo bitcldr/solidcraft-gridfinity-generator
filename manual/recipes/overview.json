@@ -1,0 +1,49 @@
+{
+  "description": "Two bins on a 3x2 baseplate, turning once",
+  "kind": "turntable",
+  "size": [
+    640,
+    400
+  ],
+  "zoom": 1.15,
+  "frames": 48,
+  "fps": 12,
+  "bodies": {
+    "Bin label": "color=#e4572e"
+  },
+  "steps": [
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 3,
+        "plateLength": 2,
+        "plateType": "Skeletonized",
+        "hasMagnetSockets": false,
+        "hasScrewHoles": false
+      }
+    },
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 2,
+        "binLength": 2,
+        "binHeight": 4,
+        "compartmentsX": 2,
+        "compartmentsY": 2,
+        "hasTab": true,
+        "labelText": "M3; M4; Nuts; Washers",
+        "labelStyle": "Raised body"
+      }
+    },
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 1,
+        "binLength": 2,
+        "binHeight": 6,
+        "hasScoop": true
+      }
+    }
+  ],
+  "grid": false
+}

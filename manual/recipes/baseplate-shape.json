@@ -1,0 +1,24 @@
+{
+  "description": "A T-shaped baseplate, built feature by feature",
+  "kind": "build",
+  "size": [
+    800,
+    500
+  ],
+  "zoom": 1.2,
+  "fps": 10,
+  "hold": 2,
+  "steps": [
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 3,
+        "plateLength": 3,
+        "hasCustomShape": true,
+        "shapeCells": "###/.#./.#.",
+        "hasMagnetSockets": false,
+        "hasScrewHoles": false
+      }
+    }
+  ]
+}

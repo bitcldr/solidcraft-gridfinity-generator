@@ -1,0 +1,99 @@
+{
+  "description": "Two fill pieces locked by dovetails: together, apart, and lifted to show how they join from above",
+  "kind": "variants",
+  "size": [
+    800,
+    500
+  ],
+  "zoom": 1.7,
+  "hold": 2,
+  "bodies": {
+    "Gridfinity baseplate 2x2 (1-1)": "color=#4f86c6",
+    "Gridfinity baseplate 2x2 (2-1)": "color=#e4572e"
+  },
+  "variants": [
+    {
+      "caption": "Two pieces with dovetails",
+      "steps": [
+        {
+          "plugin": "baseplate",
+          "params": {
+            "sizingMode": "Fill area",
+            "printBed": "Custom",
+            "hasMagnetSockets": false,
+            "hasScrewHoles": false,
+            "areaWidth": 170.0,
+            "areaLength": 90.0,
+            "bedWidth": 100.0,
+            "bedLength": 100.0,
+            "hasDovetails": true
+          }
+        }
+      ]
+    },
+    {
+      "caption": "Tabs on one piece, sockets in the other",
+      "steps": [
+        {
+          "plugin": "baseplate",
+          "params": {
+            "sizingMode": "Fill area",
+            "printBed": "Custom",
+            "hasMagnetSockets": false,
+            "hasScrewHoles": false,
+            "areaWidth": 170.0,
+            "areaLength": 90.0,
+            "bedWidth": 100.0,
+            "bedLength": 100.0,
+            "hasDovetails": true
+          }
+        },
+        {
+          "command": "solid.move",
+          "params": {
+            "bodies": [
+              "Gridfinity baseplate 2x2 (2-1)"
+            ],
+            "translate": [
+              15,
+              0,
+              0
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "caption": "Drop one piece in from above",
+      "steps": [
+        {
+          "plugin": "baseplate",
+          "params": {
+            "sizingMode": "Fill area",
+            "printBed": "Custom",
+            "hasMagnetSockets": false,
+            "hasScrewHoles": false,
+            "areaWidth": 170.0,
+            "areaLength": 90.0,
+            "bedWidth": 100.0,
+            "bedLength": 100.0,
+            "hasDovetails": true
+          }
+        },
+        {
+          "command": "solid.move",
+          "params": {
+            "bodies": [
+              "Gridfinity baseplate 2x2 (2-1)"
+            ],
+            "translate": [
+              0,
+              0,
+              12
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}
