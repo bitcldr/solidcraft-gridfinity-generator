@@ -62,7 +62,7 @@ Each part gets a component named for its size, for example `Bin 3x2x5 (125.5 x 8
 
 To change a part, click Edit part and pick one of the part's bodies. The plugin opens the part's dialog with the values it was made with. The greyed field Builds again shows which part the run replaces. Change the values and click Run. The plugin removes the old part, with its component, history folder and parameters, and builds the new one in the same spot. One undo puts the old part back.
 
-The plugin keeps each part's values in the design, so editing works after you save and open the design again. It can edit only the parts it made with version 0.1.1 or later.
+The plugin keeps each part's values in the design, so editing works after you save and open the design again. It can edit only the parts it made with version 0.2.0 or later.
 
 A script cannot open a dialog. Instead, it reads the stored values with `storage.get {"plugin": "gridfinity"}`, then runs `bin` or `baseplate` with the changed values and `"replace"` set to the part's prefix, for example `"gfBin2"`.
 
