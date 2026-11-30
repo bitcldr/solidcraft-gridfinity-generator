@@ -931,6 +931,8 @@ fn place(plan: &mut Plan, scope: &str, input: &BaseplateInput, shape: &PlateShap
         let centers = joint_centers(&spans(shape.columns), &spans(shape.rows), w, l, input.xy_clearance, offset.as_ref());
         joint_origins(plan, scope, "Socket joint origin", &centers);
     }
+    // The run's features in one folder of the history, named like the component.
+    plan.group_features(&shape.name.replacen("Gridfinity baseplate", "Baseplate", 1));
     plan.push("activate root", "component.activate", json!({"component": 0}));
     plan.push("view fit", "view.fit", json!({}));
 }

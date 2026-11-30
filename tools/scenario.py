@@ -13,7 +13,8 @@ JSON file in tools/scenarios/:
       ],
       "expect": [
         {"step": 0, "pointer": "/result/prefix", "equals": "gfBin1"},
-        {"step": 2, "pointer": "/bodies/0/volume_mm3", "approx": 23477.6, "tolerance": 1e-5}
+        {"step": 2, "pointer": "/bodies/0/volume_mm3", "approx": 23477.6, "tolerance": 1e-5},
+        {"step": 0, "pointer": "/result/folder", "type": "number"}
       ]
     }
 
@@ -72,6 +73,9 @@ def check(expect, results):
             limit = tol * abs(want) if abs(want) >= 1 else tol
             if not isinstance(actual, (int, float)) or abs(actual - want) > limit:
                 problems.append(f"{where}: expected {want} within {tol}, got {actual!r}")
+        types = {"number": (int, float), "string": str, "list": list, "object": dict}
+        if "type" in e and (isinstance(actual, bool) or not isinstance(actual, types[e["type"]])):
+            problems.append(f"{where}: expected a {e['type']}, got {actual!r}")
         if "not_equals" in e and actual == e["not_equals"]:
             problems.append(f"{where}: expected anything but {actual!r}")
     return problems

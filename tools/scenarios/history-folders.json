@@ -1,0 +1,33 @@
+{
+  "description": "Each run puts its features into one history folder named like its component, and reports the folder's id",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 1,
+        "binLength": 1,
+        "binHeight": 2,
+        "hasJointOrigins": true
+      }
+    },
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 2,
+        "plateLength": 1
+      }
+    }
+  ],
+  "expect": [
+    {
+      "step": 0,
+      "pointer": "/result/folder",
+      "type": "number"
+    },
+    {
+      "step": 1,
+      "pointer": "/result/folder",
+      "type": "number"
+    }
+  ]
+}

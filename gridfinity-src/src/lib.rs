@@ -57,11 +57,13 @@ mod component {
         Ok(reply["preview"].as_bool().unwrap_or(false))
     }
 
-    /// Runs the plan; `queries` is the number of commands run before it, for the count.
-    fn run_plan(plan: &Plan, queries: usize) -> Result<usize, PluginError> {
+    /// Runs the plan; `queries` is the number of commands run before it, for the count. Returns
+    /// the count and the id of the history folder the plan made.
+    fn run_plan(plan: &Plan, queries: usize) -> Result<(usize, Value), PluginError> {
         let mut host = Host::default();
         let outcome = execute(plan, &mut host).map_err(|e| host.passthrough.take().unwrap_or_else(|| to_error(e)))?;
-        Ok(outcome.commands + queries)
+        let folder = outcome.replies.get("folder").map_or(Value::Null, |r| r["group"].clone());
+        Ok((outcome.commands + queries, folder))
     }
 
     struct Plugin;
@@ -99,15 +101,15 @@ mod component {
                     let parsed = if preview { BinInput::parse_for_preview(&params) } else { BinInput::parse(&params) };
                     let input = BinInput { is_preview: preview, occupied, ..parsed.map_err(to_error)? };
                     let bin = plan_bin(&input, &parameter_names()?);
-                    let commands = run_plan(&bin.plan, 2 + queries)?;
-                    Ok(json!({"prefix": bin.prefix, "commands": commands}).to_string())
+                    let (commands, folder) = run_plan(&bin.plan, 2 + queries)?;
+                    Ok(json!({"prefix": bin.prefix, "commands": commands, "folder": folder}).to_string())
                 }
                 "baseplate" => {
                     let (occupied, queries) = occupied(Kind::Baseplate)?;
                     let input = BaseplateInput { is_preview: is_preview()?, occupied, ..BaseplateInput::parse(&params).map_err(to_error)? };
                     let plate = plan_baseplate(&input, &parameter_names()?);
-                    let commands = run_plan(&plate.plan, 2 + queries)?;
-                    Ok(json!({"prefix": plate.prefix, "commands": commands}).to_string())
+                    let (commands, folder) = run_plan(&plate.plan, 2 + queries)?;
+                    Ok(json!({"prefix": plate.prefix, "commands": commands, "folder": folder}).to_string())
                 }
                 _ => Err(to_error(PlanError::invalid("entry", format!("no entry `{entry}`")))),
             }

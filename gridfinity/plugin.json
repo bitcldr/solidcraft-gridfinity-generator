@@ -45,7 +45,8 @@
       "sketch.fillet",
       "solid.remove",
       "sketch.point",
-      "joint.origin"
+      "joint.origin",
+      "timeline.group"
     ],
     "entries": [
       {

@@ -552,6 +552,8 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         }
         joint_origins(&mut plan, &prefix, "Foot joint origin", &centers);
     }
+    // The run's features in one folder of the history, named like the component.
+    plan.group_features(&component);
     plan.push("activate root", "component.activate", json!({"component": 0}));
     plan.push("view fit", "view.fit", json!({}));
     BinPlan { prefix, plan }
@@ -609,7 +611,7 @@ mod tests {
         let trim = &bin.plan.steps[position("Outer clearance trim")];
         assert_eq!(trim.args["targets"], join.args["tools"]);
         assert!(position("Outer clearance trim") < position("body and feet join"));
-        assert_eq!(bin.plan.commands()[bin.plan.steps.len() - 3..], ["body.rename", "component.activate", "view.fit"]);
+        assert_eq!(bin.plan.commands()[bin.plan.steps.len() - 4..], ["body.rename", "timeline.group", "component.activate", "view.fit"]);
     }
 
     #[test]

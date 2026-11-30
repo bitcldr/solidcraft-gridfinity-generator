@@ -71,6 +71,16 @@ impl Step {
     }
 }
 
+/// The `timeline.group` arguments for the features from `first` to `last`, by id.
+pub fn feature_range(args: &Value) -> Result<Value, String> {
+    let id = |key: &str| args[key].as_u64().ok_or_else(|| format!("no feature id at `{key}`: {}", args[key]));
+    let (first, last) = (id("first")?, id("last")?);
+    if last < first {
+        return Err(format!("the last feature ({last}) comes before the first ({first})"));
+    }
+    Ok(json!({"name": args["name"], "features": (first..=last).collect::<Vec<u64>>()}))
+}
+
 /// A value taken from an earlier step's reply when the step runs: `pointer` is a JSON pointer into
 /// the reply of the step called `step`. The executor replaces the whole object with that value.
 pub fn reply_ref(step: &str, pointer: &str) -> Value {
@@ -132,6 +142,22 @@ impl Plan {
         self.steps.push(step);
     }
 
+    /// Puts every feature the plan made so far into one timeline folder called `name`. A folder
+    /// holds one unbroken run of the history, and the extrudes from a face add sketches of their
+    /// own between the named features, so the folder takes every feature from the first one the
+    /// plan made to the last, by id.
+    pub fn group_features(&mut self, name: &str) {
+        let feature = |s: &Step| match s.command.as_str() {
+            "sketch.create" => Some(reply_ref(&s.name, "/sketch")),
+            c if c.starts_with("solid.") || c == "component.copy_bodies" => Some(reply_ref(&s.name, "/feature")),
+            _ => None,
+        };
+        let (Some(first), Some(last)) = (self.steps.iter().find_map(feature), self.steps.iter().rev().find_map(feature)) else {
+            return;
+        };
+        self.push_computed("folder", "timeline.group", json!({"name": name, "first": first, "last": last}), feature_range);
+    }
+
     /// Adds a step whose reply must have nothing at `pointer` (see [`Step::empty`]).
     pub fn push_checked(&mut self, name: impl Into<String>, command: impl Into<String>, args: Value, pointer: &str) {
         let mut step = Step::new(name, command, args);
@@ -172,5 +198,22 @@ mod tests {
     #[test]
     fn reply_refs_name_step_and_pointer() {
         assert_eq!(reply_ref("sketch", "/sketch"), json!({"$reply": "sketch", "pointer": "/sketch"}));
+    }
+
+    #[test]
+    fn a_folder_takes_every_feature_from_the_first_to_the_last() {
+        let mut plan = Plan::default();
+        plan.push("parameter", "parameters.add", json!({"name": "gfBin1_baseWidth"}));
+        plan.push("s", "sketch.create", json!({"name": "gfBin1 Foot sketch"}));
+        plan.push("e", "solid.extrude", json!({"name": "gfBin1 Foot top section"}));
+        plan.push("r", "body.rename", json!({"name": "Gridfinity bin"}));
+        plan.group_features("Bin 1x1x3");
+        let folder = plan.steps.last().unwrap();
+        assert_eq!(folder.command, "timeline.group");
+        assert_eq!(folder.args["first"], reply_ref("s", "/sketch"));
+        assert_eq!(folder.args["last"], reply_ref("e", "/feature"));
+        let compute = folder.compute.unwrap();
+        assert_eq!(compute(&json!({"name": "Bin 1x1x3", "first": 3, "last": 6})).unwrap(), json!({"name": "Bin 1x1x3", "features": [3, 4, 5, 6]}));
+        assert!(compute(&json!({"name": "B", "first": 6, "last": 3})).is_err());
     }
 }
