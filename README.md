@@ -26,7 +26,7 @@ The Bin dialog makes one bin in a component of its own. It covers the options of
 - Magnet sockets, with optional pull tabs, and screw holes in the feet.
 - A scoop.
 - Compartments in a grid, and merged compartments with their own depth, label and icon.
-- A label tab with a text label, an icon, or both, outlined, engraved or embossed.
+- A label tab with a text label, an icon, or both, outlined, engraved or embossed. For a second filament, the label can also be a body of its own, raised on the tab or inlaid flush. All of a bin's labels then make one body, `Bin label`.
 - Joint origins under every foot.
 
 A custom shape is a row of `#` (a cell) and `.` (no cell) for each row of feet, from the back row to the front. Slashes separate the rows. An L is `#../#../###`.

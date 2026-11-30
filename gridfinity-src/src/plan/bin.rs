@@ -3,7 +3,7 @@
 use super::body::{BodyInput, CavityInput, body_block, body_top_height, cavity, cavity_corner_radius};
 use super::input::BinType;
 use super::tab::{TabCavity, TabOpenings, TabShape, hollow_cuts, tab_body};
-use super::label::{LabelInput, label, outline_labels};
+use super::label::{LabelInput, first_body, join_pieces, label, outline_labels};
 use super::input::LabelStyle;
 use super::compartments::{Pocket, is_uniform, normalize};
 use super::lip::{LipInput, LipType, has_lip_bottom_chamfer, lip, lip_inner_inset, lip_support};
@@ -291,6 +291,8 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     // Under the design root, not under whatever component is active.
     // The component is named for the bin's size; the body keeps Fusion's name.
     let component = component_name(input);
+    // The bodies of labels that are bodies of their own.
+    let mut label_bodies: Vec<serde_json::Value> = vec![];
     plan.push("component", "component.create", json!({"name": component, "parent": 0}));
 
     let per_unit = feet_per_unit(input.is_half_grid) as f64;
@@ -444,7 +446,13 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
                 outline_labels(&mut plan, &prefix, &inputs, &body);
             } else {
                 for label_input in &inputs {
-                    label(&mut plan, label_input);
+                    label_bodies.extend(label(&mut plan, label_input));
+                }
+                // A bin's label bodies, letters and icons, become one body.
+                if let Some(first) = label_bodies.first().map(first_body) {
+                    plan.push_computed("label join", "solid.combine", json!({"bodies": flatten_targets(label_bodies.clone()), "name": format!("{prefix} Label join")}), join_pieces);
+                    plan.push("label rename", "body.rename", json!({"bodies": [first], "name": "Bin label"}));
+                    label_bodies = vec![reply_ref("label rename", "/name")];
                 }
             }
         }
@@ -549,7 +557,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             crease_walls(&mut plan, folds, &creases, body);
         }
     }
-    let moved = match bin_body {
+    let mut moved = match bin_body {
         Some(body) if input.generate_base => {
             // An extrude whose body name is taken calls the body "Body1"; a rename gives "name (2)".
             // The list form gives a taken name a number; the single form refuses it.
@@ -559,6 +567,8 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         Some(body) => vec![body],
         None => feet,
     };
+    // Label bodies of their own go where the bin goes.
+    moved.extend(label_bodies);
     // Last, so the bin is built where its parameters put it and only then moved as a whole.
     let mut spot = None;
     let translate = match input.placement {
@@ -694,6 +704,20 @@ mod tests {
         // Feet alone move as they are.
         let step = place(vec![[0.0, 0.0, 83.5, 125.5]], json!({"generateBody": false})).unwrap();
         assert_eq!(step.args["bodies"][0], reply_ref("Foot top section", "/created_bodies/0"));
+    }
+
+    #[test]
+    fn label_bodies_of_their_own_move_with_the_bin_and_lower_the_tab() {
+        let params = json!({"binWidth": 2, "binLength": 3, "hasTab": true, "labelText": "A", "labelStyle": "Raised body"});
+        let input = BinInput { occupied: vec![[0.0, 0.0, 83.5, 125.5]], ..BinInput::parse(&params).unwrap() };
+        let plan = plan_bin(&input, &[]).plan;
+        let placement = plan.steps.iter().find(|s| s.name == "placement").unwrap();
+        assert_eq!(placement.args["bodies"], json!([reply_ref("body rename", "/name"), reply_ref("label rename", "/name")]));
+        let join = plan.steps.iter().find(|s| s.name == "label join").unwrap();
+        assert_eq!(join.args["bodies"], json!([{"$splice": reply_ref("Label extrude 1", "/created_bodies")}]));
+        let parse = |style: &str| BinInput::parse(&json!({"labelStyle": style})).unwrap().tab_top_clearance();
+        assert_eq!(parse("Raised body"), parse("Embossed"));
+        assert_eq!(parse("Inlaid body"), parse("Engraved"));
     }
 
     #[test]

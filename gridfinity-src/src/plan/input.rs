@@ -101,6 +101,22 @@ pub enum LabelStyle {
     Outline,
     Engraved,
     Embossed,
+    /// Embossed, but a body of its own, for a second filament.
+    RaisedBody,
+    /// Engraved, and the cut filled by a body of its own, flush with the tab.
+    InlaidBody,
+}
+
+impl LabelStyle {
+    /// Whether the label stands on the tab, which is lowered by its depth.
+    pub fn stands_up(self) -> bool {
+        matches!(self, LabelStyle::Embossed | LabelStyle::RaisedBody)
+    }
+
+    /// Whether the label is a body of its own.
+    pub fn is_body(self) -> bool {
+        matches!(self, LabelStyle::RaisedBody | LabelStyle::InlaidBody)
+    }
 }
 
 impl BinInput {
@@ -236,7 +252,7 @@ impl BinInput {
     }
 
     pub fn tab_top_clearance(&self) -> f64 {
-        self.tab_top_offset + if self.label_style == LabelStyle::Embossed { super::consts::BIN_LABEL_DEPTH } else { 0.0 }
+        self.tab_top_offset + if self.label_style.stands_up() { super::consts::BIN_LABEL_DEPTH } else { 0.0 }
     }
 }
 
@@ -437,7 +453,7 @@ impl BinInput {
             is_tab_open_through_sides: r.boolean("isTabOpenThroughSides", d.is_tab_open_through_sides)?,
             label_text: r.text("labelText", &d.label_text)?,
             label_icon: r.text("labelIcon", &d.label_icon)?,
-            label_style: r.choice("labelStyle", d.label_style, &[("Outline", LabelStyle::Outline), ("Engraved", LabelStyle::Engraved), ("Embossed", LabelStyle::Embossed)])?,
+            label_style: r.choice("labelStyle", d.label_style, &[("Outline", LabelStyle::Outline), ("Engraved", LabelStyle::Engraved), ("Embossed", LabelStyle::Embossed), ("Raised body", LabelStyle::RaisedBody), ("Inlaid body", LabelStyle::InlaidBody)])?,
             is_label_bold: r.boolean("isLabelBold", d.is_label_bold)?,
             label_font: r.text("labelFont", &d.label_font)?,
         };

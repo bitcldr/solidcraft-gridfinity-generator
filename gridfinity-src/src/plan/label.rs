@@ -267,8 +267,10 @@ pub fn outline_labels(plan: &mut Plan, scope: &str, inputs: &[LabelInput], body:
     }
 }
 
-/// Adds an engraved or embossed label and cuts it from the body or joins it to it.
-pub fn label(plan: &mut Plan, input: &LabelInput) {
+/// Adds an engraved or embossed label and cuts it from the body or joins it to it. A label body
+/// of its own stands on the tab (raised), or fills the cut it makes (inlaid, flush). Returns the
+/// label's own bodies, which move with the bin.
+pub fn label(plan: &mut Plan, input: &LabelInput) -> Vec<Value> {
     let (scope, name) = (input.scope, input.name);
     let width = input.max_x - input.min_x;
     let z = input.top.value;
@@ -289,7 +291,7 @@ pub fn label(plan: &mut Plan, input: &LabelInput) {
         sketches.push(sketch);
     }
     if sketches.is_empty() {
-        return;
+        return vec![];
     }
     let mut bodies = vec![];
     for (i, sketch) in sketches.iter().enumerate() {
@@ -299,8 +301,8 @@ pub fn label(plan: &mut Plan, input: &LabelInput) {
             "name": format!("{scope} {name} {}", if i == 0 && input.text_parameter.is_some() { "text" } else { "icon" }), "body_name": name,
         });
         match input.style {
-            LabelStyle::Embossed => {}
-            LabelStyle::Engraved => extrude["direction"] = json!("negative"),
+            LabelStyle::Embossed | LabelStyle::RaisedBody => {}
+            LabelStyle::Engraved | LabelStyle::InlaidBody => extrude["direction"] = json!("negative"),
             LabelStyle::Outline => unreachable!("outline labels split the face, see outline_labels"),
         }
         plan.push(step.clone(), "solid.extrude", extrude);
@@ -331,8 +333,38 @@ pub fn label(plan: &mut Plan, input: &LabelInput) {
             json!({"bodies": bodies_list, "translate": [shift_x.length_expr(), shift_y.length_expr(), shift_z.length_expr()], "name": format!("{scope} {name} placement")}),
         );
     }
-    let operation = if input.style == LabelStyle::Embossed { "join" } else { "cut" };
-    plan.push(format!("{name} {operation}"), "solid.combine", json!({"target": input.body, "tools": bodies_list, "operation": operation, "name": format!("{scope} {name} {operation}")}));
+    match input.style {
+        LabelStyle::RaisedBody => bodies,
+        LabelStyle::InlaidBody => {
+            plan.push(
+                format!("{name} inlay cut"),
+                "solid.combine",
+                json!({"target": input.body, "tools": bodies_list, "operation": "cut", "keep_tools": true, "name": format!("{scope} {name} inlay cut")}),
+            );
+            bodies
+        }
+        _ => {
+            let operation = if input.style == LabelStyle::Embossed { "join" } else { "cut" };
+            plan.push(format!("{name} {operation}"), "solid.combine", json!({"target": input.body, "tools": bodies_list, "operation": operation, "name": format!("{scope} {name} {operation}")}));
+            vec![]
+        }
+    }
+}
+
+/// The `solid.combine` arguments that join a bin's label pieces (`bodies`) into the first one,
+/// letters that touch nothing included; `null`, which leaves the step out, for a single piece.
+pub fn join_pieces(args: &Value) -> Result<Value, String> {
+    let bodies = args["bodies"].as_array().ok_or("no label bodies")?;
+    if bodies.len() < 2 {
+        return Ok(Value::Null);
+    }
+    Ok(json!({"target": bodies[0], "tools": bodies[1..], "operation": "join", "touching": "one_body", "name": args["name"]}))
+}
+
+/// The first body of a step's `created_bodies`, from a reference to the whole list.
+pub fn first_body(bodies: &Value) -> Value {
+    let pointer = bodies["pointer"].as_str().unwrap_or("");
+    reply_ref(bodies["$reply"].as_str().unwrap_or(""), &format!("{pointer}/0"))
 }
 
 #[cfg(test)]
@@ -351,6 +383,41 @@ mod tests {
         assert_eq!(plan.steps.iter().find(|s| s.name == "Label extrude 1").unwrap().args["direction"], "negative");
         assert!(plan.steps.iter().any(|s| s.name == "Label placement"));
         assert_eq!(plan.steps.last().unwrap().args["operation"], "cut");
+    }
+
+    #[test]
+    fn a_labels_pieces_are_joined_into_one_body_unless_there_is_one() {
+        let joined = join_pieces(&json!({"bodies": ["A", "A (2)", "Body1"], "name": "gfBin1 Label join"})).unwrap();
+        assert_eq!(joined, json!({"target": "A", "tools": ["A (2)", "Body1"], "operation": "join", "touching": "one_body", "name": "gfBin1 Label join"}));
+        assert_eq!(join_pieces(&json!({"bodies": ["A"]})).unwrap(), Value::Null);
+        assert_eq!(first_body(&reply_ref("Label extrude 1", "/created_bodies")), reply_ref("Label extrude 1", "/created_bodies/0"));
+    }
+
+    #[test]
+    fn a_label_body_of_its_own_stands_on_the_tab_or_fills_its_cut() {
+        let (min, max, back, top) = (Dim::length(1.2), Dim::parameter("x", 82.3), Dim::parameter("b", 40.3), Dim::parameter("t", 15.5));
+        let run = |style| {
+            let mut plan = Plan::default();
+            let bodies = label(&mut plan, &LabelInput {
+                scope: "gfBin1", name: "Label", text_parameter: Some("gfBin1_label"), icon: icon("Hex nut"), style, bold: true, font: "Arial",
+                min_x: &min, max_x: &max, back_y: &back, top: &top, tab_width: 13.0, tilt: 0.0, body: &json!("Bin"),
+            });
+            (plan, bodies)
+        };
+        // Raised: extruded up, and never joined to the bin.
+        let (plan, bodies) = run(LabelStyle::RaisedBody);
+        assert!(plan.steps.iter().find(|s| s.name == "Label extrude 1").unwrap().args.get("direction").is_none());
+        assert!(plan.steps.iter().all(|s| s.command != "solid.combine"));
+        assert_eq!(bodies, [reply_ref("Label extrude 1", "/created_bodies"), reply_ref("Label extrude 2", "/created_bodies")]);
+        // Inlaid: extruded down, cut from the bin, and kept.
+        let (plan, bodies) = run(LabelStyle::InlaidBody);
+        assert_eq!(plan.steps.iter().find(|s| s.name == "Label extrude 1").unwrap().args["direction"], "negative");
+        let cut = plan.steps.last().unwrap();
+        assert_eq!((cut.args["operation"].as_str(), cut.args["keep_tools"].as_bool()), (Some("cut"), Some(true)));
+        assert_eq!(bodies.len(), 2);
+        // The other styles leave no body of their own.
+        assert!(run(LabelStyle::Engraved).1.is_empty());
+        assert!(run(LabelStyle::Embossed).1.is_empty());
     }
 
     #[test]

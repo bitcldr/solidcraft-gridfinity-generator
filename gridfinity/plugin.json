@@ -624,6 +624,16 @@
                 {
                   "const": "Embossed",
                   "title": "Embossed"
+                },
+                {
+                  "const": "Raised body",
+                  "title": "Raised body",
+                  "description": "Embossed, as a body of its own, for a second filament"
+                },
+                {
+                  "const": "Inlaid body",
+                  "title": "Inlaid body",
+                  "description": "Cut into the tab and filled flush by a body of its own, for a second filament"
                 }
               ],
               "x-solidcraft-enabled-when": {

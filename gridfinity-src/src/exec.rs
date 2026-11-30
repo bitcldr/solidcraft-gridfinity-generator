@@ -37,6 +37,11 @@ pub fn execute(plan: &Plan, runner: &mut impl Runner) -> Result<Outcome, PlanErr
             })?,
             None => args,
         };
+        // A computed step with nothing to do (a join of one body) is left out.
+        if args.is_null() {
+            outcome.replies.insert(step.name.clone(), Value::Null);
+            continue;
+        }
         let args = args.to_string();
         let reply = runner.run(&step.command, &args).map_err(|message| PlanError::CommandFailed {
             step: step.name.clone(),
@@ -162,6 +167,17 @@ mod tests {
         let mut fake = Fake { calls: vec![], replies: vec![Ok(r#"{"size": 3}"#.into()), Ok("{}".into())] };
         execute(&plan, &mut fake).unwrap();
         assert_eq!(fake.calls[1].1, json!({"size": 6.0}));
+    }
+
+    #[test]
+    fn a_computed_step_that_gives_null_is_left_out() {
+        let mut plan = Plan::default();
+        plan.push_computed("skip", "x.one", json!({}), |_| Ok(Value::Null));
+        plan.push("b", "x.two", json!({}));
+        let mut fake = Fake { calls: vec![], replies: vec![Ok("{}".into())] };
+        let outcome = execute(&plan, &mut fake).unwrap();
+        assert_eq!(fake.calls.iter().map(|c| c.0.as_str()).collect::<Vec<_>>(), ["x.two"]);
+        assert_eq!((outcome.commands, &outcome.replies["skip"]), (1, &Value::Null));
     }
 
     #[test]
