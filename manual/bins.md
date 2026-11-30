@@ -1,3 +1,5 @@
+# Bins
+
 The Bin button opens the Bin dialog. Click Run, and the plugin makes one bin in a component of its own.
 
 ![A bin, built feature by feature](images/bin-build.gif)

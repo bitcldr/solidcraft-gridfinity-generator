@@ -1,3 +1,5 @@
+# Baseplates
+
 The Baseplate button opens the Baseplate dialog. A new baseplate avoids the other baseplates.
 
 ## Plate types

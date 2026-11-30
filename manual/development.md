@@ -1,0 +1,41 @@
+# Development
+
+## Toolchain
+
+The toolchain is pinned in `mise.toml` and `mise.lock`: Rust with the `wasm32-unknown-unknown` target, `wasm-tools`, Python, `actionlint` and `shellcheck`. Install [mise](https://mise.jdx.dev), then run `mise install` in the repository. You also need `solidcraft-cli` 0.52.0, which comes with SolidCraft. The label cases need the Arial font.
+
+## Build and test
+
+```sh
+mise run check      # everything CI runs, about 10 minutes
+mise run package    # build, zip to dist/ and check the zip
+mise run unit       # unit tests
+mise run cases      # every plugin case on the real host
+mise run scenarios  # runs that change parameters or run twice
+mise tasks          # all the tasks
+```
+
+CI runs the same tasks on every push, with the toolchain from `mise.lock`.
+
+The plugin cases in `gridfinity/tests/` come from the Fusion add-in's snapshots: `python3 tools/snapshot_cases.py --all` writes them again. The entry icons in `gridfinity/icons/` come from `tools/make_icons.py`.
+
+## Release
+
+1. Set `version` in `gridfinity/plugin.json`.
+2. Commit, then tag the commit `v<version>`, for example `v0.2.0`.
+3. Push the commit and the tag.
+
+The tag starts the Release workflow, which publishes a release with `gridfinity-<version>.zip`. SolidCraft then offers the update to everyone who installed from the repository URL.
+
+## The animations
+
+The manual's GIFs are in `manual/images/`. Each GIF has a recipe in `manual/recipes/` with the same name. `tools/make_gifs.py` runs a recipe with `solidcraft-cli`, renders the frames with `solidcraft-cli snapshot` and joins them with `ffmpeg`. Its first lines describe the recipe format.
+
+You need `ffmpeg` and ImageMagick (`magick`), and the Arial font for the labels and captions.
+
+```sh
+mise run gifs                                               # every GIF, about 2 minutes
+python3 tools/make_gifs.py manual/recipes/bin-lids.json     # one GIF
+```
+
+If a change alters how the parts look, make the GIFs again. To add a GIF, add a recipe, make the GIF, and show it on a page with `![text](images/<name>.gif)`.

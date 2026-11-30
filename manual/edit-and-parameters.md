@@ -1,3 +1,5 @@
+# Edit and parameters
+
 ## Names and history folders
 
 Each part gets a component named for its size, for example `Bin 3x2x5 (125.5 x 83.5 x 38.8 mm)` or `Baseplate 2x3 (83.9 x 125.9 mm)`. Its features are in one history folder with the same name.
