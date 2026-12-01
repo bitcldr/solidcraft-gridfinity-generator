@@ -10,7 +10,7 @@ the user parameters changed after the build) and tests/e2e/snapshots/<case>/fing
   name where it is unique
 - expect.tolerance: 1e-5, or the value in TOLERANCE with its reason
 
-Usage: python3 tools/snapshot_cases.py [--fusion DIR] CASE...   (or --all for every in-scope case)
+Usage: python3 tools/testing/snapshot_cases.py [--fusion DIR] CASE...   (or --all for every in-scope case)
 """
 
 import argparse
@@ -19,7 +19,7 @@ import math
 import pathlib
 import sys
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 DEFAULT_FUSION = ROOT.parent / "FusionGridfinityGenerator"
 DEFAULT_TOLERANCE = 1e-5
 
@@ -300,7 +300,7 @@ def main(argv):
     parser.add_argument("--fusion", type=pathlib.Path, default=DEFAULT_FUSION)
     parser.add_argument("--out", type=pathlib.Path, default=ROOT / "gridfinity" / "tests")
     parser.add_argument("--all", action="store_true")
-    parser.add_argument("--scenarios", action="store_true", help="write tools/scenarios/params-<case>.json for the named cases")
+    parser.add_argument("--scenarios", action="store_true", help="write tools/testing/scenarios/params-<case>.json for the named cases")
     parser.add_argument("cases", nargs="*")
     args = parser.parse_args(argv)
     try:
@@ -308,7 +308,7 @@ def main(argv):
         if args.scenarios:
             for name in args.cases:
                 scenario = make_scenario(name, args.fusion)
-                (ROOT / "tools" / "scenarios" / f"params-{name}.json").write_text(json.dumps(scenario, indent=2) + "\n")
+                (ROOT / "tools" / "testing" / "scenarios" / f"params-{name}.json").write_text(json.dumps(scenario, indent=2) + "\n")
                 print(f"wrote params-{name}")
             return 0
         for name in sorted(IN_SCOPE) if args.all else args.cases:

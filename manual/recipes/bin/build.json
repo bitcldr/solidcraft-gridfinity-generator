@@ -1,25 +1,47 @@
 {
-  "description": "A 2x2x4 bin with magnet sockets and a label tab, built feature by feature",
-  "kind": "build",
+  "description": "A 2x2x4 bin with magnet sockets and a label tab: the dialog filled in with the preview off, then Run builds it feature by feature",
+  "kind": "dialog",
   "size": [
-    800,
-    500
+    640,
+    520
   ],
+  "entry": "bin",
   "zoom": 1.25,
-  "fps": 8,
-  "hold": 2,
-  "steps": [
+  "preview": false,
+  "build_fps": 8,
+  "actions": [
     {
-      "plugin": "bin",
-      "params": {
-        "binWidth": 2,
-        "binLength": 2,
-        "binHeight": 4,
-        "hasMagnetCutouts": true,
-        "hasTab": true,
-        "labelText": "M3",
-        "labelIcon": "Socket head screw"
+      "type": {
+        "field": "binLength",
+        "text": "2"
       }
+    },
+    {
+      "type": {
+        "field": "binHeight",
+        "text": "4"
+      }
+    },
+    {
+      "click": "hasMagnetCutouts"
+    },
+    {
+      "click": "hasTab"
+    },
+    {
+      "type": {
+        "field": "labelText",
+        "text": "M3"
+      }
+    },
+    {
+      "select": {
+        "field": "labelIcon",
+        "item": "Socket head screw"
+      }
+    },
+    {
+      "run": true
     }
   ]
 }

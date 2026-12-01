@@ -1,24 +1,31 @@
 {
-  "description": "A T-shaped baseplate, built feature by feature",
-  "kind": "build",
+  "description": "A T-shaped baseplate: the dialog filled in with the preview off, then Run builds it feature by feature",
+  "kind": "dialog",
   "size": [
-    800,
-    500
+    640,
+    520
   ],
+  "entry": "baseplate",
   "zoom": 1.2,
-  "fps": 10,
-  "hold": 2,
-  "steps": [
+  "preview": false,
+  "values": {
+    "plateWidth": 3,
+    "plateLength": 3,
+    "hasMagnetSockets": false,
+    "hasScrewHoles": false
+  },
+  "actions": [
     {
-      "plugin": "baseplate",
-      "params": {
-        "plateWidth": 3,
-        "plateLength": 3,
-        "hasCustomShape": true,
-        "shapeCells": "###/.#./.#.",
-        "hasMagnetSockets": false,
-        "hasScrewHoles": false
+      "click": "hasCustomShape"
+    },
+    {
+      "type": {
+        "field": "shapeCells",
+        "text": "###/.#./.#."
       }
+    },
+    {
+      "run": true
     }
   ]
 }

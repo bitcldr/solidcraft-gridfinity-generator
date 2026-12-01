@@ -5,7 +5,7 @@ plan (cargo run --bin plan), then sends each step through `solidcraft-cli mcp --
 `execute` tool, filling in earlier replies as the plugin's executor does, and prints each step's
 arguments and reply. It stops at the first failure, which shows what the step worked on.
 
-Usage: python3 tools/debug_run.py ENTRY 'PARAMS_JSON' [--only NAME_SUBSTRING] [--measure] [--stop N] [--timing]
+Usage: python3 tools/testing/debug_run.py ENTRY 'PARAMS_JSON' [--only NAME_SUBSTRING] [--measure] [--stop N] [--timing]
 
 --timing prints each step's time on the host, slowest first, instead of the replies.
 """
@@ -16,7 +16,7 @@ import subprocess
 import sys
 import time
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 CLI = os.environ.get("SOLIDCRAFT_CLI", "solidcraft-cli")
 
 

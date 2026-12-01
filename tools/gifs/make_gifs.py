@@ -3,7 +3,7 @@
 Each recipe is a JSON file. Its GIF goes to the same path in manual/assets/, with .gif for
 .json: manual/recipes/bin/lids.json makes manual/assets/bin/lids.gif. A recipe runs the
 plugin with solidcraft-cli, renders frames with `solidcraft-cli snapshot` and joins them with
-ffmpeg. Steps have the format of the scenarios (see tools/scenario.py): {"plugin": entry,
+ffmpeg. Steps have the format of the scenarios (see tools/testing/scenario.py): {"plugin": entry,
 "params": {...}} or {"command": id, "params": {...}}.
 
     {
@@ -11,6 +11,7 @@ ffmpeg. Steps have the format of the scenarios (see tools/scenario.py): {"plugin
       "kind": "build",          # build: the timeline feature by feature, then the finished part
                                 # turntable: the finished part, turning once
                                 # variants: one frame for each variant, each with a caption
+                                # dialog: the entry's dialog filled in, beside the model
       "steps": [...],           # build and turntable
       "variants": [{"caption": "...", "steps": [...], "bodies": {...}}, ...],  # bodies: as below,
                                 # for this variant in place of the recipe's
@@ -23,13 +24,21 @@ ffmpeg. Steps have the format of the scenarios (see tools/scenario.py): {"plugin
       "grid": true,             # the ground grid; a turntable is far smaller without it
       "bodies": {"Bin label": "color=#e4572e"}, # how a body is drawn where the design has it, as
                                                 # snapshot --body takes it (turntable and variants)
-      "panel": true,            # the settings panel right of the model, default true
-      "panel_width": 340        # its width in pixels, default 340
+      "entry": "bin",           # dialog: the entry whose dialog is filled in
+      "values": {...},          # dialog: the values it opens with, over the schema defaults
+      "actions": [...],         # dialog: clicks, typing and picks (see tools/gifs/dialog_frames.py)
+      "before": [...],          # dialog: steps run first in each design, such as a baseplate
+      "dialog_width": 392,      # dialog: its width in pixels, default 392
+      "preview": true,          # dialog: the model follows each change; false leaves it as it was
+                                # until a Run action, as with the dialog's Preview off
+      "build_fps": 10,          # dialog: after Run, the build's frames per second, default 10
+      "build_hold": 2.0         # dialog: seconds on the built part, default 2
     }
 
-The settings panel lists the fields each plugin step sets, under the dialog's sections, with the
-values as the dialog shows them (see tools/settings_panel.py). In variants, it marks the fields
-that changed since the variant before.
+In a dialog GIF, the dialog, right of the model, shows the settings. Its model
+is the design the values build after each action, as the dialog's live preview shows it; after a
+Run action it is the last state's build, feature by feature. It needs Playwright and Google
+Chrome, so `mise run gifs` runs the script through uv.
 
 A plugin step gets the schema default of every field it leaves out. Without that, SolidCraft
 fills them with the values of the run before (the remembered dialog values), and a recipe's
@@ -38,7 +47,7 @@ second bin would take the first bin's options.
 All frames of a GIF share one camera: the iso view of the finished part (for variants, of the
 largest one), so the part stands still while it grows or changes.
 
-Usage: python3 tools/make_gifs.py [--jobs N] [recipe.json ...]   (default: every recipe)
+Usage: python3 tools/gifs/make_gifs.py [--jobs N] [recipe.json ...]   (default: every recipe)
 Needs solidcraft-cli, ffmpeg and ImageMagick (`magick`) and fontconfig (`fc-match`) for the
 captions. Each recipe runs
 with its own temporary SOLIDCRAFT_SETTINGS_DIR, so remembered dialog values do not leak in.
@@ -56,15 +65,14 @@ import sys
 import tempfile
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-import settings_panel  # noqa: E402
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "testing"))
 from scenario import CLI, approval, script_for  # noqa: E402
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 PLUGIN = ROOT / "gridfinity" / "plugin.json"
 RECIPES = ROOT / "manual" / "recipes"
 ASSETS = ROOT / "manual" / "assets"
 CAPTION_FONT = "Arial:bold"
-PANEL_FONT = "Arial"
 
 
 def font_file(name):
@@ -90,7 +98,6 @@ def schema_defaults():
 
 
 DEFAULTS = schema_defaults()
-FIELDS = settings_panel.schema_fields(json.loads(PLUGIN.read_text()))
 
 
 def with_defaults(steps):
@@ -180,12 +187,18 @@ class Recipe:
 
     def build(self):
         design = self.design(self.data["steps"], "design")
-        camera = self.camera(self.iso_camera(design))
+        kept = self.build_frames(design, self.camera(self.iso_camera(design)))
+        step = 1 / self.data.get("fps", 12)
+        return [(f, step) for f in kept[:-1]] + [(kept[-1], self.data.get("hold", 1.5))]
+
+    def build_frames(self, design, camera):
+        """The design's timeline feature by feature: a frame for each feature that changes the
+        picture."""
         features = self.results(design, [{"command": "timeline.rollback", "params": {"position": "end"}}])[0]["features"]
         shots = []
         for k in range(1, features + 1):
             script = self.write(f"roll-{k:04}.json", [{"command": "timeline.rollback", "params": {"position": k}}])
-            shots.append((design, self.tmp / f"frame-{k:04}.png", camera, script))
+            shots.append((design, self.tmp / f"{design.stem}-frame-{k:04}.png", camera, script))
         frames = self.render(shots)
         # A sketch's dimensions, a rename or a folder change nothing in the picture: keep the
         # frames that do.
@@ -195,8 +208,7 @@ class Recipe:
             if digest != last:
                 kept.append(frame)
             last = digest
-        step = 1 / self.data.get("fps", 12)
-        return [(f, step) for f in kept[:-1]] + [(kept[-1], self.data.get("hold", 1.5))]
+        return kept
 
     def turntable(self):
         design = self.design(self.data["steps"], "design")
@@ -216,38 +228,64 @@ class Recipe:
         frames = [self.caption(f, v["caption"]) if v.get("caption") else f for f, v in zip(self.render(shots), variants)]
         return [(f, self.data.get("hold", 1.5)) for f in frames]
 
-    def panel(self, steps, previous, name):
-        """The settings panel of these steps as a PNG, as tall as the frames."""
-        width = self.data.get("panel_width", 340)
-        fonts = font_file(PANEL_FONT), font_file(f"{PANEL_FONT}:bold")
-        text, used = settings_panel.draw(settings_panel.blocks(FIELDS, steps, previous), width, self.height, *fonts)
-        if used > self.height:
-            raise RuntimeError(f"{self.name}: the settings take {used} pixels of {self.height}: make the recipe's size taller or its panel wider")
-        source = self.tmp / f"{name}.mvg"
-        source.write_text(text)
-        out = self.tmp / f"{name}.png"
-        subprocess.run(["magick", "-size", f"{width}x{self.height}", "xc:white", "-draw", f"@{source}", out], check=True)
-        return out
+    def dialog(self):
+        """The entry's dialog filled in action by action (see tools/gifs/dialog_frames.py), right of the
+        model it previews. A Run action then plays the build of the last state."""
+        import dialog_frames
 
-    def with_panels(self, frames):
-        """Each frame with its settings panel to the right."""
-        if self.data["kind"] == "variants":
-            variants = self.data["variants"]
-            panels = [self.panel(v["steps"], variants[i - 1]["steps"] if i else None, f"panel-{i}") for i, v in enumerate(variants)]
-        else:
-            panels = [self.panel(self.data["steps"], None, "panel")] * len(frames)
-        out = []
-        for i, ((frame, seconds), panel) in enumerate(zip(frames, panels)):
-            joined = self.tmp / f"panelled-{i:04}.png"
-            subprocess.run(["magick", frame, panel, "+append", joined], check=True)
-            out.append((joined, seconds))
+        entry = self.data["entry"]
+        values = {**DEFAULTS[entry], **self.data.get("values", {})}
+        plugin = json.loads(PLUGIN.read_text())
+        preview = self.data.get("preview", True)
+        width = self.data.get("dialog_width", 392)
+        frames, states, run_at = dialog_frames.record(
+            plugin, entry, values, self.data["actions"], self.tmp, width, self.height, self.data.get("fps", 15), self.data.get("hold", 1.2), preview
+        )
+        before = self.data.get("before", [])
+        steps_of = [before + [{"plugin": entry, "params": v}] + extra for v, extra in states]
+        # Without a preview the model shows the design as it was, until Run builds the last state.
+        shown = steps_of if preview else [before] * len(states)
+        keys = [json.dumps(s, sort_keys=True) for s in shown]
+        unique = list(dict.fromkeys(keys))
+        # A state the plugin refuses, such as a custom shape not typed in yet, keeps the model
+        # before it, as the dialog's preview does.
+        designs, good = [], {}
+        for i, k in enumerate(unique):
+            try:
+                designs.append(self.design(json.loads(k), f"state-{i}"))
+                good[k] = k
+            except RuntimeError:
+                if not good:
+                    raise
+                designs.append(None)
+        for i, k in enumerate(keys):
+            if k not in good:
+                good[k] = good[keys[i - 1]]
+        keys = [good[k] for k in keys]
+        unique = [k for k, d in zip(unique, designs) if d is not None]
+        designs = [d for d in designs if d is not None]
+        final = self.design(steps_of[-1], "final") if run_at is not None else None
+        cameras = [self.iso_camera(d) for d in designs + ([final] if final else []) if self.body_names(d)]
+        camera = self.camera(max(cameras, key=lambda c: c["distance"]))
+        models = self.render([(d, self.tmp / f"model-{i:04}.png", camera, None) for i, d in enumerate(designs)])
+        model_of = [models[unique.index(k)] for k in keys]
+        pairs = [(model_of[state], png, seconds) for png, seconds, state in frames]
+        if final is not None:
+            last = frames[-1][0]
+            built = self.build_frames(final, camera)
+            step = 1 / self.data.get("build_fps", 10)
+            pairs += [(f, last, step) for f in built[:-1]] + [(built[-1], last, self.data.get("build_hold", 2.0))]
+        out, joined = [], {}
+        for model, png, seconds in pairs:
+            if (model, png) not in joined:
+                joined[(model, png)] = self.tmp / f"joined-{len(joined):05}.png"
+                subprocess.run(["magick", model, png, "-gravity", "North", "+append", joined[(model, png)]], check=True)
+            out.append((joined[(model, png)], seconds))
         return out
 
     def make(self):
         kind = self.data["kind"]
-        frames = {"build": self.build, "turntable": self.turntable, "variants": self.variants}[kind]()
-        if self.data.get("panel", True):
-            frames = self.with_panels(frames)
+        frames = {"build": self.build, "turntable": self.turntable, "variants": self.variants, "dialog": self.dialog}[kind]()
         return gif(frames, (ASSETS / self.path.relative_to(RECIPES)).with_suffix(".gif"), self.tmp, palette_each_frame=kind == "variants")
 
 

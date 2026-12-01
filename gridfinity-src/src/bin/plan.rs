@@ -1,4 +1,4 @@
-//! Development aid for tools/debug_run.py.
+//! Development aid for tools/testing/debug_run.py.
 //!
 //! `plan ENTRY PARAMS [NAMES]` prints the steps an entry plans, as JSON.
 //! `plan compute ENTRY PARAMS NAMES INDEX ARGS` runs step INDEX's compute on ARGS (its arguments

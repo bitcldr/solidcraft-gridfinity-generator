@@ -2,7 +2,7 @@
 
 The Bin button opens the Bin dialog. Click Run, and the plugin makes one bin in a component of its own.
 
-![A bin, built feature by feature](assets/bin/build.gif)
+![The Bin dialog filled in, then Run building the bin feature by feature](assets/bin/build.gif)
 
 ## Size
 
@@ -12,7 +12,7 @@ A new bin goes on the free grid spot nearest the origin, clear of the other bins
 
 ## Shape
 
-![A custom L shape, half bases, and an overhang](assets/bin/shapes.gif)
+![The Bin dialog making a custom L shape, half bases and an overhang, beside the bin](assets/bin/shapes.gif)
 
 A custom shape leaves cells out, for example for an L or a T. Type a row of `#` (a cell) and `.` (no cell) for each row of feet, from the back row to the front. Slashes separate the rows. An L is `#../#../###`.
 
@@ -24,7 +24,7 @@ A bin is hollow, shelled or solid. The lip on top is light or full, with an opti
 
 ## Compartments, scoop and labels
 
-![One bin with one option more in each frame](assets/bin/options.gif)
+![The Bin dialog adding compartments, a scoop and label tabs, beside the bin](assets/bin/options.gif)
 
 Compartments divide the bin in a grid. A scoop rounds the front wall of each compartment, so you can slide small parts out.
 
@@ -42,6 +42,6 @@ For example, a bin has 2 by 3 compartments. Merged compartments is `0,0,1,2: L1;
 
 ## Lids
 
-![No lid, a flat lid and a stackable lid](assets/bin/lids.gif)
+![The Bin dialog switching the lid to flat and stackable, beside the bin](assets/bin/lids.gif)
 
 The plugin builds the lid beside the bin. A flat lid is a hollow plug that sits in the lip, under a 2 mm plate. A stackable lid also has a light baseplate's sockets on top, so bins stand on it. A lid needs the lip and a rectangular bin. A stackable lid needs whole bases.

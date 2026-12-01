@@ -31,7 +31,18 @@ class Recipes(unittest.TestCase):
         self.assertTrue(recipes)
         for path in recipes:
             recipe = json.loads(path.read_text())
-            self.assertIn(recipe["kind"], ("build", "turntable", "variants"), path.name)
+            self.assertIn(recipe["kind"], ("build", "turntable", "variants", "dialog"), path.name)
+            if recipe["kind"] == "dialog":
+                fields = set(mg.DEFAULTS[recipe["entry"]])
+                unknown = set(recipe.get("values", {})) - fields
+                for action in recipe["actions"]:
+                    for kind in ("type", "select"):
+                        if kind in action:
+                            unknown |= {action[kind]["field"]} - fields
+                    if "click" in action:
+                        unknown |= {action["click"]} - fields
+                self.assertFalse(unknown, f"{path.name}: unknown fields {unknown}")
+                continue
             groups = [v["steps"] for v in recipe["variants"]] if recipe["kind"] == "variants" else [recipe["steps"]]
             for steps in groups:
                 for step in steps:

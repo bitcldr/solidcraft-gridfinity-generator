@@ -2,7 +2,7 @@
 
 A plugin test case runs one entry once. A scenario can run entries more than once, change
 parameters between runs, and keep user settings from one run to the next. Each scenario is a
-JSON file in tools/scenarios/:
+JSON file in tools/testing/scenarios/:
 
     {
       "description": "...",
@@ -22,7 +22,7 @@ JSON file in tools/scenarios/:
 A scenario whose last step must fail names it: "fails": {"step": 3, "contains": "text of the
 error"}. The expectations then check the steps before it.
 
-Usage: python3 tools/scenario.py [scenario.json ...]   (default: every scenario)
+Usage: python3 tools/testing/scenario.py [scenario.json ...]   (default: every scenario)
 Each scenario runs with its own temporary SOLIDCRAFT_SETTINGS_DIR.
 """
 
@@ -33,7 +33,7 @@ import subprocess
 import sys
 import tempfile
 
-ROOT = pathlib.Path(__file__).resolve().parent.parent
+ROOT = pathlib.Path(__file__).resolve().parents[2]
 PACKAGE = ROOT / "gridfinity"
 CLI = os.environ.get("SOLIDCRAFT_CLI", "solidcraft-cli")
 
@@ -112,7 +112,7 @@ def run(path, approval_hash):
 
 
 def main(args):
-    paths = [pathlib.Path(a) for a in args] or sorted((ROOT / "tools" / "scenarios").glob("*.json"))
+    paths = [pathlib.Path(a) for a in args] or sorted((ROOT / "tools" / "testing" / "scenarios").glob("*.json"))
     approval_hash = approval()
     failed = 0
     for path in paths:

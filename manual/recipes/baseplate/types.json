@@ -1,56 +1,40 @@
 {
-  "description": "The three plate types, the full plate with magnet sockets and screw holes",
-  "kind": "variants",
+  "description": "A light 3x2 baseplate, then skeletonized with connection holes, then full with magnet sockets and screw holes",
+  "kind": "dialog",
   "size": [
-    800,
-    500
+    640,
+    520
   ],
+  "entry": "baseplate",
   "zoom": 1.2,
-  "hold": 1.5,
-  "variants": [
+  "values": {
+    "plateWidth": 3,
+    "plateLength": 2,
+    "plateType": "Light",
+    "hasMagnetSockets": false,
+    "hasScrewHoles": false
+  },
+  "actions": [
     {
-      "caption": "Light",
-      "steps": [
-        {
-          "plugin": "baseplate",
-          "params": {
-            "plateWidth": 3,
-            "plateLength": 2,
-            "plateType": "Light",
-            "hasMagnetSockets": false,
-            "hasScrewHoles": false
-          }
-        }
-      ]
+      "select": {
+        "field": "plateType",
+        "item": "Skeletonized"
+      }
     },
     {
-      "caption": "Skeletonized, connection holes",
-      "steps": [
-        {
-          "plugin": "baseplate",
-          "params": {
-            "plateWidth": 3,
-            "plateLength": 2,
-            "plateType": "Skeletonized",
-            "hasConnectionHoles": true
-          }
-        }
-      ]
+      "click": "hasConnectionHoles"
     },
     {
-      "caption": "Full, magnet sockets and screw holes",
-      "steps": [
-        {
-          "plugin": "baseplate",
-          "params": {
-            "plateWidth": 3,
-            "plateLength": 2,
-            "plateType": "Full",
-            "hasMagnetSockets": true,
-            "hasScrewHoles": true
-          }
-        }
-      ]
+      "select": {
+        "field": "plateType",
+        "item": "Full"
+      }
+    },
+    {
+      "click": "hasMagnetSockets"
+    },
+    {
+      "click": "hasScrewHoles"
     }
   ]
 }

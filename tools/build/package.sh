@@ -3,8 +3,8 @@
 # GitHub release: dist/gridfinity-<version>.zip with the manifest, the component and the icons,
 # without the tests. Then checks the zip as SolidCraft's installer would.
 set -eu
-root=$(cd "$(dirname "$0")/.." && pwd)
-"$root/tools/build.sh"
+root=$(cd "$(dirname "$0")/../.." && pwd)
+"$root/tools/build/build.sh"
 version=$(python3 -c "import json, sys; print(json.load(open(sys.argv[1]))['version'])" "$root/gridfinity/plugin.json")
 zip_path="$root/dist/gridfinity-$version.zip"
 mkdir -p "$root/dist"

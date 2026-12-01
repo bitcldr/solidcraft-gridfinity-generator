@@ -8,22 +8,23 @@ wasm-tools = "1.263.0"
 python = "3.14.10"
 actionlint = "1.7.12"
 shellcheck = "0.10.0"
+uv = "0.13.10"
 
 [tasks.build]
 description = "Build gridfinity/gridfinity.wasm"
-run = "tools/build.sh"
+run = "tools/build/build.sh"
 
 [tasks.package]
 description = "Build, zip to dist/gridfinity-<version>.zip and check the zip"
-run = "tools/package.sh"
+run = "tools/build/package.sh"
 
 [tasks.unit]
 description = "Unit tests"
 run = "cargo test --manifest-path gridfinity-src/Cargo.toml"
 
 [tasks.generator]
-description = "Case generator, GIF script and settings panel tests"
-run = "python3 -m unittest tools/test_snapshot_cases.py tools/test_make_gifs.py tools/test_settings_panel.py"
+description = "Case generator, GIF script and dialog tests"
+run = "python3 -m unittest tools/testing/test_snapshot_cases.py tools/gifs/test_make_gifs.py tools/gifs/test_dialog_frames.py"
 
 [tasks.cases]
 description = "Every plugin case on the real host (about 6 minutes)"
@@ -33,12 +34,12 @@ run = "solidcraft-cli plugin test gridfinity --require-cases"
 [tasks.scenarios]
 description = "Every scenario (about 3 minutes)"
 depends = ["build"]
-run = "tools/scenario.sh"
+run = "tools/testing/scenario.sh"
 
 [tasks.gifs]
-description = "Make the manual's GIFs from manual/recipes (about 2 minutes; needs ffmpeg and ImageMagick)"
+description = "Make the manual's GIFs from manual/recipes (about 5 minutes; needs ffmpeg, ImageMagick and Google Chrome)"
 depends = ["build"]
-run = "python3 tools/make_gifs.py"
+run = "uv run --no-project --python python3 --with playwright==1.65.2 python tools/gifs/make_gifs.py"
 
 [tasks.lint]
 description = "Lint the GitHub workflows"

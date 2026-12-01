@@ -1,12 +1,12 @@
 """Draws the entry icons in gridfinity/icons/ in SolidCraft's isometric icon style.
 
 The icons follow the app's icon rules: a 64 by 64 view box, absolute paths, palette colours only,
-round strokes. Run it again after a change: python3 tools/make_icons.py
+round strokes. Run it again after a change: python3 tools/build/make_icons.py
 """
 import math
 import pathlib
 
-OUT = pathlib.Path(__file__).resolve().parent.parent / "gridfinity" / "icons"
+OUT = pathlib.Path(__file__).resolve().parents[2] / "gridfinity" / "icons"
 INK = "#34465b"
 PALE, MID, DARK = "#b9ddf8", "#328bd3", "#236ead"
 STROKE = 'fill="none" stroke="#34465b" stroke-width="{w}" stroke-linejoin="round" stroke-linecap="round"'

@@ -1,56 +1,53 @@
 {
-  "description": "A custom L shape, half bases on a half grid, and an overhang over the feet",
-  "kind": "variants",
+  "description": "A custom L shape, then half bases on a half grid, then an overhang over the feet",
+  "kind": "dialog",
   "size": [
-    800,
-    500
+    640,
+    520
   ],
+  "entry": "bin",
   "zoom": 1.2,
-  "hold": 1.5,
-  "variants": [
+  "values": {
+    "binWidth": 3,
+    "binLength": 3,
+    "binHeight": 3
+  },
+  "actions": [
     {
-      "caption": "Custom shape #../#../###",
-      "steps": [
-        {
-          "plugin": "bin",
-          "params": {
-            "binWidth": 3,
-            "binLength": 3,
-            "binHeight": 3,
-            "hasCustomShape": true,
-            "shapeCells": "#../#../###"
-          }
-        }
-      ]
+      "click": "hasCustomShape"
     },
     {
-      "caption": "1.5 x 2.5 bases on a half grid",
-      "steps": [
-        {
-          "plugin": "bin",
-          "params": {
-            "binWidth": 1.5,
-            "binLength": 2.5,
-            "binHeight": 3,
-            "isHalfGrid": true
-          }
-        }
-      ]
+      "type": {
+        "field": "shapeCells",
+        "text": "#../#../###"
+      }
     },
     {
-      "caption": "Overhang of 10 mm to the left",
-      "steps": [
-        {
-          "plugin": "bin",
-          "params": {
-            "binWidth": 2,
-            "binLength": 2,
-            "binHeight": 3,
-            "hasOverhang": true,
-            "overhangLeft": 10
-          }
-        }
-      ]
+      "click": "hasCustomShape"
+    },
+    {
+      "click": "isHalfGrid"
+    },
+    {
+      "type": {
+        "field": "binWidth",
+        "text": "1.5"
+      }
+    },
+    {
+      "type": {
+        "field": "binLength",
+        "text": "2.5"
+      }
+    },
+    {
+      "click": "hasOverhang"
+    },
+    {
+      "type": {
+        "field": "overhangLeft",
+        "text": "10"
+      }
     }
   ]
 }
