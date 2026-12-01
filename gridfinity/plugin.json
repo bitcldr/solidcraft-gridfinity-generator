@@ -172,6 +172,18 @@
                 }
               ]
             },
+            "solidFillHeight": {
+              "type": "number",
+              "title": "Fill height",
+              "description": "How high a solid bin is filled, from the bottom of its feet. Above it the bin is hollow, so a bin stacked on top clears what stands in your cutouts. 0 fills it to the top",
+              "default": 0,
+              "minimum": 0,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "binType",
+                "eq": "Solid"
+              }
+            },
             "wallThickness": {
               "type": "number",
               "title": "Wall thickness",
@@ -182,9 +194,11 @@
                 "field": "binType",
                 "in": [
                   "Hollow",
-                  "Shelled"
+                  "Shelled",
+                  "Solid"
                 ]
-              }
+              },
+              "description": "On a solid bin, the walls above its fill height"
             },
             "isShellRounded": {
               "type": "boolean",

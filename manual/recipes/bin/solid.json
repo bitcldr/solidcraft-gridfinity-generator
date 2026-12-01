@@ -1,0 +1,91 @@
+{
+  "description": "A solid bin, then a fill height of 20 mm, then three holes cut into the fill for tools",
+  "kind": "dialog",
+  "size": [
+    640,
+    520
+  ],
+  "entry": "bin",
+  "zoom": 1.25,
+  "pitch": 0.25,
+  "values": {
+    "binWidth": 2,
+    "binLength": 1,
+    "binHeight": 5
+  },
+  "actions": [
+    {
+      "select": {
+        "field": "binType",
+        "item": "Solid"
+      }
+    },
+    {
+      "type": {
+        "field": "solidFillHeight",
+        "text": "20"
+      }
+    },
+    {
+      "steps": [
+        {
+          "command": "solid.cylinder",
+          "params": {
+            "base": [
+              20,
+              20.75,
+              3
+            ],
+            "axis": "Z",
+            "diameter": 14,
+            "height": 12,
+            "operation": "cut",
+            "name": "Tool hole 1",
+            "targets": [
+              "Gridfinity bin 1x2x5"
+            ]
+          }
+        },
+        {
+          "command": "solid.cylinder",
+          "params": {
+            "base": [
+              41.75,
+              20.75,
+              3
+            ],
+            "axis": "Z",
+            "diameter": 14,
+            "height": 12,
+            "operation": "cut",
+            "name": "Tool hole 2",
+            "targets": [
+              "Gridfinity bin 1x2x5"
+            ]
+          }
+        },
+        {
+          "command": "solid.cylinder",
+          "params": {
+            "base": [
+              63.5,
+              20.75,
+              3
+            ],
+            "axis": "Z",
+            "diameter": 14,
+            "height": 12,
+            "operation": "cut",
+            "name": "Tool hole 3",
+            "targets": [
+              "Gridfinity bin 1x2x5"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "wait": 1.0
+    }
+  ]
+}

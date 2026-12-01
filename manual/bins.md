@@ -14,13 +14,27 @@ A new bin goes on the free grid spot nearest the origin, clear of the other bins
 
 ![The Bin dialog making a custom L shape, half bases and an overhang, beside the bin](assets/bin/shapes.gif)
 
-A custom shape leaves cells out, for example for an L or a T. Type a row of `#` (a cell) and `.` (no cell) for each row of feet, from the back row to the front. Slashes separate the rows. An L is `#../#../###`.
+A custom shape leaves cells out, for example for an L or a T. Type one row of `#` (a cell) and `.` (no cell) for each row of feet. Start with the back row. Slashes separate the rows. An L is `#../#../###`.
 
 An overhang makes the body reach past the feet on the sides you choose, up to 42 mm, over a baseplate's padding. The feet stay on the grid. An overhanging bin has no creases and no pockets between its feet. It cannot have a custom shape, lip notches, a lid or a shelled body.
 
 ## Body and lip
 
 A bin is hollow, shelled or solid. The lip on top is light or full, with an optional trim and notches. Creases fold long walls in, to stiffen them. The feet can have magnet sockets, with optional pull tabs, and screw holes. Joint origins under every foot are optional.
+
+## Solid bins
+
+![The Bin dialog switching to a solid bin, setting a fill height of 20 mm, then three holes cut into the fill](assets/bin/solid.gif)
+
+A solid bin is a start for a holder of your own tools. You sketch on its flat top and cut out the shapes of the tools.
+
+Fill height sets how high the bin is filled, in mm from the bottom of its feet. Above the fill, the bin is hollow, with its walls and lip. A bin stacked on top then clears the tools that stand in your cutouts. The default, 0, fills the bin to the top of its walls. Wall thickness sets the walls above the fill.
+
+The fill height must be at least 6 mm, the floor of a hollow bin. It must also stay below the top of the walls. The walls are as high as the bin's height in height units times 7 mm. A custom shape keeps the fill under its whole outline.
+
+For example, a 2x1x5 bin with a fill height of 20 mm has walls 35 mm high. Its fill is 20 mm high, with a 15 mm deep space above it. Three 14 mm holes, 12 mm deep, cut into the fill hold three screwdriver bits.
+
+The fill height is a fixed number. If you change the bin's height in Parameters, the fill keeps its depth from the top of the walls. Use Edit Part to change it.
 
 ## Compartments, scoop and labels
 
@@ -30,7 +44,7 @@ Compartments divide the bin in a grid. A scoop rounds the front wall of each com
 
 A label tab can carry a text label, an icon, or both. The label is outlined, engraved or embossed. For a second filament, the label can also be a body of its own, raised on the tab or inlaid flush. All of a bin's labels then make one body, `Bin label`.
 
-The Label text field labels the compartments. One text labels all of them. Labels separated by `;` label them one each, in reading order: the back row first, left to right. For 3 by 2 compartments, `M3; M4; M5; Nuts; Washers; Springs` puts M3, M4 and M5 on the back row and Nuts, Washers and Springs on the front row.
+The Label text field labels the compartments. One text labels all of them. Labels separated by `;` label them one each, in reading order: the back row first, left to right. For example, a bin has 3 by 2 compartments and the labels `M3; M4; M5; Nuts; Washers; Springs`. M3, M4 and M5 go on the back row. Nuts, Washers and Springs go on the front row.
 
 ## Merged compartments
 

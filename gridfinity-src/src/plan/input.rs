@@ -63,6 +63,9 @@ pub struct BinInput {
     /// pockets, small and slow detail under the bin.
     pub is_preview: bool,
     pub bin_type: BinType,
+    /// How high a solid bin is filled, in mm from the bottom of its feet; zero fills it to the top.
+    /// Above it the bin is hollow, with its walls and lip.
+    pub fill_height: f64,
     pub has_lip: bool,
     pub wall_thickness: f64,
     pub lip_type: LipType,
@@ -262,7 +265,35 @@ impl BinInput {
             input.compartment_pockets = vec![];
             input.is_tab_hollow = false;
         }
+        if let Some(depth) = self.fill_depth() {
+            // Filled part way: a hollow bin with one compartment, a shaped bin's cavity too, as deep as the space above the fill.
+            input.bin_type = BinType::Hollow;
+            input.compartments_x = 1;
+            input.compartments_y = 1;
+            input.compartment_pockets = vec![super::compartments::Pocket { depth: Some(depth), ..super::compartments::Pocket::cell(0, 0) }];
+            input.has_scoop = false;
+            input.has_tab = false;
+            input.is_tab_hollow = false;
+            input.has_creases = false;
+        }
         input
+    }
+
+    /// The top of the walls, under the lip, in mm from the bottom of the feet.
+    pub fn wall_top_height(&self) -> f64 {
+        let body_top = super::body::body_top_height(&super::dim::Dim::number(self.bin_height), &super::dim::Dim::length(self.height_unit)).value;
+        body_top + super::consts::BIN_BASE_HEIGHT
+    }
+
+    /// The lowest fill height: the floor of a hollow bin.
+    pub fn lowest_fill_height(&self) -> f64 {
+        super::consts::BIN_BASE_HEIGHT + super::consts::BIN_COMPARTMENT_BOTTOM_THICKNESS
+    }
+
+    /// For a solid bin filled part way, the depth of the space above the fill, in mm from the top
+    /// of the walls.
+    pub fn fill_depth(&self) -> Option<f64> {
+        (self.bin_type == BinType::Solid && self.fill_height > 0.0 && self.generate_body).then(|| self.wall_top_height() - self.fill_height)
     }
 
     pub fn hollow_tab_skin(&self) -> f64 {
@@ -304,6 +335,7 @@ impl Default for BinInput {
             spot: None,
             is_preview: false,
             bin_type: BinType::Hollow,
+            fill_height: 0.0,
             has_lip: true,
             wall_thickness: 1.2,
             lip_type: LipType::Light,
@@ -447,6 +479,7 @@ impl BinInput {
             spot: None,
             is_preview: false,
             bin_type: r.choice("binType", d.bin_type, &[("Hollow", BinType::Hollow), ("Shelled", BinType::Shelled), ("Solid", BinType::Solid)])?,
+            fill_height: at_least("solidFillHeight", r.number("solidFillHeight", d.fill_height)?, 0.0)?,
             has_lip: r.boolean("hasLip", d.has_lip)?,
             wall_thickness: r.number("wallThickness", d.wall_thickness)?,
             lip_type: r.choice("lipType", d.lip_type, &[("Light", LipType::Light), ("Full", LipType::Full)])?,
@@ -545,6 +578,12 @@ impl BinInput {
         if !input.generate_base && !input.generate_body {
             return Err(PlanError::invalid("generateBody", "a bin needs its base, its body or both"));
         }
+        if input.bin_type == BinType::Solid && input.fill_height > 0.0 {
+            let (lowest, top) = (input.lowest_fill_height(), input.wall_top_height());
+            if input.fill_height < lowest || input.fill_height >= top {
+                return Err(PlanError::invalid("solidFillHeight", format!("must be 0 (filled to the top) or from {} mm to below the top of the walls at {} mm", super::dim::format_number(lowest), super::dim::format_number(top))));
+            }
+        }
         if input.xy_clearance * 2.0 >= input.base_width.min(input.base_length) {
             return Err(PlanError::invalid("xyClearance", "leaves no room for the bin"));
         }
@@ -562,6 +601,31 @@ mod tests {
             PlanError::InvalidInput { field, .. } => field,
             other => panic!("expected invalid input, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_solid_bin_filled_part_way_is_built_hollow_above_the_fill() {
+        // 2x1x6: the walls end at 6 * 7 = 42 mm, the fill at 20 mm leaves a 22 mm deep cavity.
+        let input = BinInput::parse(&json!({"binWidth": 2, "binHeight": 6, "binType": "Solid", "solidFillHeight": 20, "hasScoop": true, "hasTab": true})).unwrap();
+        assert_eq!(input.fill_depth(), Some(22.0));
+        let built = input.as_built();
+        assert_eq!(built.bin_type, BinType::Hollow);
+        assert_eq!((built.compartments_x, built.compartments_y, built.has_scoop, built.has_tab), (1, 1, false, false));
+        assert_eq!(built.compartment_pockets[0].depth, Some(22.0));
+        // Zero fills it to the top.
+        let full = BinInput::parse(&json!({"binType": "Solid"})).unwrap();
+        assert_eq!((full.fill_depth(), full.as_built().bin_type), (None, BinType::Solid));
+        // Only a solid bin takes it.
+        assert_eq!(BinInput::parse(&json!({"solidFillHeight": 20})).unwrap().fill_depth(), None);
+    }
+
+    #[test]
+    fn a_fill_height_stays_between_the_floor_and_the_top_of_the_walls() {
+        for height in [5.0, 42.0, 50.0] {
+            let err = BinInput::parse(&json!({"binHeight": 6, "binType": "Solid", "solidFillHeight": height})).unwrap_err();
+            assert_eq!(field_of(err), "solidFillHeight");
+        }
+        assert!(BinInput::parse(&json!({"binHeight": 6, "binType": "Solid", "solidFillHeight": 6})).is_ok());
     }
 
     #[test]

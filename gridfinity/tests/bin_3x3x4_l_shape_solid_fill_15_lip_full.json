@@ -1,0 +1,39 @@
+{
+  "description": "3x3x4 L-shaped solid bin filled to 15 mm, with a full lip. Measured on SolidCraft 0.53.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 3,
+    "binLength": 3,
+    "binHeight": 4,
+    "binType": "Solid",
+    "solidFillHeight": 15,
+    "hasCustomShape": true,
+    "shapeCells": "#../#../###",
+    "lipType": "Full"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 3x3x4",
+          "volume_mm3": 136067.010972,
+          "area_mm2": 40894.706753,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              125.5,
+              125.5,
+              26.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

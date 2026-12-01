@@ -1,0 +1,36 @@
+{
+  "description": "2x1x6 solid bin filled to 20 mm from the bottom, hollow above with its walls and lip. Measured on SolidCraft 0.53; the same volume as a hollow 2x1x6 bin with compartmentPockets 0,0,1,1,22.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 2,
+    "binLength": 1,
+    "binHeight": 6,
+    "binType": "Solid",
+    "solidFillHeight": 20
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x2x6",
+          "volume_mm3": 74494.972312,
+          "area_mm2": 23671.574176,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              83.5,
+              41.5,
+              40.8
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

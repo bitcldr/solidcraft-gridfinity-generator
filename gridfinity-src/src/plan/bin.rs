@@ -240,6 +240,16 @@ fn label_parameters(input: &BinInput) -> Vec<(String, String)> {
     labels.into_iter().enumerate().filter(|(_, (text, _))| !text.trim().is_empty()).map(|(i, (text, _))| (label_parameter_name(i, single), text)).collect()
 }
 
+/// The floor of a bin with one cavity, over the body bottom: raised when the cavity has a depth of
+/// its own, as a solid bin filled part way has.
+fn single_cavity_floor(input: &BinInput, top: &Dim) -> f64 {
+    let single = input.compartments_x == 1 && input.compartments_y == 1 && input.compartment_pockets.len() == 1;
+    match input.compartment_pockets.first().and_then(|p| p.depth).filter(|_| single) {
+        Some(depth) => (top.value - depth).max(BIN_COMPARTMENT_BOTTOM_THICKNESS),
+        None => BIN_COMPARTMENT_BOTTOM_THICKNESS,
+    }
+}
+
 /// The cavity of a shaped hollow bin (`createShapeCavity`): the outline moved in by the clearance
 /// and the wall, from the top down to the floor, rounded along the bottom like a plain bin's
 /// compartment. A full lip's support is taken out of it before it is cut from the body.
@@ -248,7 +258,8 @@ fn shape_cavity(plan: &mut Plan, prefix: &str, input: &BinInput, shape: &ShapeOu
     let offset = input.xy_clearance + input.wall_thickness;
     let sketch = format!("{prefix} Cavity sketch");
     shape.sketch(plan, "Cavity", &sketch, Some(top), offset, BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS);
-    let depth = top - &Dim::length(BIN_COMPARTMENT_BOTTOM_THICKNESS);
+    let floor = single_cavity_floor(input, top);
+    let depth = top - &Dim::length(floor);
     plan.push("Cavity", "solid.extrude", json!({"sketch": sketch, "distance": depth.length_expr(), "direction": "negative", "operation": "new", "name": format!("{prefix} Cavity"), "body_name": "Cavity"}));
     let cavity = reply_ref("Cavity", "/created_bodies/0");
     // The same radius along the floor as up the outer corners, so they meet in a round corner.
@@ -257,11 +268,11 @@ fn shape_cavity(plan: &mut Plan, prefix: &str, input: &BinInput, shape: &ShapeOu
     plan.push(
         "Cavity bottom fillet",
         "solid.fillet",
-        json!({"edges": [[x, y, BIN_COMPARTMENT_BOTTOM_THICKNESS]], "body": cavity, "radius": format!("{} mm", super::dim::format_number(radius)), "tangent_chain": true, "name": format!("{prefix} Cavity bottom fillet")}),
+        json!({"edges": [[x, y, floor]], "body": cavity, "radius": format!("{} mm", super::dim::format_number(radius)), "tangent_chain": true, "name": format!("{prefix} Cavity bottom fillet")}),
     );
     if input.has_lip && input.lip_type == LipType::Full {
         let lip_input = shape_lip_input(prefix, input, shape, top);
-        if let Some(support) = lip_support(plan, &lip_input, BIN_COMPARTMENT_BOTTOM_THICKNESS) {
+        if let Some(support) = lip_support(plan, &lip_input, floor) {
             plan.push("Lip support from cavity cut", "solid.combine", json!({"target": cavity, "tools": [support], "operation": "cut", "name": format!("{prefix} Lip support from cavity cut")}));
         }
     }
@@ -395,7 +406,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             lip_body = Some(lip(&mut plan, &lip_input));
             // A shaped bin's support is taken out of its cavity instead, see below.
             if input.lip_type == LipType::Full && input.bin_type == BinType::Hollow && shape.is_none() {
-                merges.extend(lip_support(&mut plan, &lip_input, BIN_COMPARTMENT_BOTTOM_THICKNESS));
+                merges.extend(lip_support(&mut plan, &lip_input, single_cavity_floor(input, &top)));
             }
         }
         let mut spots = vec![];
