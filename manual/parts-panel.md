@@ -14,7 +14,7 @@ The Parts tab has a table with one row for each bin and baseplate in the design:
 | Height | A bin's height in height units, for example `3 u` |
 | Label | A bin's label texts, one per compartment |
 
-Click a row, and the form below the table shows the part's settings. The form shows its compartments, lip, holes, labels, layout and parameter prefix.
+Click a row, and the form beside the table shows the part's settings. The form shows its compartments, lip, holes, labels, layout and parameter prefix.
 
 The buttons above the table act on the part that you clicked:
 
@@ -23,9 +23,11 @@ The buttons above the table act on the part that you clicked:
 - Edit Part opens the part's dialog with its values, the same as the Edit Part button in the ribbon. If SolidCraft cannot open a dialog from the panel, the panel says so. Then use Edit Part in the ribbon.
 - Delete part removes the part with its component, history folder, parameters and record. One undo puts it back.
 
-The panel follows the design. After an undo, a redo or another change, the table shows the parts again. A part that you delete by hand leaves the table too.
+The table follows the design. A part that you make or edit, in the dialog or by an undo or a redo, shows in its row. The status line shows how many parts the design has.
 
-SolidCraft gives this update a small budget. In a design with more than about five parts, the update does not fit in it. Then the panel says "The design changed. Click Refresh to list its parts again", and Refresh shows the parts.
+SolidCraft lets this update add rows and change them, but not remove them. A part that an undo removes, or that you delete by hand, stays in the table until you click Refresh. Delete part and Leave out cells update the whole table.
+
+SolidCraft also gives this update a small budget. In a design with more than about five parts, the update does not fit in it. Then the panel says "The design changed. Click Refresh to list its parts again", and Refresh shows the parts.
 
 For example, make a 2x1x3 bin and a 3x2 baseplate, then click Parts. The table shows two rows. Click the bin's row, then Delete part. The bin goes, and the table shows only the baseplate.
 

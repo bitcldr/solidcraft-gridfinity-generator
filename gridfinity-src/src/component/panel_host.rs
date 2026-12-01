@@ -54,8 +54,12 @@ const LISTENER_BYTES: usize = 8_000;
 
 const STALE: &str = "The design changed. Click Refresh to list its parts again";
 
-/// Fills the table again, with empty settings below it, and a message. As the listener, it
-/// leaves a design too large for its budget to the Refresh button.
+/// Fills the table again, with empty settings below it, and a message.
+///
+/// As the listener it may neither clear the panel nor remember anything between calls, so it
+/// writes each part over its own row and leaves the settings alone. A part that is gone, after an
+/// undo or a delete by hand, keeps its row until Refresh. A design too large for the listener's
+/// budget waits for the Refresh button.
 fn refresh(listener: bool) -> Result<String, PluginError> {
     let storage = commands::run("storage.get", "{}")?;
     let list = commands::run("component.list", r#"{"compact":true}"#)?;
@@ -70,9 +74,11 @@ fn refresh(listener: bool) -> Result<String, PluginError> {
             panel::live_parts(&parse(&storage), &parse(&list)).iter().map(|(p, n)| panel::row(p, n)).collect()
         }
     };
-    ui::clear_data(PANEL)?;
     let mut data = panel::table_data(&rows);
-    data.extend(panel::details_data(None));
+    if !listener {
+        ui::clear_data(PANEL)?;
+        data.extend(panel::details_data(None));
+    }
     let said = match rows.len() {
         0 => "No parts made by this plugin in this design yet".to_string(),
         1 => "1 part".to_string(),

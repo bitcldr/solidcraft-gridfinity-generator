@@ -257,12 +257,14 @@ pub fn details(part: &Part, row: &Row) -> Vec<(&'static str, String)> {
 /// A cell of the panel's data: its slash path and its text.
 pub type Datum = (String, String);
 
-/// The table's data: every row's cells, under `/parts/<index>/<key>`.
+/// The table's data: every row's cells, under `/parts/<prefix>/<key>`. A row keeps its part's
+/// prefix as its key, so the design-changed listener, which cannot clear the panel, writes each
+/// part over its own row. The host shows the rows in the order of their keys.
 pub fn table_data(rows: &[Row]) -> Vec<Datum> {
     let mut out = vec![];
-    for (i, r) in rows.iter().enumerate() {
+    for r in rows {
         for (key, value) in [("id", &r.id), ("name", &r.name), ("kind", &r.kind), ("size", &r.size), ("height", &r.height), ("label", &r.label)] {
-            out.push((format!("/parts/{i}/{key}"), value.clone()));
+            out.push((format!("/parts/{}/{key}", r.id), value.clone()));
         }
     }
     out
@@ -368,7 +370,8 @@ mod tests {
         assert_eq!(rows[0], Row { id: "gfPlate1".into(), name: "Baseplate 9x7 (400 x 300 mm)".into(), kind: "Full baseplate".into(), size: "400 x 300 mm".into(), height: String::new(), label: String::new() });
         assert_eq!((rows[1].kind.as_str(), rows[1].size.as_str(), rows[1].height.as_str(), rows[1].label.as_str()), ("Bin", "2 x 3", "6 u", "M3, M4"));
         let data = table_data(&rows);
-        assert!(data.contains(&("/parts/1/id".into(), "gfBin1".into())));
+        assert!(data.contains(&("/parts/gfBin1/id".into(), "gfBin1".into())));
+        assert!(data.contains(&("/parts/gfPlate1/kind".into(), "Full baseplate".into())));
         assert_eq!(data.len(), 12);
     }
 
