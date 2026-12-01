@@ -1,6 +1,6 @@
 # Gridfinity Generator manual
 
-![Two bins on a baseplate](assets/overview.gif)
+![Two bins on a baseplate](assets/overview.png)
 
 Every test case of the Fusion add-in has a matching plugin case, and the plugin builds the same bodies to within 1e-5. Shelled bins are the exception, see [Limits](#limits).
 
