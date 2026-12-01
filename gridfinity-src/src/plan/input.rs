@@ -455,6 +455,7 @@ impl BinInput {
     pub fn parse(params: &Value) -> Result<BinInput, PlanError> {
         let r = Reader { params: parse_object(params)? };
         let d = BinInput::default();
+        let layout = super::compartments::parse_layout(&r.text("compartmentPockets", "")?)?;
         let input = BinInput {
             base_width: at_least("baseWidth", r.number("baseWidth", d.base_width)?, BASE_UNIT_MIN)?,
             base_length: at_least("baseLength", r.number("baseLength", d.base_length)?, BASE_UNIT_MIN)?,
@@ -510,9 +511,16 @@ impl BinInput {
                 magnet_diameter: positive("magnetCutoutDiameter", r.number("magnetCutoutDiameter", d.holes.magnet_diameter)?)?,
                 magnet_depth: positive("magnetCutoutDepth", r.number("magnetCutoutDepth", d.holes.magnet_depth)?)?,
             },
-            compartments_x: count("compartmentsX", r.number("compartmentsX", d.compartments_x as f64)?)?,
-            compartments_y: count("compartmentsY", r.number("compartmentsY", d.compartments_y as f64)?)?,
-            compartment_pockets: super::compartments::parse_pockets(&r.text("compartmentPockets", "")?)?,
+            // A drawn layout sets the compartment grid.
+            compartments_x: match layout.grid {
+                Some((columns, _)) => columns,
+                None => count("compartmentsX", r.number("compartmentsX", d.compartments_x as f64)?)?,
+            },
+            compartments_y: match layout.grid {
+                Some((_, rows)) => rows,
+                None => count("compartmentsY", r.number("compartmentsY", d.compartments_y as f64)?)?,
+            },
+            compartment_pockets: layout.pockets,
             tab_top_offset: at_least("tabTopOffset", r.number("tabTopOffset", d.tab_top_offset)?, 0.0)?,
             has_scoop: r.boolean("hasScoop", d.has_scoop)?,
             scoop_max_radius: positive("scoopMaxRadius", r.number("scoopMaxRadius", d.scoop_max_radius)?)?,
@@ -601,6 +609,15 @@ mod tests {
             PlanError::InvalidInput { field, .. } => field,
             other => panic!("expected invalid input, got {other:?}"),
         }
+    }
+
+    #[test]
+    fn a_drawn_layout_sets_the_compartments_and_labels_them_in_reading_order() {
+        let input = BinInput::parse(&json!({"binWidth": 3, "binLength": 2, "compartmentsX": 1, "compartmentPockets": "AAB/CDB; D: Nuts", "labelText": "M3; M4; M5"})).unwrap();
+        assert_eq!((input.compartments_x, input.compartments_y), (3, 2));
+        // By column, then row: C, A, D, B. A, B and C take the label text in reading order.
+        let labels: Vec<String> = input.compartment_labels().into_iter().map(|(t, _)| t).collect();
+        assert_eq!(labels, ["M5", "M3", "Nuts", "M4"]);
     }
 
     #[test]

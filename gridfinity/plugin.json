@@ -453,8 +453,8 @@
             },
             "compartmentPockets": {
               "type": "string",
-              "title": "Merged compartments",
-              "description": "Compartments that merge grid cells, separated by ';': x,y,width,length in cells, an optional depth in mm from the top, then an optional label and icon after a colon each. Example: 0,0,2,1: M3 screws: Hex nut; 2,0,1,2,10",
+              "title": "Compartment layout",
+              "description": "Compartments that merge cells. Draw them with letters, a row at a time from the back: AAB/CDB. Then, after a ';' each, a letter's depth in mm from the top, label and icon: C,15: Washers: Hex nut. Or list x,y,width,length items: 0,0,2,1; 2,0,1,2,10. A drawing sets the compartments along X and Y",
               "default": "",
               "maxLength": 2000,
               "x-solidcraft-enabled-when": {

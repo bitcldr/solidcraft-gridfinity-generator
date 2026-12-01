@@ -46,13 +46,46 @@ A label tab can carry a text label, an icon, or both. The label is outlined, eng
 
 The Label text field labels the compartments. One text labels all of them. Labels separated by `;` label them one each, in reading order: the back row first, left to right. For example, a bin has 3 by 2 compartments and the labels `M3; M4; M5; Nuts; Washers; Springs`. M3, M4 and M5 go on the back row. Nuts, Washers and Springs go on the front row.
 
-## Merged compartments
+## Compartment layout
 
-Merged compartments join cells of the compartment grid. They are a list with a semicolon between the items. Each item is `x,y,width,length` in cells of the compartment grid. An optional depth in mm from the top follows after a comma. An optional label and icon follow after a colon each, for example `0,0,2,1: M3 screws: Hex nut; 2,0,1,2,10`.
+![The Bin dialog drawing the compartments AAB/CDB with letters, then making C shallower and labelling D, beside the bin](assets/bin/layout.gif)
 
-A compartment without a label of its own takes the next label from Label text. The icon `None` leaves the icon out. A merged compartment counts in the row of its back edge.
+The Compartment layout field joins cells into bigger compartments. You can draw the layout with letters or list the compartments with numbers.
 
-For example, a bin has 2 by 3 compartments. Merged compartments is `0,0,1,2: L1; 0,2,1,1: L2; 1,2,1,1: L3` and Label text is `M3; M1`. The left column then gets L2 and L1, and the back right compartment gets L3. The two compartments in front of it get M3 and M1.
+### Drawn with letters
+
+Type one letter for each cell, a row at a time. Start with the back row, and put a `/` between the rows. The cells of one letter make one compartment, and they must make a rectangle. Upper case and lower case letters are different letters.
+
+For example, `AAB/CDB` makes four compartments in a grid of 3 by 2 cells:
+
+```
+back    A A B
+front   C D B
+```
+
+A is two cells wide at the back left. B is two cells long on the right. C and D are in front of A.
+
+The drawing sets the compartment grid, so the plugin does not use Compartments along X and Y. Each compartment gets its own scoop along its front. It also gets its own label tab along its back, as wide as the compartment.
+
+After the drawing, a letter can get a depth, a label and an icon. Put them in an item of their own after a `;`. The depth in mm from the top follows the letter after a comma. The label and the icon follow after a colon each. For example:
+
+```
+AAB/CDB; C,15: Washers; D: M3: Hex nut
+```
+
+C is then 15 mm deep, on a raised floor, and its label is Washers. D has the label M3 with a hex nut icon.
+
+### Listed with numbers
+
+You can also list the compartments, with a `;` between them. Each compartment is `x,y,width,length` in cells of the compartment grid. The cell `0,0` is at the front left. A depth in mm from the top can follow after a comma. A label and an icon can follow after a colon each, for example `0,0,2,1: M3 screws: Hex nut; 2,0,1,2,10`. Cells that no compartment covers become compartments of one cell.
+
+### Labels
+
+A compartment without a label of its own takes the next label from Label text. The labels go in reading order: the back row first, left to right. A compartment counts in the row of its back edge. The icon `None` leaves the icon out.
+
+For example, a bin has the layout `AAB/CDB; D: Nuts` and the Label text `M3; M4; M5`. A gets M3 and B gets M4, on the back row. C gets M5, and D keeps its own label, Nuts.
+
+Another example: a bin has 2 by 3 compartments. The layout is `0,0,1,2: L1; 0,2,1,1: L2; 1,2,1,1: L3` and Label text is `M3; M1`. The left column then gets L2 and L1, and the back right compartment gets L3. The two compartments in front of it get M3 and M1.
 
 ## Lids
 
