@@ -25,6 +25,8 @@ The buttons above the table act on the part that you clicked:
 
 The panel follows the design. After an undo, a redo or another change, the table shows the parts again. A part that you delete by hand leaves the table too.
 
+SolidCraft gives this update a small budget. In a design with more than about five parts, the update does not fit in it. Then the panel says "The design changed. Click Refresh to list its parts again", and Refresh shows the parts.
+
 For example, make a 2x1x3 bin and a 3x2 baseplate, then click Parts. The table shows two rows. Click the bin's row, then Delete part. The bin goes, and the table shows only the baseplate.
 
 ## Leave out cells

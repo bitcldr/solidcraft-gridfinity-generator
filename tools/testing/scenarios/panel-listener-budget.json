@@ -1,0 +1,97 @@
+{
+  "description": "The design-changed listener fits the host's 1,000,000 fuel: it lists five parts, leaves a sixth to the Refresh button, and the button lists all six",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 2,
+        "binLength": 1,
+        "binHeight": 3
+      }
+    },
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 3,
+        "plateLength": 2
+      }
+    },
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 1,
+        "binLength": 1,
+        "binHeight": 3,
+        "labelText": "Part 0"
+      }
+    },
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 1,
+        "binLength": 1,
+        "binHeight": 4,
+        "labelText": "Part 1"
+      }
+    },
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 1,
+        "binLength": 1,
+        "binHeight": 5,
+        "labelText": "Part 2"
+      }
+    },
+    {
+      "plugin": "panel-refresh",
+      "fuel": 1000000,
+      "params": {
+        "design": {
+          "document_id": "d",
+          "revision": "r"
+        }
+      }
+    },
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 1,
+        "binLength": 1,
+        "binHeight": 6,
+        "labelText": "Part 3"
+      }
+    },
+    {
+      "plugin": "panel-refresh",
+      "fuel": 1000000,
+      "params": {
+        "design": {
+          "document_id": "d",
+          "revision": "r"
+        }
+      }
+    },
+    {
+      "plugin": "panel-refresh",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 5,
+      "pointer": "/result/message",
+      "equals": "5 parts"
+    },
+    {
+      "step": 7,
+      "pointer": "/result/message",
+      "equals": "The design changed. Click Refresh to list its parts again"
+    },
+    {
+      "step": 8,
+      "pointer": "/result/message",
+      "equals": "6 parts"
+    }
+  ]
+}

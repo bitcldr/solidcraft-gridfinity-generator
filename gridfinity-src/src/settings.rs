@@ -84,8 +84,9 @@ pub fn to_save(entry: &str, params: &Value) -> Value {
 /// The hook's reply: a `default` patch for each saved value that fits its field; empty when
 /// nothing is saved.
 pub fn hook_reply(entry: &str, saved: Option<&Value>) -> Value {
-    let fields = fields(entry);
+    // Most entries save nothing: they skip parsing the manifest, which a listener cannot afford.
     let Some(Value::Object(saved)) = saved else { return json!({}) };
+    let fields = fields(entry);
     let patches: Map<String, Value> = saved
         .iter()
         .filter(|(k, v)| fields.get(*k).is_some_and(|schema| fits(schema, v)))

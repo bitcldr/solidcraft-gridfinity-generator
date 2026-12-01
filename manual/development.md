@@ -19,6 +19,8 @@ CI runs the same tasks on every push, with the toolchain from `mise.lock`.
 
 The plugin cases in `gridfinity/tests/` come from the Fusion add-in's snapshots: `python3 tools/testing/snapshot_cases.py --all` writes them again. The entry icons in `gridfinity/icons/` come from `tools/build/make_icons.py`.
 
+A scenario's plugin step can give `fuel`, the limit on the plugin's work. The step then runs a copy of the package that asks for only that much. SolidCraft gives a design-changed listener 1,000,000 fuel. The `panel-listener-budget` scenario checks that the panel's refresh fits in it.
+
 The scripts in `tools/` are grouped by use. `tools/build/` builds and packages the plugin. `tools/testing/` holds the case generator, the scenario runner with its scenarios, and a step-by-step debug runner. `tools/gifs/` makes the manual's GIFs.
 
 ## Release
@@ -33,7 +35,7 @@ The tag starts the Release workflow, which publishes a release with `gridfinity-
 
 The manual's GIFs are in `manual/assets/`, in a folder for each kind of part: `bin/` and `baseplate/`. Each GIF has a recipe at the same path in `manual/recipes/`, for example `manual/recipes/bin/lids.json` for `manual/assets/bin/lids.gif`. `tools/gifs/make_gifs.py` runs a recipe with `solidcraft-cli`, renders the frames with `solidcraft-cli snapshot` and joins them with `ffmpeg`. Its first lines describe the recipe format. A `sheet` recipe makes a PNG instead: it exports the first sheet of the drawing that its steps make, such as a fill's layout sheet.
 
-A script cannot open a plugin dialog, so the GIFs show a copy of it, to the right of the model. `tools/gifs/dialog/` draws the copy from the entry's schema in `plugin.json`, in SolidCraft's dark theme and IBM Plex fonts. `tools/gifs/dialog_frames.py` opens it in headless Google Chrome through Playwright. A drawn pointer then clicks, types and picks as the recipe's actions say, and the model shows what the values build after each change, as the live preview does. A recipe can also click Run, and the build then plays feature by feature. The copy can differ from the app in small details.
+A script cannot open a plugin dialog, so the GIFs show a copy of it, to the right of the model. `tools/gifs/dialog/` draws the copy from the entry's schema in `plugin.json`, in SolidCraft's dark theme and IBM Plex fonts. `tools/gifs/dialog_frames.py` opens it in headless Google Chrome through Playwright. A drawn pointer then clicks, types and picks as the recipe's actions say. After each change, the model shows what the values build, as the live preview does. A recipe can also click Run, and the build then plays feature by feature. The copy can differ from the app in small details.
 
 You need `ffmpeg`, ImageMagick (`magick`), Google Chrome, and the Arial font for the labels. `mise run gifs` brings Playwright through `uv`.
 

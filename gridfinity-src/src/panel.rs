@@ -10,6 +10,7 @@ use crate::plan::baseplate::{BaseplateInput, PlateType, Sizing};
 use crate::plan::consts::format_size;
 use crate::plan::dim::format_number;
 use crate::plan::input::{BinInput, BinType};
+use serde::Deserialize;
 use serde_json::Value;
 
 /// The panel's id in `runtime.ui`.
@@ -68,29 +69,118 @@ fn plate_type(t: PlateType) -> &'static str {
     }
 }
 
+/// The inputs a row shows. Reading only these, and skipping the rest, keeps a refresh cheap: the
+/// host's design-changed listener may use only 1,000,000 fuel, and building a JSON `Value` of the
+/// parts' whole records would use about four times as much as skipping them.
+#[derive(Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct RowParams {
+    bin_type: Option<String>,
+    bin_width: Option<f64>,
+    bin_length: Option<f64>,
+    bin_height: Option<f64>,
+    label_text: Option<String>,
+    has_tab: Option<bool>,
+    plate_type: Option<String>,
+    sizing_mode: Option<String>,
+    plate_width: Option<f64>,
+    plate_length: Option<f64>,
+    area_width: Option<f64>,
+    area_length: Option<f64>,
+}
+
 /// A part's row.
 pub fn row(part: &Part, name: &str) -> Row {
-    let mut row = Row { id: part.prefix.clone(), name: name.to_string(), kind: String::new(), size: String::new(), height: String::new(), label: String::new() };
-    match part.entry.as_str() {
-        "bin" => {
-            if let Ok(bin) = BinInput::parse(&part.params) {
-                row.kind = bin_type(bin.bin_type).to_string();
-                row.size = format!("{} x {}", format_size(bin.bin_width), format_size(bin.bin_length));
-                row.height = format!("{} u", format_number(bin.bin_height));
-                row.label = labels(&bin.label_text, bin.has_tab && bin.bin_type == BinType::Hollow);
-            }
+    row_of(&part.entry, &part.prefix, name, &RowParams::deserialize(&part.params).unwrap_or_default())
+}
+
+fn row_of(entry: &str, prefix: &str, name: &str, p: &RowParams) -> Row {
+    let mut row = Row { id: prefix.to_string(), name: name.to_string(), kind: String::new(), size: String::new(), height: String::new(), label: String::new() };
+    if entry == "bin" {
+        let d = BinInput::default();
+        let kind = match p.bin_type.as_deref() {
+            None => Some(d.bin_type),
+            Some("Hollow") => Some(BinType::Hollow),
+            Some("Shelled") => Some(BinType::Shelled),
+            Some("Solid") => Some(BinType::Solid),
+            Some(_) => None,
+        };
+        if let Some(kind) = kind {
+            row.kind = bin_type(kind).to_string();
+            row.size = format!("{} x {}", format_size(p.bin_width.unwrap_or(d.bin_width)), format_size(p.bin_length.unwrap_or(d.bin_length)));
+            row.height = format!("{} u", format_number(p.bin_height.unwrap_or(d.bin_height)));
+            row.label = labels(p.label_text.as_deref().unwrap_or(&d.label_text), p.has_tab.unwrap_or(d.has_tab) && kind == BinType::Hollow);
         }
-        _ => {
-            if let Ok(plate) = BaseplateInput::parse(&part.params) {
-                row.kind = format!("{} baseplate", plate_type(plate.plate_type));
-                row.size = match plate.sizing {
-                    Sizing::GridUnits => format!("{} x {}", plate.plate_width, plate.plate_length),
-                    Sizing::FillArea => format!("{} x {} mm", format_number(plate.area_width), format_number(plate.area_length)),
-                };
-            }
+    } else {
+        let d = BaseplateInput::default();
+        let kind = match p.plate_type.as_deref() {
+            None => Some(d.plate_type),
+            Some("Light") => Some(PlateType::Light),
+            Some("Full") => Some(PlateType::Full),
+            Some("Skeletonized") => Some(PlateType::Skeletonized),
+            Some(_) => None,
+        };
+        let sizing = match p.sizing_mode.as_deref() {
+            None => Some(d.sizing),
+            Some("Grid units") => Some(Sizing::GridUnits),
+            Some("Fill area") => Some(Sizing::FillArea),
+            Some(_) => None,
+        };
+        if let (Some(kind), Some(sizing)) = (kind, sizing) {
+            row.kind = format!("{} baseplate", plate_type(kind));
+            row.size = match sizing {
+                Sizing::GridUnits => format!("{} x {}", format_number(p.plate_width.unwrap_or(d.plate_width as f64)), format_number(p.plate_length.unwrap_or(d.plate_length as f64))),
+                Sizing::FillArea => format!("{} x {} mm", format_number(p.area_width.unwrap_or(d.area_width)), format_number(p.area_length.unwrap_or(d.area_length))),
+            };
         }
     }
     row
+}
+
+/// The parts table's rows straight from the raw `storage.get` and `component.list` replies,
+/// without the parts' whole records: what the design-changed listener can afford. `None` when a
+/// reply does not read as expected.
+pub fn table_rows(storage: &str, list: &str) -> Option<Vec<Row>> {
+    #[derive(Deserialize)]
+    struct Stored {
+        document: Option<Document>,
+    }
+    #[derive(Deserialize)]
+    struct Document {
+        #[serde(default)]
+        parts: std::collections::BTreeMap<String, Option<StoredPart>>,
+    }
+    #[derive(Deserialize)]
+    struct StoredPart {
+        entry: String,
+        prefix: String,
+        component: u64,
+        #[serde(default)]
+        params: RowParams,
+    }
+    #[derive(Deserialize)]
+    struct List {
+        components: Vec<Component>,
+    }
+    #[derive(Deserialize)]
+    struct Component {
+        id: u64,
+        #[serde(default)]
+        name: Option<String>,
+    }
+    let stored: Stored = serde_json::from_str(storage).ok()?;
+    let list: List = serde_json::from_str(list).ok()?;
+    let parts = stored.document.map(|d| d.parts).unwrap_or_default();
+    let mut rows: Vec<Row> = parts
+        .values()
+        .flatten()
+        .filter_map(|p| {
+            let name = list.components.iter().find(|c| c.id == p.component)?.name.clone().unwrap_or_default();
+            Some(row_of(&p.entry, &p.prefix, &name, &p.params))
+        })
+        .collect();
+    rows.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()).then(a.id.cmp(&b.id)));
+    Some(rows)
 }
 
 /// A bin's label texts, one per compartment, as one line.
@@ -280,6 +370,19 @@ mod tests {
         let data = table_data(&rows);
         assert!(data.contains(&("/parts/1/id".into(), "gfBin1".into())));
         assert_eq!(data.len(), 12);
+    }
+
+    #[test]
+    fn the_cheap_table_matches_the_parsed_parts() {
+        let live = live_parts(&storage(), &list());
+        let rows: Vec<Row> = live.iter().map(|(p, n)| row(p, n)).collect();
+        assert_eq!(table_rows(&storage().to_string(), &list().to_string()), Some(rows));
+        assert_eq!(table_rows(r#"{"document": null}"#, &list().to_string()), Some(vec![]));
+        assert_eq!(table_rows("not json", &list().to_string()), None);
+        // A record with defaults left out still reads, with the entry's defaults.
+        let bare = json!({"document": {"parts": {"gfBin2": {"entry": "bin", "prefix": "gfBin2", "component": 7}}}});
+        let bare = table_rows(&bare.to_string(), &list().to_string()).unwrap();
+        assert_eq!((bare[0].kind.as_str(), bare[0].size.as_str(), bare[0].height.as_str()), ("Bin", "2 x 3", "5 u"));
     }
 
     #[test]

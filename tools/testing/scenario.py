@@ -22,6 +22,9 @@ JSON file in tools/testing/scenarios/:
 A scenario whose last step must fail names it: "fails": {"step": 3, "contains": "text of the
 error"}. The expectations then check the steps before it.
 
+A plugin step with "fuel": N runs a copy of the package whose manifest asks for only N fuel, for
+example the 1,000,000 that the host gives a design-changed listener.
+
 Usage: python3 tools/testing/scenario.py [scenario.json ...]   (default: every scenario)
 Each scenario runs with its own temporary SOLIDCRAFT_SETTINGS_DIR.
 """
@@ -29,6 +32,7 @@ Each scenario runs with its own temporary SOLIDCRAFT_SETTINGS_DIR.
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -38,16 +42,31 @@ PACKAGE = ROOT / "gridfinity"
 CLI = os.environ.get("SOLIDCRAFT_CLI", "solidcraft-cli")
 
 
-def approval():
-    out = subprocess.run([CLI, "exec", "plugin.inspect", json.dumps({"path": str(PACKAGE)})], check=True, capture_output=True, text=True).stdout
+def approval(package=PACKAGE):
+    out = subprocess.run([CLI, "exec", "plugin.inspect", json.dumps({"path": str(package)})], check=True, capture_output=True, text=True).stdout
     return json.loads(out)["approval"]
 
 
-def script_for(scenario, approval_hash):
+def limited(fuel, tmp):
+    """A copy of the package that asks for `fuel`, in a folder named after the plugin's id."""
+    package = pathlib.Path(tmp) / f"fuel-{fuel}" / PACKAGE.name
+    if not package.exists():
+        shutil.copytree(PACKAGE, package, ignore=shutil.ignore_patterns("tests"))
+        manifest = json.loads((package / "plugin.json").read_text())
+        manifest["runtime"]["limits"]["fuel"] = fuel
+        (package / "plugin.json").write_text(json.dumps(manifest))
+    return package
+
+
+def script_for(scenario, approval_hash, tmp):
     steps = []
     for step in scenario["steps"]:
         if "plugin" in step:
-            steps.append({"command": "plugin.run", "params": {"path": str(PACKAGE), "approval": approval_hash, "entry": step["plugin"], "params": step.get("params", {})}})
+            package, step_approval = PACKAGE, approval_hash
+            if "fuel" in step:
+                package = limited(step["fuel"], tmp)
+                step_approval = approval(package)
+            steps.append({"command": "plugin.run", "params": {"path": str(package), "approval": step_approval, "entry": step["plugin"], "params": step.get("params", {})}})
         else:
             steps.append({"command": step["command"], "params": step.get("params", {})})
     return steps
@@ -92,7 +111,7 @@ def run(path, approval_hash):
     scenario = json.loads(path.read_text())
     with tempfile.TemporaryDirectory() as tmp:
         script = pathlib.Path(tmp) / "script.json"
-        script.write_text(json.dumps(script_for(scenario, approval_hash)))
+        script.write_text(json.dumps(script_for(scenario, approval_hash, tmp)))
         env = dict(os.environ, SOLIDCRAFT_SETTINGS_DIR=str(pathlib.Path(tmp) / "settings"))
         proc = subprocess.run([CLI, "run", str(script), "--results", "--quiet"], capture_output=True, text=True, env=env)
         try:
