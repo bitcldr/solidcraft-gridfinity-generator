@@ -115,20 +115,25 @@ def baseplate_icon():
     return svg("Gridfinity baseplate", out)
 
 
+def rounded(x0, y0, x1, y1, r):
+    """A rounded rectangle as an absolute path, since the icon rules allow no <rect>."""
+    return (f"M{x0 + r} {y0}L{x1 - r} {y0}A{r} {r} 0 0 1 {x1} {y0 + r}L{x1} {y1 - r}A{r} {r} 0 0 1 {x1 - r} {y1}"
+            f"L{x0 + r} {y1}A{r} {r} 0 0 1 {x0} {y1 - r}L{x0} {y0 + r}A{r} {r} 0 0 1 {x0 + r} {y0}Z")
+
+
 def panel_icon():
     # A docked panel: a title bar and a table of three rows, each with a small bin in front.
     out = [
-        '  <rect x="6" y="9" width="52" height="46" rx="4" fill="#b9ddf8"/>',
-        '  <path d="M10 9L54 9A4 4 0 0 1 58 13L58 19L6 19L6 13A4 4 0 0 1 10 9Z" fill="#328bd3"/>',
+        f'  <path d="{rounded(6, 9, 58, 55, 4)}" fill="{PALE}"/>',
+        f'  <path d="M10 9L54 9A4 4 0 0 1 58 13L58 19L6 19L6 13A4 4 0 0 1 10 9Z" fill="{MID}"/>',
     ]
     for i in range(3):
         y = 25 + i * 10
-        out.append(f'  <rect x="11" y="{y}" width="7" height="6" rx="1" fill="#236ead"/>')
+        out.append(f'  <path d="{rounded(11, y, 18, y + 6, 1)}" fill="{DARK}"/>')
         out.append(path([(23, y + 3), (52, y + 3)], stroke=2.2, close=False))
-    out.append('  <rect x="6" y="9" width="52" height="46" rx="4" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round"/>')
+    out.append(f'  <path d="{rounded(6, 9, 58, 55, 4)}" {STROKE.format(w=2.55)}/>')
     out.append(path([(6, 19), (58, 19)], stroke=2.2, close=False))
     return svg("Gridfinity Parts", out)
-
 
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)

@@ -1,6 +1,6 @@
 # Parts panel
 
-The Parts button opens the Gridfinity panel. It docks at the bottom of the window, or on the right. It lists the parts that the plugin made in the design, and it acts on them.
+The Parts button opens the Parts panel. It docks at the bottom of the window, or on the right. It lists the parts that the plugin made in the design, and it acts on them.
 
 ## Parts
 
