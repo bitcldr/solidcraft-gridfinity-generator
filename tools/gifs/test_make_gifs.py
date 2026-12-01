@@ -25,6 +25,13 @@ class Defaults(unittest.TestCase):
         self.assertEqual(steps[1], {"command": "inspect.measure", "params": {}})
 
 
+def entry_fields(entry):
+    """Every field of an entry, picks without a default too."""
+    plugin = json.loads(mg.PLUGIN.read_text())
+    schema = next(e for e in plugin["runtime"]["entries"] if e["name"] == entry)["input_schema"]
+    return set(schema.get("properties", {}))
+
+
 class Recipes(unittest.TestCase):
     def test_every_recipe_names_a_kind_and_known_fields(self):
         recipes = sorted(mg.RECIPES.rglob("*.json"))
@@ -47,7 +54,7 @@ class Recipes(unittest.TestCase):
             for steps in groups:
                 for step in steps:
                     if "plugin" in step:
-                        unknown = set(step["params"]) - set(mg.DEFAULTS[step["plugin"]])
+                        unknown = set(step["params"]) - entry_fields(step["plugin"])
                         self.assertFalse(unknown, f"{path.name}: unknown fields {unknown}")
 
 
