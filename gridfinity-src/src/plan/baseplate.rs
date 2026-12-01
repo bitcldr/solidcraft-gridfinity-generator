@@ -35,6 +35,8 @@ const BOTTOM_CHAMFER: f64 = 0.5;
 const SKELETON_PAD_MARGIN: f64 = 1.0;
 /// Padding strips thinner than this are left out, as in Fusion.
 const MIN_STRIP: f64 = 1e-4;
+/// Grids of more cells than this are patterned and joined a row at a time.
+const LARGE_GRID: u32 = 64;
 /// How far a preview spreads the pieces of a fill apart, so they can be told apart.
 const PREVIEW_PIECE_GAP: f64 = 5.0;
 /// Fusion chamfers the bottom outline edges no further than this from the plate's length along Y.
@@ -929,7 +931,29 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
     let cell_start = Dim::length(-c);
     let plate = block(&mut plan, scope, "Socket cell", [&cell_start, &cell_start], [&(w - &clearance), &(l - &clearance)], grid_top, grid_height + grid_top);
     plan.push("Socket cell cut", "solid.combine", json!({"target": plate, "tools": [socket], "operation": "cut", "name": format!("{scope} Socket cell cut")}));
-    if shape.columns * shape.rows > 1 {
+    if shape.columns > 1 && shape.rows > 1 && shape.columns * shape.rows > LARGE_GRID {
+        // A large grid joins faster a row at a time: one row of cells, then the rows.
+        plan.push(
+            "Socket cell row",
+            "solid.pattern.rectangular",
+            json!({"bodies": [plate], "dir1": [1, 0, 0], "count1": shape.columns, "spacing1": w.length_expr(), "name": format!("{scope} Socket cell row")}),
+        );
+        plan.push(
+            "Socket cell row join",
+            "solid.combine",
+            json!({"target": plate, "tools": flatten_targets(vec![reply_ref("Socket cell row", "/created_bodies")]), "operation": "join", "name": format!("{scope} Socket cell row join")}),
+        );
+        plan.push(
+            "Socket cell rows",
+            "solid.pattern.rectangular",
+            json!({"bodies": [plate], "dir1": [0, 1, 0], "count1": shape.rows, "spacing1": l.length_expr(), "name": format!("{scope} Socket cell rows")}),
+        );
+        plan.push(
+            "Socket cells join",
+            "solid.combine",
+            json!({"target": plate, "tools": flatten_targets(vec![reply_ref("Socket cell rows", "/created_bodies")]), "operation": "join", "name": format!("{scope} Socket cells join")}),
+        );
+    } else if shape.columns * shape.rows > 1 {
         plan.push(
             "Socket cell grid",
             "solid.pattern.rectangular",
