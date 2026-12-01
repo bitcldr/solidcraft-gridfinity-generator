@@ -72,7 +72,8 @@ pub fn component_name(input: &BinInput) -> String {
 
 /// The cavities of a hollow bin's compartments and the cut that lowers the dividers. A label tab is
 /// cut out of its cavity, so cutting the cavity leaves it standing. Returns references to the
-/// bodies to cut from the bin body, the label spots and the hollow tab cuts.
+/// bodies to cut from the bin body, the label spots and the hollow tab cuts. A label spot is the
+/// tab's X span, its back and the depth of its compartment.
 #[allow(clippy::too_many_arguments)]
 fn compartment_cavities(
     plan: &mut Plan,
@@ -83,7 +84,7 @@ fn compartment_cavities(
     length: &Dim,
     top: &Dim,
     corner_radius: f64,
-) -> (Vec<serde_json::Value>, Vec<(Dim, Dim, Dim)>, Vec<serde_json::Value>) {
+) -> (Vec<serde_json::Value>, Vec<(Dim, Dim, Dim, f64)>, Vec<serde_json::Value>) {
     let wall = Dim::length(input.wall_thickness);
     let (nx, ny) = (input.compartments_x, input.compartments_y);
     let min = wall.clone();
@@ -219,7 +220,8 @@ fn compartment_cavities(
             let end = &x + &w;
             let min_x = if tab_x.value >= x.value { tab_x } else { x };
             let max_x = if tab_end.value <= end.value { tab_end } else { end };
-            (min_x, max_x, &y + &l)
+            let depth = l.value;
+            (min_x, max_x, &y + &l, depth)
         })
         .collect();
     (cuts, spots, hollows)
@@ -443,7 +445,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
                 })
                 .collect();
             let mut inputs = vec![];
-            for ((min_x, max_x, back_y), (name, parameter, icon)) in spots.iter().zip(&names) {
+            for ((min_x, max_x, back_y, depth), (name, parameter, icon)) in spots.iter().zip(&names) {
                 let icon = *icon;
                 if parameter.is_none() && icon.is_none() {
                     continue;
@@ -460,7 +462,8 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
                     max_x,
                     back_y,
                     top: &label_top,
-                    tab_width: input.tab_width,
+                    // The tab is trimmed to its compartment, so a label on a shallow one is too.
+                    tab_width: input.tab_width.min(*depth),
                     tilt: input.tab_top_angle,
                     body: &body,
                 });
@@ -671,6 +674,20 @@ mod tests {
         assert!(has_pockets(json!({}), false));
         assert!(!has_pockets(json!({}), true));
         assert!(has_pockets(json!({"binType": "Shelled", "wallThickness": 1.2}), true));
+    }
+
+    #[test]
+    fn a_label_on_a_shallow_compartment_stays_on_its_trimmed_tab() {
+        // One base long in three rows: each row is 12.23 mm deep, less than the 13 mm tab.
+        let input = BinInput::parse(&json!({"binLength": 1, "compartmentsY": 3, "hasTab": true, "labelText": "A;B;C"})).unwrap();
+        let plan = plan_bin(&input, &[]).plan;
+        let split = plan.steps.iter().find(|s| s.name == "labels split 1").unwrap();
+        let rows = [(1.2, 13.433333), (14.633333, 26.866667), (28.066667, 40.3)];
+        let ys: Vec<f64> = split.args["faces"].as_array().unwrap().iter().map(|f| f[1].as_f64().unwrap()).collect();
+        assert_eq!(ys.len(), 3);
+        for (y, (front, back)) in ys.iter().zip(rows) {
+            assert!(*y > front && *y < back, "the split pick at y {y} is off its row from {front} to {back}");
+        }
     }
 
     #[test]
