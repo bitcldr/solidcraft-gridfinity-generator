@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <title>Gridfinity Parts</title>
+  <rect x="6" y="9" width="52" height="46" rx="4" fill="#b9ddf8"/>
+  <path d="M10 9L54 9A4 4 0 0 1 58 13L58 19L6 19L6 13A4 4 0 0 1 10 9Z" fill="#328bd3"/>
+  <rect x="11" y="25" width="7" height="6" rx="1" fill="#236ead"/>
+  <path d="M23.00 28.00L52.00 28.00" fill="none" stroke="#34465b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="11" y="35" width="7" height="6" rx="1" fill="#236ead"/>
+  <path d="M23.00 38.00L52.00 38.00" fill="none" stroke="#34465b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="11" y="45" width="7" height="6" rx="1" fill="#236ead"/>
+  <path d="M23.00 48.00L52.00 48.00" fill="none" stroke="#34465b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+  <rect x="6" y="9" width="52" height="46" rx="4" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round"/>
+  <path d="M6.00 19.00L58.00 19.00" fill="none" stroke="#34465b" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"/>
+</svg>

@@ -1,6 +1,6 @@
 # The toolchain, the same on every machine and in CI (`mise install`), and the project's tasks
 # (`mise run <task>`; `mise tasks` lists them). solidcraft-cli is not here: install SolidCraft
-# 0.52.0, which brings it (CI takes it from the Linux release tarball).
+# 0.53.0, which brings it (CI takes it from the Linux release tarball).
 
 [tools]
 rust = { version = "1.100.0", targets = "wasm32-unknown-unknown" }

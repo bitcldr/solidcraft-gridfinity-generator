@@ -1,0 +1,101 @@
+{
+  "description": "The panel's entries: the table counts a bin and a baseplate, Select in model and Delete part act on the bin picked in it, and the deleted bin leaves no body and no record",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 2,
+        "binLength": 1,
+        "binHeight": 3
+      }
+    },
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 3,
+        "plateLength": 2
+      }
+    },
+    {
+      "plugin": "panel-refresh",
+      "params": {}
+    },
+    {
+      "plugin": "panel-select",
+      "params": {
+        "panel": "parts",
+        "event": "select",
+        "path": "/parts",
+        "row": "gfBin1",
+        "value": null
+      }
+    },
+    {
+      "plugin": "panel-show",
+      "params": {
+        "panel": "parts",
+        "event": "press",
+        "path": "",
+        "row": "gfBin1",
+        "value": null
+      }
+    },
+    {
+      "plugin": "panel-delete",
+      "params": {
+        "panel": "parts",
+        "event": "press",
+        "path": "",
+        "row": "gfBin1",
+        "value": null
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    },
+    {
+      "command": "storage.get",
+      "params": {
+        "plugin": "gridfinity"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "step": 2,
+      "pointer": "/result/message",
+      "equals": "2 parts"
+    },
+    {
+      "step": 3,
+      "pointer": "/result/message",
+      "equals": "Bin 1x2x3 (41.5 x 83.5 x 24.8 mm)"
+    },
+    {
+      "step": 4,
+      "pointer": "/result/message",
+      "equals": "Selected Bin 1x2x3 (41.5 x 83.5 x 24.8 mm)"
+    },
+    {
+      "step": 5,
+      "pointer": "/result/message",
+      "equals": "Deleted Bin 1x2x3 (41.5 x 83.5 x 24.8 mm). Undo puts it back"
+    },
+    {
+      "step": 6,
+      "pointer": "/bodies/0/name",
+      "equals": "Gridfinity baseplate 2x3"
+    },
+    {
+      "step": 6,
+      "pointer": "/bodies/1",
+      "missing": true
+    },
+    {
+      "step": 7,
+      "pointer": "/document/parts/gfBin1",
+      "missing": true
+    }
+  ]
+}

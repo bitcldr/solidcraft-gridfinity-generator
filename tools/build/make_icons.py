@@ -115,9 +115,25 @@ def baseplate_icon():
     return svg("Gridfinity baseplate", out)
 
 
+def panel_icon():
+    # A docked panel: a title bar and a table of three rows, each with a small bin in front.
+    out = [
+        '  <rect x="6" y="9" width="52" height="46" rx="4" fill="#b9ddf8"/>',
+        '  <path d="M10 9L54 9A4 4 0 0 1 58 13L58 19L6 19L6 13A4 4 0 0 1 10 9Z" fill="#328bd3"/>',
+    ]
+    for i in range(3):
+        y = 25 + i * 10
+        out.append(f'  <rect x="11" y="{y}" width="7" height="6" rx="1" fill="#236ead"/>')
+        out.append(path([(23, y + 3), (52, y + 3)], stroke=2.2, close=False))
+    out.append('  <rect x="6" y="9" width="52" height="46" rx="4" fill="none" stroke="#34465b" stroke-width="2.55" stroke-linejoin="round"/>')
+    out.append(path([(6, 19), (58, 19)], stroke=2.2, close=False))
+    return svg("Gridfinity Parts", out)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     (OUT / "bin.svg").write_text(bin_icon())
     (OUT / "baseplate.svg").write_text(baseplate_icon())
     (OUT / "edit.svg").write_text(edit_icon())
+    (OUT / "panel.svg").write_text(panel_icon())
     print("wrote", ", ".join(sorted(f.name for f in OUT.glob("*.svg"))))

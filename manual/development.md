@@ -2,7 +2,7 @@
 
 ## Toolchain
 
-The toolchain is pinned in `mise.toml` and `mise.lock`: Rust with the `wasm32-unknown-unknown` target, `wasm-tools`, Python, `actionlint` and `shellcheck`. Install [mise](https://mise.jdx.dev), then run `mise install` in the repository. You also need `solidcraft-cli` 0.52.0, which comes with SolidCraft. The label cases need the Arial font.
+The toolchain is pinned in `mise.toml` and `mise.lock`: Rust with the `wasm32-unknown-unknown` target, `wasm-tools`, Python, `actionlint` and `shellcheck`. Install [mise](https://mise.jdx.dev), then run `mise install` in the repository. You also need `solidcraft-cli` 0.53.0, which comes with SolidCraft. The label cases need the Arial font.
 
 ## Build and test
 
@@ -31,7 +31,7 @@ The tag starts the Release workflow, which publishes a release with `gridfinity-
 
 ## The animations
 
-The manual's GIFs are in `manual/assets/`, in a folder for each kind of part: `bin/` and `baseplate/`. Each GIF has a recipe at the same path in `manual/recipes/`, for example `manual/recipes/bin/lids.json` for `manual/assets/bin/lids.gif`. `tools/gifs/make_gifs.py` runs a recipe with `solidcraft-cli`, renders the frames with `solidcraft-cli snapshot` and joins them with `ffmpeg`. Its first lines describe the recipe format.
+The manual's GIFs are in `manual/assets/`, in a folder for each kind of part: `bin/` and `baseplate/`. Each GIF has a recipe at the same path in `manual/recipes/`, for example `manual/recipes/bin/lids.json` for `manual/assets/bin/lids.gif`. `tools/gifs/make_gifs.py` runs a recipe with `solidcraft-cli`, renders the frames with `solidcraft-cli snapshot` and joins them with `ffmpeg`. Its first lines describe the recipe format. A `sheet` recipe makes a PNG instead: it exports the first sheet of the drawing that its steps make, such as a fill's layout sheet.
 
 A script cannot open a plugin dialog, so the GIFs show a copy of it, to the right of the model. `tools/gifs/dialog/` draws the copy from the entry's schema in `plugin.json`, in SolidCraft's dark theme and IBM Plex fonts. `tools/gifs/dialog_frames.py` opens it in headless Google Chrome through Playwright. A drawn pointer then clicks, types and picks as the recipe's actions say, and the model shows what the values build after each change, as the live preview does. A recipe can also click Run, and the build then plays feature by feature. The copy can differ from the app in small details.
 

@@ -19,7 +19,7 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     env:
-      SOLIDCRAFT_VERSION: 0.52.0
+      SOLIDCRAFT_VERSION: 0.53.0
     steps:
       - uses: actions/checkout@v5
 

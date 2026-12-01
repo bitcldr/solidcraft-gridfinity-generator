@@ -1,11 +1,12 @@
 pub mod exec;
+pub mod panel;
 pub mod parts;
 pub mod plan;
 pub mod settings;
 
 #[cfg(target_arch = "wasm32")]
 mod component {
-    wit_bindgen::generate!({ path: "wit", world: "command-dialog-plugin" });
+    wit_bindgen::generate!({ path: "wit", world: "panel-dialog-plugin" });
 
     use crate::exec::{Runner, execute};
     use crate::plan::{Plan, PlanError, baseplate::{BaseplateInput, plan_baseplate}, bin::plan_bin, input::BinInput, params::names_from_list, placement::{Kind, extents, owned_names}};
@@ -101,7 +102,7 @@ mod component {
     }
 
     /// Runs a command whose reply the plugin reads.
-    fn query(command: &str, args: Value) -> Result<Value, PluginError> {
+    pub(crate) fn query(command: &str, args: Value) -> Result<Value, PluginError> {
         Ok(serde_json::from_str(&commands::run(command, &args.to_string())?).unwrap_or(Value::Null))
     }
 
@@ -118,7 +119,7 @@ mod component {
     /// Removes a part before it is built again: its history folder, its component with its
     /// features and bodies, then its parameters, which nothing uses any more. A parameter that
     /// another one uses goes in a later pass. Returns the number of commands that took.
-    fn remove(part: &Part) -> Result<usize, PluginError> {
+    pub(crate) fn remove(part: &Part) -> Result<usize, PluginError> {
         let mut count = 0;
         if let Some(folder) = part.folder {
             count += 1;
@@ -242,6 +243,9 @@ mod component {
             if entry == "edit" {
                 return edit(&params);
             }
+            if let Some(reply) = panel_host::execute(&entry, &params)? {
+                return Ok(reply);
+            }
             let reply = run_entry(&entry, &params)?;
             // An edit of a part is not a choice for the next new one.
             if !is_preview()? && params.get(REPLACE).and_then(Value::as_str).is_none_or(str::is_empty) {
@@ -251,7 +255,7 @@ mod component {
         }
     }
 
-    fn run_entry(entry: &str, params: &Value) -> Result<String, PluginError> {
+    pub(crate) fn run_entry(entry: &str, params: &Value) -> Result<String, PluginError> {
         let params = params.clone();
         {
             match entry {
@@ -315,7 +319,7 @@ mod component {
         }
     }
 
-    fn to_error(err: PlanError) -> PluginError {
+    pub(crate) fn to_error(err: PlanError) -> PluginError {
         match err {
             PlanError::InvalidInput { field, reason } => PluginError::InvalidInput(FieldFailure { field, reason }),
             PlanError::CommandFailed { step, command, message } => {
@@ -323,6 +327,27 @@ mod component {
             }
         }
     }
+
+    impl exports::craft::plugin::ui_provider::Guest for Plugin {
+        fn describe() -> craft::plugin::ui::Declarations {
+            panel_host::declarations()
+        }
+
+        /// The entries a panel names do the work; the event comes to them as their params.
+        fn on_event(_event: craft::plugin::ui::UiEvent) -> Result<(), PluginError> {
+            Ok(())
+        }
+
+        fn on_enter(_workspace: String) -> Result<(), PluginError> {
+            Ok(())
+        }
+
+        fn on_exit(_workspace: String) -> Result<(), PluginError> {
+            Ok(())
+        }
+    }
+
+    mod panel_host;
 
     export!(Plugin);
 }

@@ -7,13 +7,13 @@ It is a port of the [Fusion 360 Gridfinity Generator](https://github.com/Le0Mich
 
 ## Install
 
-You need SolidCraft 0.52 or later.
+You need SolidCraft 0.53 or later.
 
 1. In SolidCraft, open Preferences › Plugins and choose Install from URL….
 2. Paste `https://github.com/bitcldr/solidcraft-gridfinity-generator`.
 3. Click Install.
 
-The Model tab then has the buttons Bin, Baseplate and Edit Part in its Plugins group. The Baseplate button opens a menu with Baseplate and Large Baseplate. SolidCraft offers each new release as an update.
+The Model tab then has the buttons Bin, Baseplate, Edit Part and Parts in its Plugins group. The Baseplate button opens a menu with Baseplate and Large Baseplate. Parts opens a panel with the parts in the design. SolidCraft offers each new release as an update.
 
 ## More
 

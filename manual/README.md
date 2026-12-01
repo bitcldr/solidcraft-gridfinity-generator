@@ -4,8 +4,9 @@
 
 Every test case of the Fusion add-in has a matching plugin case, and the plugin builds the same bodies to within 1e-5. Shelled bins are the exception, see [Limits](#limits).
 
-- [Bins](bins.md): sizes, shapes, compartments, labels, lids and the other bin options.
-- [Baseplates](baseplates.md): plate types, shaped plates, plates that fill a drawer, and dovetails.
+- [Bins](bins.md): sizes, shapes, solid bins, compartments drawn with letters, labels, lids and the other bin options.
+- [Baseplates](baseplates.md): plate types, shaped plates, plates that fill a drawer of any shape, layout sheets, and dovetails.
+- [Parts panel](parts-panel.md): the table of the parts in the design, and buttons to select, edit and delete them or leave cells out of a plate.
 - [Edit and parameters](edit-and-parameters.md): change a part after you make it, its user parameters, and the values the dialogs remember.
 - [Development](development.md): build, test, release, and make the animations again.
 

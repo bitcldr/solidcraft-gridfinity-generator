@@ -1,0 +1,93 @@
+{
+  "description": "The panel's Leave out a cell: a 3x2 plate loses its back middle cell when a socket there is picked, and the plate is the same as one made with the shape #.#/### (6414.97 mm3, measured from a fresh build). Put back all cells then gives the full plate again.",
+  "steps": [
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 3,
+        "plateLength": 2
+      }
+    },
+    {
+      "plugin": "cells-remove",
+      "params": {
+        "panel": "parts",
+        "event": "change",
+        "path": "/cells/remove",
+        "value": {
+          "geometry-ref": "{\"body\": \"Gridfinity baseplate 2x3\", \"point\": [63, 63, -2]}"
+        }
+      }
+    },
+    {
+      "command": "storage.get",
+      "params": {
+        "plugin": "gridfinity"
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    },
+    {
+      "plugin": "cells-restore",
+      "params": {
+        "panel": "parts",
+        "event": "change",
+        "path": "/cells/restore",
+        "value": {
+          "geometry-ref": "{\"body\": \"Gridfinity baseplate 2x3\", \"point\": [63, 63, -2]}"
+        }
+      }
+    },
+    {
+      "command": "storage.get",
+      "params": {
+        "plugin": "gridfinity"
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 1,
+      "pointer": "/result/message",
+      "equals": "Left the cell out. Undo puts it back"
+    },
+    {
+      "step": 2,
+      "pointer": "/document/parts/gfPlate1/params/shapeCells",
+      "equals": "#.#/###"
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/volume_mm3",
+      "approx": 6414.968791,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/1",
+      "missing": true
+    },
+    {
+      "step": 4,
+      "pointer": "/result/message",
+      "equals": "All cells are back"
+    },
+    {
+      "step": 5,
+      "pointer": "/document/parts/gfPlate1/params/hasCustomShape",
+      "equals": false
+    },
+    {
+      "step": 6,
+      "pointer": "/bodies/0/volume_mm3",
+      "approx": 7770.5606,
+      "tolerance": 1e-05
+    }
+  ]
+}

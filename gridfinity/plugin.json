@@ -6,13 +6,15 @@
     "github": "bitcldr/solidcraft-gridfinity-generator"
   },
   "description": "Generates parametric Gridfinity bins and baseplates.",
-  "min_host_version": "0.52.0",
+  "min_host_version": "0.53.0",
   "capabilities": [
     "commands@0.2",
     "user-storage@0.1",
     "dialog@0.1",
     "storage@0.1",
-    "forms@0.1"
+    "forms@0.1",
+    "ui@0.1",
+    "design@0.1"
   ],
   "runtime": {
     "module": "gridfinity.wasm",
@@ -57,6 +59,7 @@
       "drawing.note.add",
       "drawing.close",
       "inspect.classify_points",
+      "select.set",
       "storage.patch",
       "timeline.ungroup",
       "component.delete",
@@ -1115,11 +1118,21 @@
             }
           }
         }
-      }
+      },
+      {"name": "panel", "effect": "read", "input_schema": {"type": "object"}, "slots": [{"kind": "ribbon", "name": "Model", "label": "Parts"}, {"kind": "menu", "name": "Gridfinity Parts"}]},
+      {"name": "panel-refresh", "effect": "read", "input_schema": {"type": "object"}},
+      {"name": "panel-select", "effect": "read", "input_schema": {"type": "object"}},
+      {"name": "panel-show", "effect": "edit", "input_schema": {"type": "object"}},
+      {"name": "panel-edit", "effect": "read", "input_schema": {"type": "object"}},
+      {"name": "panel-delete", "effect": "edit", "input_schema": {"type": "object"}},
+      {"name": "cells-remove", "effect": "edit", "input_schema": {"type": "object"}},
+      {"name": "cells-restore", "effect": "edit", "input_schema": {"type": "object"}}
     ],
     "ribbon_groups": [
       {"label": "Baseplate", "icon": "icons/baseplate.svg", "entries": ["baseplate", "large-baseplate"]}
     ],
+    "listeners": [{"entry": "panel-refresh", "on": ["design.changed"]}],
+    "ui": {"ui_version": 1, "panels": [{"id": "parts", "title": "Gridfinity", "zones": ["bottom", "right"], "layout": {"root": 0, "nodes": [{"widget": {"tabs": [{"label": "Parts", "child": 1}, {"label": "Leave out cells", "child": 7}]}}, {"widget": {"split": {"vertical": false, "first": 2, "second": 6}}}, {"widget": {"group": [3, 4, 5]}}, {"widget": {"toolbar": [{"label": "Refresh", "icon": null, "entry": "panel-refresh"}, {"label": "Select in model", "icon": null, "entry": "panel-show"}, {"label": "Edit Part", "icon": null, "entry": "panel-edit"}, {"label": "Delete part", "icon": null, "entry": "panel-delete"}]}}, {"widget": {"form": {"bind": "/message", "fields": [{"key": "text", "label": "Status", "kind": "text", "choices": [], "on_change": null}]}}}, {"widget": {"table": {"bind": "/parts", "row_id": "id", "columns": [{"key": "name", "label": "Name", "unit": null}, {"key": "kind", "label": "Part", "unit": null}, {"key": "size", "label": "Size", "unit": null}, {"key": "height", "label": "Height", "unit": null}, {"key": "label", "label": "Label", "unit": null}], "select": "single", "on_select": "panel-select", "on_edit": "panel-edit"}}}, {"widget": {"form": {"bind": "/details", "fields": [{"key": "part", "label": "Part", "kind": "text", "choices": [], "on_change": null}, {"key": "size", "label": "Size", "kind": "text", "choices": [], "on_change": null}, {"key": "height", "label": "Height", "kind": "text", "choices": [], "on_change": null}, {"key": "compartments", "label": "Compartments", "kind": "text", "choices": [], "on_change": null}, {"key": "lip", "label": "Lip", "kind": "text", "choices": [], "on_change": null}, {"key": "holes", "label": "Holes", "kind": "text", "choices": [], "on_change": null}, {"key": "label", "label": "Label", "kind": "text", "choices": [], "on_change": null}, {"key": "layout", "label": "Layout", "kind": "text", "choices": [], "on_change": null}, {"key": "prefix", "label": "Parameters", "kind": "text", "choices": [], "on_change": null}]}}}, {"widget": {"group": [8, 9]}}, {"widget": {"text": "Leave cells out of a baseplate made in grid units: click Leave out a cell, then a socket of the plate in the model. The plate is made again without that cell. Put back all cells: click it, then the plate."}}, {"widget": {"form": {"bind": "/cells", "fields": [{"key": "remove", "label": "Leave out a cell", "kind": "selection", "choices": [], "on_change": "cells-remove"}, {"key": "restore", "label": "Put back all cells", "kind": "selection", "choices": [], "on_change": "cells-restore"}, {"key": "status", "label": "Result", "kind": "text", "choices": [], "on_change": null}]}}}]}}], "workspaces": []},
     "limits": {
       "fuel": 10000000000,
       "memory_mib": 64,
