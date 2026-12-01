@@ -112,6 +112,10 @@ TOLERANCE = {
     "bin_3x2x3_t_shape_shelled": (1e-2, SHELL_REASON + "; at a shape's inner corners its grown pockets differ more"),
     "bin_1_5x2x6_shape_half_grid_shelled_lip_full": (1e-2, SHELL_REASON + "; at a shape's inner corners its grown pockets differ more"),
     "bin_2x1x3_lip_full_untrimmed_shelled_notches": (5e-3, SHELL_REASON),
+    "baseplate_fill_area_pieces": (1e-2, (
+        "the plugin leaves the corners of the pieces square where they meet, so the joined plate has no hole "
+        "at the seams; Fusion rounds every corner of every piece"
+    )),
 }
 
 # Bodies a test lists in another order than Fusion: `plugin test` compares the list in order, and
@@ -119,9 +123,9 @@ TOLERANCE = {
 BODY_ORDER = {
     "baseplate_fill_area_pieces": [
         "Gridfinity baseplate 2x4 (1-1)",
+        "Gridfinity baseplate 2x3 (2-1)",
         "Gridfinity baseplate 2x4 (1-2)",
         "Gridfinity baseplate 2x3 (2-2)",
-        "Gridfinity baseplate 2x3 (2-1)",
     ],
 }
 

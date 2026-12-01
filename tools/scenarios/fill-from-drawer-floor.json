@@ -80,13 +80,13 @@
     },
     {
       "step": 3,
-      "pointer": "/bodies/3/bbox/max/0",
+      "pointer": "/bodies/4/bbox/max/0",
       "approx": 296.75,
       "tolerance": 1e-06
     },
     {
       "step": 3,
-      "pointer": "/bodies/3/bbox/max/1",
+      "pointer": "/bodies/4/bbox/max/1",
       "approx": 196.75,
       "tolerance": 1e-06
     },

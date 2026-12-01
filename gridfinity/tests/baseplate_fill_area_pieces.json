@@ -1,5 +1,5 @@
 {
-  "description": "300x200 mm area filled with a light baseplate, cut into pieces for a 180 mm print bed, half cells, aligned left and back. From FusionGridfinityGenerator tests/e2e/snapshots/baseplate_fill_area_pieces.",
+  "description": "300x200 mm area filled with a light baseplate, cut into pieces for a 180 mm print bed, half cells, aligned left and back. From FusionGridfinityGenerator tests/e2e/snapshots/baseplate_fill_area_pieces. Tolerance 0.01: the plugin leaves the corners of the pieces square where they meet, so the joined plate has no hole at the seams; Fusion rounds every corner of every piece.",
   "entry": "baseplate",
   "params": {
     "sizingMode": "Fill area",
@@ -35,6 +35,23 @@
           "area_mm2": 20847.151194
         },
         {
+          "name": "Gridfinity baseplate 2x3 (2-1)",
+          "volume_mm3": 20401.231116,
+          "bbox": {
+            "min": [
+              167.8,
+              -32.5,
+              -5.0
+            ],
+            "max": [
+              300.0,
+              83.7,
+              -0.5
+            ]
+          },
+          "area_mm2": 17414.139218
+        },
+        {
           "name": "Gridfinity baseplate 2x4 (1-2)",
           "volume_mm3": 10171.770944,
           "bbox": {
@@ -67,26 +84,9 @@
             ]
           },
           "area_mm2": 10876.313518
-        },
-        {
-          "name": "Gridfinity baseplate 2x3 (2-1)",
-          "volume_mm3": 20401.231116,
-          "bbox": {
-            "min": [
-              167.8,
-              -32.5,
-              -5.0
-            ],
-            "max": [
-              300.0,
-              83.7,
-              -0.5
-            ]
-          },
-          "area_mm2": 17414.139218
         }
       ]
     },
-    "tolerance": 1e-05
+    "tolerance": 0.01
   }
 }

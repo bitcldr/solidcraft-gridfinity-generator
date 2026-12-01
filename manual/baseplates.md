@@ -20,7 +20,7 @@ A custom shape leaves cells out, for example an L or a T around something in the
 
 ![A drawer filled, and the pieces for the print bed](assets/baseplate/fill.gif)
 
-In Fill area, the plate fills an area, such as a drawer. The plugin finds the cells, then fills the rest with padding or a row of half cells. It cuts the plate into pieces that fit your print bed. Pick the printer from the list, or choose Custom and enter the bed size. A preview spreads the pieces 5 mm apart, so you can tell them apart.
+In Fill area, the plate fills an area, such as a drawer. The plugin finds the cells, then fills the rest with padding or a row of half cells. It cuts the plate into pieces that fit your print bed. Only the outer corners of the plate are round, so the pieces meet square at the seams and leave no gap. Pick the printer from the list, or choose Custom and enter the bed size. A preview spreads the pieces 5 mm apart, so you can tell them apart.
 
 If the drawer is in the design, you can pick its floor instead of typing the area. The plate takes the floor's size, less the clearance on every side, and sits on the floor. The floor must be flat, face up, and a rectangle along X and Y.
 

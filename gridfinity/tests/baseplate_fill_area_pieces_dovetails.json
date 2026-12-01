@@ -20,7 +20,7 @@
       "bodies": [
         {
           "name": "Gridfinity baseplate 2x4 (1-1)",
-          "volume_mm3": 22821.711633,
+          "volume_mm3": 22880.754874,
           "bbox": {
             "min": [
               -0.0,
@@ -33,45 +33,11 @@
               -0.5
             ]
           },
-          "area_mm2": 20986.500909
-        },
-        {
-          "name": "Gridfinity baseplate 2x4 (1-2)",
-          "volume_mm3": 10141.116959,
-          "bbox": {
-            "min": [
-              -0.0,
-              83.8,
-              -5.0
-            ],
-            "max": [
-              168.95,
-              167.5,
-              -0.5
-            ]
-          },
-          "area_mm2": 12871.380674
-        },
-        {
-          "name": "Gridfinity baseplate 2x3 (2-2)",
-          "volume_mm3": 9961.153119,
-          "bbox": {
-            "min": [
-              167.8,
-              83.8,
-              -5.0
-            ],
-            "max": [
-              300.0,
-              167.5,
-              -0.5
-            ]
-          },
-          "area_mm2": 10934.930011
+          "area_mm2": 21068.244468
         },
         {
           "name": "Gridfinity baseplate 2x3 (2-1)",
-          "volume_mm3": 20409.224124,
+          "volume_mm3": 20464.329865,
           "bbox": {
             "min": [
               167.8,
@@ -84,7 +50,41 @@
               -0.5
             ]
           },
-          "area_mm2": 17507.260673
+          "area_mm2": 17580.028095
+        },
+        {
+          "name": "Gridfinity baseplate 2x4 (1-2)",
+          "volume_mm3": 10199.784389,
+          "bbox": {
+            "min": [
+              -0.0,
+              83.8,
+              -5.0
+            ],
+            "max": [
+              168.95,
+              167.5,
+              -0.5
+            ]
+          },
+          "area_mm2": 12955.215974
+        },
+        {
+          "name": "Gridfinity baseplate 2x3 (2-2)",
+          "volume_mm3": 10015.977001,
+          "bbox": {
+            "min": [
+              167.8,
+              83.8,
+              -5.0
+            ],
+            "max": [
+              300.0,
+              167.5,
+              -0.5
+            ]
+          },
+          "area_mm2": 11009.266239
         }
       ]
     },

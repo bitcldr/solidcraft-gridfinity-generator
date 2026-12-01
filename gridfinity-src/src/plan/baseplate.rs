@@ -494,17 +494,26 @@ fn hole_cutters(plan: &mut Plan, scope: &str, input: &BaseplateInput) -> Vec<Val
 /// The edges of the bottom outline Fusion chamfers: the straight ones about as long as the plate is
 /// along Y, which a plate much wider than long leaves out along X. Points on them, for picks.
 fn bottom_chamfer_edges(min: [f64; 2], max: [f64; 2], radius: f64, z: f64) -> Vec<[f64; 3]> {
+    piece_chamfer_edges(min, max, [true; 4], radius, z)
+}
+
+/// `bottom_chamfer_edges` for an outline with only the `rounded` corners rounded, in the order of
+/// `outer_corners`: a side is shorter by the radius at each rounded end.
+fn piece_chamfer_edges(min: [f64; 2], max: [f64; 2], rounded: [bool; 4], radius: f64, z: f64) -> Vec<[f64; 3]> {
     let (width, length) = (max[0] - min[0], max[1] - min[1]);
     let near = |edge: f64| (edge - length).abs() <= BOTTOM_CHAMFER_LENGTH_TOLERANCE;
     let (mid_x, mid_y) = ((min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0);
+    let side = |full: f64, a: usize, b: usize| full - radius * (rounded[a] as u8 + rounded[b] as u8) as f64;
     let mut edges = vec![];
-    if near(length - radius * 2.0) {
-        edges.push([min[0], mid_y, z]);
-        edges.push([max[0], mid_y, z]);
-    }
-    if near(width - radius * 2.0) {
-        edges.push([mid_x, min[1], z]);
-        edges.push([mid_x, max[1], z]);
+    for (straight, point) in [
+        (side(length, 3, 0), [min[0], mid_y, z]),
+        (side(length, 1, 2), [max[0], mid_y, z]),
+        (side(width, 0, 1), [mid_x, min[1], z]),
+        (side(width, 2, 3), [mid_x, max[1], z]),
+    ] {
+        if near(straight) {
+            edges.push(point);
+        }
     }
     edges
 }
@@ -722,21 +731,39 @@ fn half_cell_strips(plan: &mut Plan, scope: &str, input: &BaseplateInput, shape:
     bodies
 }
 
-/// Cuts everything outside the rounded rectangles (min x, min y, max x, max y) off the plate in
-/// one cut, which splits it into a body per rectangle.
+/// The corners of a piece's outline (min x, min y, max x, max y) that are corners of the whole
+/// plate, in the order the outline draws them: (min, min), (max, min), (max, max), (min, max).
+/// Only those are rounded: the pieces meet square at the seams, so the joined plate has no hole
+/// where four pieces meet and no notch where a seam reaches the edge. Fusion rounds every corner
+/// of every piece.
+fn outer_corners(outline: [f64; 4], plate: [f64; 4]) -> [bool; 4] {
+    let on = |i: usize| (outline[i] - plate[i]).abs() < 1e-9;
+    [on(0) && on(1), on(2) && on(1), on(2) && on(3), on(0) && on(3)]
+}
+
+/// Cuts everything outside the rectangles (min x, min y, max x, max y) off the plate in one cut,
+/// which splits it into a body per rectangle. A rectangle's corners on the plate's outline are
+/// rounded to `radius`, the ones at the seams stay square.
 fn cut_into_pieces(plan: &mut Plan, scope: &str, name: &str, outlines: &[[Dim; 4]], radius: f64, plate: &Value) {
     let sketch = format!("{scope} {name} sketch");
     plan.push(format!("{name} sketch"), "sketch.create", json!({"plane": "XY", "name": sketch}));
-    for (i, [x0, y0, x1, y1]) in outlines.iter().enumerate() {
-        plan.push(
-            format!("{name} outline {}", i + 1),
-            "sketch.rectangle.rounded",
-            json!({"p0": [x0.length_expr(), y0.length_expr()], "p1": [x1.length_expr(), y1.length_expr()], "radius": format!("{} mm", format_number(radius))}),
-        );
-    }
     let min = |i: usize| outlines.iter().map(|o| o[i].value).fold(f64::INFINITY, f64::min);
     let max = |i: usize| outlines.iter().map(|o| o[i].value).fold(f64::NEG_INFINITY, f64::max);
     let (x0, y0, x1, y1) = (min(0), min(1), max(2), max(3));
+    let mut corners = vec![];
+    for (i, [px0, py0, px1, py1]) in outlines.iter().enumerate() {
+        let lines = format!("{name} outline {}", i + 1);
+        let points = [[px0, py0], [px1, py0], [px1, py1], [px0, py1]].map(|[x, y]| json!([x.length_expr(), y.length_expr()]));
+        plan.push(lines.clone(), "sketch.line", json!({"points": points, "closed": true}));
+        // Corner k joins line k - 1 (into it) and line k (out of it).
+        let outer = outer_corners([px0.value, py0.value, px1.value, py1.value], [x0, y0, x1, y1]);
+        for k in (0..4).filter(|&k| outer[k]) {
+            corners.push(json!({"a": reply_ref(&lines, &format!("/created/curves/{}", (k + 3) % 4)), "b": reply_ref(&lines, &format!("/created/curves/{k}"))}));
+        }
+    }
+    if !corners.is_empty() {
+        plan.push(format!("{name} outer corners"), "sketch.fillet", json!({"points": corners, "radius": format!("{} mm", format_number(radius))}));
+    }
     let margin = (x1 - x0).max(y1 - y0);
     plan.push(
         format!("{name} frame"),
@@ -952,9 +979,13 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
     // of the cells the join used up, and renaming them would rename those references too.
     plan.push("plate rename", "body.rename", json!({"bodies": [plate], "name": name}));
     cut_into_pieces(&mut plan, scope, "Plate pieces cut", &outlines, radius, &reply_ref("plate rename", "/name"));
+    let plate_extent = [min_x.value, min_y.value, max_x.value, max_y.value];
     let picks: Vec<Value> = outlines
         .iter()
-        .flat_map(|[x0, y0, x1, y1]| bottom_chamfer_edges([x0.value, y0.value], [x1.value, y1.value], radius, -grid_height))
+        .flat_map(|[x0, y0, x1, y1]| {
+            let rounded = outer_corners([x0.value, y0.value, x1.value, y1.value], plate_extent);
+            piece_chamfer_edges([x0.value, y0.value], [x1.value, y1.value], rounded, radius, -grid_height)
+        })
         .map(pick)
         .collect();
     if !picks.is_empty() {
@@ -1308,6 +1339,23 @@ mod tests {
         assert!(rename.compute.is_some());
         assert_eq!(rename.args["name"], "Gridfinity baseplate 2x3 (2-1)");
         assert!(!n.iter().any(|s| s.ends_with("spread")));
+    }
+
+    #[test]
+    fn only_the_plate_corners_of_the_pieces_are_rounded() {
+        let plate = [0.0, 0.0, 300.0, 200.0];
+        assert_eq!(outer_corners([0.0, 0.0, 150.0, 100.0], plate), [true, false, false, false]);
+        assert_eq!(outer_corners([150.0, 100.0, 300.0, 200.0], plate), [false, false, true, false]);
+        assert_eq!(outer_corners([0.0, 0.0, 300.0, 100.0], plate), [true, true, false, false]);
+        assert_eq!(outer_corners(plate, plate), [true; 4]);
+        // A seam side is as long as the piece; a side with one rounded end, a radius less.
+        let edges = piece_chamfer_edges([0.0, 0.0], [40.0, 40.0], [true, false, false, false], 4.0, -5.0);
+        assert_eq!(edges.len(), 4);
+
+        let plan = plan_for(fill(json!({})));
+        let fillet = step(&plan, "Plate pieces cut outer corners");
+        assert_eq!(fillet.args["points"].as_array().unwrap().len(), 4);
+        assert_eq!(plan.steps.iter().filter(|s| s.name.starts_with("Plate pieces cut outline")).count(), 4);
     }
 
     #[test]
