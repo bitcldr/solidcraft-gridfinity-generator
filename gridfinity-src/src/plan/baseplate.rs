@@ -112,6 +112,8 @@ pub struct BaseplateInput {
     pub connection_hole_size: f64,
     /// Dovetails between the pieces of a fill, and the play of their sockets.
     pub has_dovetails: bool,
+    /// A fill also makes a drawing of its pieces from above, each with its name and size.
+    pub has_layout_sheet: bool,
     pub dovetail_clearance: f64,
     /// Leaves cells out of a grid units plate (`shape_cells`), an L or T for example.
     pub has_custom_shape: bool,
@@ -168,6 +170,7 @@ impl Default for BaseplateInput {
             has_connection_holes: false,
             connection_hole_size: 3.2,
             has_dovetails: false,
+            has_layout_sheet: true,
             dovetail_clearance: 0.15,
             has_custom_shape: false,
             shape_cells: vec![],
@@ -226,6 +229,7 @@ impl BaseplateInput {
             has_connection_holes: r.boolean("hasConnectionHoles", d.has_connection_holes)?,
             connection_hole_size: positive("connectionHoleSize", r.number("connectionHoleSize", d.connection_hole_size)?)?,
             has_dovetails: r.boolean("hasDovetails", d.has_dovetails)?,
+            has_layout_sheet: r.boolean("hasLayoutSheet", d.has_layout_sheet)?,
             dovetail_clearance: at_least("dovetailClearance", r.number("dovetailClearance", d.dovetail_clearance)?, 0.0)?,
             has_custom_shape: r.boolean("hasCustomShape", d.has_custom_shape)?,
             shape_cells: super::shape::parse(&r.text("shapeCells", "")?).map_err(|e| PlanError::invalid("shapeCells", e))?,
@@ -1018,8 +1022,106 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
             );
         }
     }
-    let spot = place(&mut plan, scope, input, &shape, [min_x.value, min_y.value, max_x.value, max_y.value], w, l, renamed);
+    let extent = [min_x.value, min_y.value, max_x.value, max_y.value];
+    let spot = place(&mut plan, scope, input, &shape, extent, w, l, renamed);
+    if input.has_layout_sheet && !input.is_preview {
+        // Where place() moved the plate to.
+        let offset = match (input.floor, spot) {
+            (Some([x, y, _]), _) => [x - extent[0], y - extent[1]],
+            (None, Some((x, y))) => [input.base_width * x as f64, input.base_length * y as f64],
+            (None, None) => [0.0, 0.0],
+        };
+        let labels: Vec<SheetLabel> = pieces
+            .iter()
+            .zip(&outlines)
+            .map(|(piece, [x0, y0, x1, y1])| SheetLabel {
+                at: [(x0.value + x1.value) / 2.0 + offset[0], (y0.value + y1.value) / 2.0 + offset[1]],
+                name: format!("{}-{}", piece.column + 1, piece.row + 1),
+                size: format!("{} x {}", format_number(((x1.value - x0.value) * 10.0).round() / 10.0), format_number(((y1.value - y0.value) * 10.0).round() / 10.0)),
+            })
+            .collect();
+        layout_sheet(&mut plan, &component_name(input, &shape), &labels, input.base_width.min(input.base_length));
+    }
     BaseplatePlan { prefix, plan, spot }
+}
+
+/// A piece's label on the layout sheet: where its middle is in the model, its name and size.
+struct SheetLabel {
+    at: [f64; 2],
+    name: String,
+    size: String,
+}
+
+/// Adds the layout sheet: an A3 drawing of the design from above, with each piece's name (its
+/// column and row, as in its body's name) and size in mm on it, so the pieces can be laid in the
+/// drawer in order. The view's scale and middle come from its replies.
+fn layout_sheet(plan: &mut Plan, component: &str, labels: &[SheetLabel], cell: f64) {
+    plan.push(
+        "layout sheet",
+        "drawing.create",
+        json!({"name": format!("{component} layout"), "template": "iso-a3-part", "first_sheet_paper": {"size": {"standard": "a3"}, "orientation": "landscape"}}),
+    );
+    let sheet = reply_ref("layout sheet", "/sheets/0/id");
+    plan.push("layout view", "drawing.view.base", json!({"sheet": sheet, "view": "top", "visual_style": "shaded"}));
+    plan.push("layout view extents", "drawing.view.inspect", json!({"view": reply_ref("layout view", "/view")}));
+    let view = |plan: &mut Plan, step: String, at: [f64; 2], content: &str, size: f64, lift: f64| {
+        plan.push_computed(
+            step,
+            "drawing.note.add",
+            json!({
+                "view": reply_ref("layout view", "/view"),
+                "scale": reply_ref("layout view", "/scale/factor"),
+                "extents": reply_ref("layout view extents", "/extents"),
+                "at": at, "content": content, "size": size, "lift": lift, "cell": cell,
+            }),
+            layout_note,
+        );
+    };
+    for l in labels {
+        view(plan, format!("layout name {}", l.name), l.at, &l.name, 0.35, 0.12);
+        view(plan, format!("layout size {}", l.name), l.at, &l.size, 0.13, -0.25);
+    }
+    plan.push_computed(
+        "layout title",
+        "drawing.note.add",
+        json!({
+            "sheet": sheet,
+            "boundary": reply_ref("layout view", "/boundary_mm"),
+            "content": format!("{component}: {} pieces. Each piece shows its column and row, as in its name, and its size in mm, without the dovetails.", labels.len()),
+        }),
+        layout_title,
+    );
+    plan.push("layout close", "drawing.close", json!({}));
+}
+
+fn number(v: &Value) -> Result<f64, String> {
+    v.as_f64().ok_or_else(|| format!("expected a number, got {v}"))
+}
+
+/// A piece label's note: its model point moved to paper, from the view's middle, and its text
+/// as tall as a share (`size`) of a cell on paper, `lift` cells above the point.
+pub fn layout_note(args: &Value) -> Result<Value, String> {
+    let scale = number(&args["scale"])?;
+    let e = &args["extents"];
+    let middle = [(number(&e["min"][0])? + number(&e["max"][0])?) / 2.0, (number(&e["min"][1])? + number(&e["max"][1])?) / 2.0];
+    let cell = number(&args["cell"])? * scale;
+    let at = [(number(&args["at"][0])? - middle[0]) * scale, (number(&args["at"][1])? - middle[1]) * scale + cell * number(&args["lift"])?];
+    let content = args["content"].as_str().unwrap_or_default();
+    // A size text keeps to the cell's width.
+    let mut cap = cell * number(&args["size"])?;
+    if number(&args["lift"])? < 0.0 {
+        cap = cap.min(cell * 0.65 / (0.6 * content.chars().count().max(1) as f64));
+    }
+    let round = |v: f64| (v * 1e4).round() / 1e4;
+    Ok(json!({"anchor": {"view": args["view"]}, "at": [round(at[0]), round(at[1])], "content": content, "cap_mm": round(cap.clamp(1.8, 10.0)), "align": "centre"}))
+}
+
+/// The sheet's caption, centred under the view.
+pub fn layout_title(args: &Value) -> Result<Value, String> {
+    let b = &args["boundary"];
+    let x = (number(&b["min"][0])? + number(&b["max"][0])?) / 2.0;
+    let y = (number(&b["min"][1])? - 8.0).max(6.0);
+    Ok(json!({"anchor": {"sheet": args["sheet"]}, "at": [x, y], "content": args["content"], "cap_mm": 3.5, "align": "centre"}))
 }
 
 /// Moves the plate's bodies to the free grid spot nearest the origin, clear of the other
@@ -1090,6 +1192,37 @@ mod tests {
 
     fn step<'a>(plan: &'a Plan, name: &str) -> &'a super::super::Step {
         plan.steps.iter().find(|s| s.name == name).unwrap_or_else(|| panic!("no step {name}"))
+    }
+
+    #[test]
+    fn a_fill_comes_with_a_layout_sheet_of_its_pieces() {
+        let fill = plan_for(json!({"sizingMode": "Fill area", "areaWidth": 400, "areaLength": 300, "bedWidth": 256, "bedLength": 256}));
+        let names: Vec<&str> = fill.steps.iter().filter(|s| s.command.starts_with("drawing.")).map(|s| s.name.as_str()).collect();
+        // Four pieces: a name and a size each, then the caption.
+        assert_eq!(names.first(), Some(&"layout sheet"));
+        assert_eq!(names.last(), Some(&"layout close"));
+        assert_eq!(names.iter().filter(|n| n.starts_with("layout name")).count(), 4);
+        assert!(names.contains(&"layout name 2-2") && names.contains(&"layout title"));
+        let off = plan_for(json!({"sizingMode": "Fill area", "hasLayoutSheet": false}));
+        assert!(!off.commands().contains(&"drawing.create"));
+        assert!(!plan_for(json!({})).commands().contains(&"drawing.create"));
+        let preview = plan_baseplate(&BaseplateInput { is_preview: true, ..BaseplateInput::parse(&json!({"sizingMode": "Fill area"})).unwrap() }, &[]).plan;
+        assert!(!preview.commands().contains(&"drawing.create"));
+    }
+
+    #[test]
+    fn a_layout_note_goes_where_its_piece_is_on_paper() {
+        // A 1:5 view of a part whose middle is at (100, 50): a piece at (142, 50) is 8.4 mm right.
+        let args = json!({"view": 3, "scale": 0.2, "extents": {"min": [0, 0], "max": [200, 100]}, "at": [142, 50], "content": "1-2", "size": 0.35, "lift": 0.12, "cell": 42});
+        let note = layout_note(&args).unwrap();
+        assert_eq!(note["at"], json!([8.4, 1.008]));
+        assert_eq!(note["cap_mm"], json!(2.94));
+        assert_eq!(note["anchor"], json!({"view": 3}));
+        // A long size text stays inside its cell.
+        let size = layout_note(&json!({"view": 3, "scale": 0.2, "extents": {"min": [0, 0], "max": [200, 100]}, "at": [0, 0], "content": "125.9 x 83.9", "size": 0.13, "lift": -0.25, "cell": 42})).unwrap();
+        assert_eq!(size["cap_mm"], json!(1.8));
+        let title = layout_title(&json!({"sheet": 1, "boundary": {"min": [50, 40], "max": [350, 260]}, "content": "x"})).unwrap();
+        assert_eq!(title["at"], json!([200.0, 32.0]));
     }
 
     #[test]

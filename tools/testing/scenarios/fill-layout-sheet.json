@@ -1,0 +1,78 @@
+{
+  "description": "A fill comes with a layout sheet: one A3 drawing, named after the plate, with its caption on the sheet. With the sheet turned off, a second fill adds no drawing.",
+  "steps": [
+    {
+      "plugin": "baseplate",
+      "params": {
+        "sizingMode": "Fill area",
+        "areaWidth": 300,
+        "areaLength": 200,
+        "bedWidth": 180,
+        "bedLength": 180,
+        "hasMagnetSockets": false,
+        "hasScrewHoles": false
+      }
+    },
+    {
+      "command": "drawing.list",
+      "params": {}
+    },
+    {
+      "command": "drawing.open",
+      "params": {
+        "drawing": "Baseplate fill 200x300 mm layout"
+      }
+    },
+    {
+      "command": "drawing.close",
+      "params": {}
+    },
+    {
+      "plugin": "baseplate",
+      "params": {
+        "sizingMode": "Fill area",
+        "areaWidth": 300,
+        "areaLength": 200,
+        "bedWidth": 180,
+        "bedLength": 180,
+        "hasLayoutSheet": false
+      }
+    },
+    {
+      "command": "drawing.list",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 1,
+      "pointer": "/drawings/0/name",
+      "equals": "Baseplate fill 200x300 mm layout"
+    },
+    {
+      "step": 1,
+      "pointer": "/drawings/0/sheets",
+      "equals": 1
+    },
+    {
+      "step": 1,
+      "pointer": "/drawings/1",
+      "missing": true
+    },
+    {
+      "step": 5,
+      "pointer": "/drawings/1",
+      "missing": true
+    },
+    {
+      "step": 2,
+      "pointer": "/sheets/0/size_mm/0",
+      "equals": 420.0
+    },
+    {
+      "step": 2,
+      "pointer": "/sheets/0/notes/0",
+      "type": "string"
+    }
+  ]
+}

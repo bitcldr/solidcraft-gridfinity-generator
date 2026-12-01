@@ -1,0 +1,8 @@
+{
+  "description": "The layout sheet of a 300 by 200 mm fill cut into four pieces for a 180 by 180 mm bed",
+  "kind": "sheet",
+  "dpi": 60,
+  "steps": [
+    {"plugin": "baseplate", "params": {"sizingMode": "Fill area", "areaWidth": 300, "areaLength": 200, "bedWidth": 180, "bedLength": 180, "hasDovetails": true}}
+  ]
+}

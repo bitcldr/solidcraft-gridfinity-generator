@@ -12,7 +12,10 @@ ffmpeg. Steps have the format of the scenarios (see tools/testing/scenario.py): 
                                 # turntable: the finished part, turning once
                                 # variants: one frame for each variant, each with a caption
                                 # dialog: the entry's dialog filled in, beside the model
-      "steps": [...],           # build and turntable
+                                # sheet: a PNG, not a GIF, of the first sheet of the drawing
+                                # the steps make, such as a fill's layout sheet
+      "steps": [...],           # build, turntable and sheet
+      "dpi": 60,                # sheet: pixels per inch of paper, default 60
       "variants": [{"caption": "...", "steps": [...], "bodies": {...}}, ...],  # bodies: as below,
                                 # for this variant in place of the recipe's
       "size": [640, 400],       # pixels, default 640 by 400
@@ -283,8 +286,23 @@ class Recipe:
             out.append((joined[(model, png)], seconds))
         return out
 
+    def sheet(self):
+        """Exports the first sheet of the design's first drawing to the recipe's PNG."""
+        design = self.design(self.data["steps"], "design")
+        drawing = self.results(design, [{"command": "drawing.list", "params": {}}])[0]["drawings"][0]["id"]
+        out = (ASSETS / self.path.relative_to(RECIPES)).with_suffix(".png")
+        out.parent.mkdir(parents=True, exist_ok=True)
+        self.results(design, [
+            {"command": "drawing.open", "params": {"drawing": drawing}},
+            {"command": "drawing.export", "params": {"sheet": "Sheet 1", "format": "png", "path": str(out), "dpi": self.data.get("dpi", 60)}},
+            {"command": "drawing.close", "params": {}},
+        ])
+        return out
+
     def make(self):
         kind = self.data["kind"]
+        if kind == "sheet":
+            return self.sheet()
         frames = {"build": self.build, "turntable": self.turntable, "variants": self.variants, "dialog": self.dialog}[kind]()
         return gif(frames, (ASSETS / self.path.relative_to(RECIPES)).with_suffix(".gif"), self.tmp, palette_each_frame=kind == "variants")
 

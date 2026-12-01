@@ -51,6 +51,11 @@
       "joint.origin",
       "timeline.group",
       "storage.get",
+      "drawing.create",
+      "drawing.view.base",
+      "drawing.view.inspect",
+      "drawing.note.add",
+      "drawing.close",
       "storage.patch",
       "timeline.ungroup",
       "component.delete",
@@ -867,6 +872,9 @@
             "dovetailClearance": {
               "$ref": "#/$defs/plate_dovetailClearance"
             },
+            "hasLayoutSheet": {
+              "$ref": "#/$defs/plate_hasLayoutSheet"
+            },
             "plateType": {
               "$ref": "#/$defs/plate_plateType"
             },
@@ -1003,6 +1011,9 @@
             },
             "dovetailClearance": {
               "$ref": "#/$defs/plate_dovetailClearance"
+            },
+            "hasLayoutSheet": {
+              "$ref": "#/$defs/plate_hasLayoutSheet"
             },
             "plateType": {
               "$ref": "#/$defs/plate_plateType"
@@ -1774,6 +1785,16 @@
             "eq": true
           }
         ]
+      }
+    },
+    "plate_hasLayoutSheet": {
+      "type": "boolean",
+      "title": "Layout sheet",
+      "description": "Also makes a drawing of the pieces from above, each with its name and size, to lay them in the drawer in order",
+      "default": true,
+      "x-solidcraft-enabled-when": {
+        "field": "sizingMode",
+        "eq": "Fill area"
       }
     },
     "plate_floor": {
