@@ -1,0 +1,126 @@
+{
+  "description": "A fill on an L-shaped drawer floor (a 300 x 200 drawer with a 100 x 80 block in its back right corner): the cells wholly on the floor keep their sockets, the plate is trimmed to the floor, the piece in the block's corner is not made, and the plate touches the drawer nowhere. Volumes measured from this build on SolidCraft 0.53.",
+  "steps": [
+    {
+      "command": "solid.box",
+      "params": {
+        "length": 300,
+        "width": 200,
+        "height": 60
+      }
+    },
+    {
+      "command": "solid.shell",
+      "params": {
+        "body": "Body1",
+        "faces": [
+          [
+            150,
+            100,
+            60
+          ]
+        ],
+        "thickness": "3 mm"
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "length": 100,
+        "width": 80,
+        "height": 57,
+        "corner": [
+          200,
+          120,
+          3
+        ],
+        "operation": "join",
+        "targets": [
+          "Body1"
+        ]
+      }
+    },
+    {
+      "plugin": "baseplate",
+      "params": {
+        "sizingMode": "Fill area",
+        "printBed": "Custom",
+        "bedWidth": 180,
+        "bedLength": 180,
+        "hasDovetails": true,
+        "hasJointOrigins": true,
+        "floor": [
+          {
+            "type": "face",
+            "body": "Body1",
+            "index": 9,
+            "point": [
+              63.220155741603456,
+              108.80541370230529,
+              3.0
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    },
+    {
+      "command": "inspect.interference",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 4,
+      "pointer": "/body_count",
+      "equals": 4
+    },
+    {
+      "step": 4,
+      "pointer": "/bodies/1/name",
+      "equals": "Gridfinity baseplate 2x4 (1-1)"
+    },
+    {
+      "step": 4,
+      "pointer": "/bodies/1/volume_mm3",
+      "approx": 33358.569191,
+      "tolerance": 0.0001
+    },
+    {
+      "step": 4,
+      "pointer": "/bodies/2/name",
+      "equals": "Gridfinity baseplate 2x3 (2-1)"
+    },
+    {
+      "step": 4,
+      "pointer": "/bodies/2/volume_mm3",
+      "approx": 28217.532948,
+      "tolerance": 0.0001
+    },
+    {
+      "step": 4,
+      "pointer": "/bodies/3/name",
+      "equals": "Gridfinity baseplate 2x4 (1-2)"
+    },
+    {
+      "step": 4,
+      "pointer": "/bodies/3/volume_mm3",
+      "approx": 33260.506843,
+      "tolerance": 0.0001
+    },
+    {
+      "step": 4,
+      "pointer": "/bodies/3/bbox/max/1",
+      "approx": 196.749,
+      "tolerance": 0.0001
+    },
+    {
+      "step": 5,
+      "pointer": "/count",
+      "equals": 0
+    }
+  ]
+}

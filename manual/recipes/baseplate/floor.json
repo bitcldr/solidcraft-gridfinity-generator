@@ -1,0 +1,130 @@
+{
+  "description": "A fill on a picked drawer floor: a rectangular drawer, then the same drawer with a block in its back right corner, which leaves an L-shaped floor",
+  "kind": "variants",
+  "size": [
+    640,
+    420
+  ],
+  "zoom": 1.15,
+  "hold": 2.0,
+  "bodies": {
+    "Body1": "color=#9aa7b4"
+  },
+  "variants": [
+    {
+      "caption": "Rectangular floor",
+      "steps": [
+        {
+          "command": "solid.box",
+          "params": {
+            "length": 300,
+            "width": 200,
+            "height": 40
+          }
+        },
+        {
+          "command": "solid.shell",
+          "params": {
+            "body": "Body1",
+            "faces": [
+              [
+                150,
+                100,
+                40
+              ]
+            ],
+            "thickness": "3 mm"
+          }
+        },
+        {
+          "plugin": "baseplate",
+          "params": {
+            "sizingMode": "Fill area",
+            "printBed": "Custom",
+            "bedWidth": 180,
+            "bedLength": 180,
+            "hasDovetails": true,
+            "floor": [
+              {
+                "type": "face",
+                "body": "Body1",
+                "index": 7,
+                "point": [
+                  70.88,
+                  129.12,
+                  3.0
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "caption": "L-shaped floor",
+      "steps": [
+        {
+          "command": "solid.box",
+          "params": {
+            "length": 300,
+            "width": 200,
+            "height": 40
+          }
+        },
+        {
+          "command": "solid.shell",
+          "params": {
+            "body": "Body1",
+            "faces": [
+              [
+                150,
+                100,
+                40
+              ]
+            ],
+            "thickness": "3 mm"
+          }
+        },
+        {
+          "command": "solid.box",
+          "params": {
+            "length": 100,
+            "width": 80,
+            "height": 37,
+            "corner": [
+              200,
+              120,
+              3
+            ],
+            "operation": "join",
+            "targets": [
+              "Body1"
+            ]
+          }
+        },
+        {
+          "plugin": "baseplate",
+          "params": {
+            "sizingMode": "Fill area",
+            "printBed": "Custom",
+            "bedWidth": 180,
+            "bedLength": 180,
+            "hasDovetails": true,
+            "floor": [
+              {
+                "type": "face",
+                "body": "Body1",
+                "index": 9,
+                "point": [
+                  63.220155741603456,
+                  108.80541370230529,
+                  3.0
+                ]
+              }
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -159,19 +159,50 @@ mod component {
     }
 
     /// For a fill with a picked floor: the params with the floor's area, the area's corner and
-    /// height, and the commands that took. Grid units plates leave a pick alone.
-    fn with_floor(params: &Value) -> Result<(Value, Option<[f64; 3]>, usize), PluginError> {
+    /// height, for a floor that is not a rectangle the cells wholly on it, and the commands that
+    /// took. Grid units plates leave a pick alone.
+    fn with_floor(params: &Value) -> Result<(Value, Option<[f64; 3]>, Option<crate::plan::baseplate::FloorOutline>, usize), PluginError> {
+        use crate::plan::floor;
         let fill = params.get("sizingMode").and_then(Value::as_str) == Some("Fill area");
-        let Some((body, index)) = crate::plan::floor::picked_face(params).filter(|_| fill) else { return Ok((params.clone(), None, 0)) };
+        let Some((body, index)) = floor::picked_face(params).filter(|_| fill) else { return Ok((params.clone(), None, None, 0)) };
         let faces = query("model.faces", json!({"body": body}))?;
         let edges = query("model.edges", json!({"body": body}))?;
-        let floor = crate::plan::floor::floor_extent(&faces, &edges, index).map_err(|e| to_error(PlanError::invalid("floor", e)))?;
+        let found = floor::floor_extent(&faces, &edges, index).map_err(|e| to_error(PlanError::invalid("floor", e)))?;
         let clearance = params.get("xyClearance").and_then(Value::as_f64).unwrap_or(crate::plan::consts::BIN_XY_CLEARANCE);
-        let (width, length, [x, y]) = crate::plan::floor::fill_area(&floor, clearance);
+        let (width, length, [x, y]) = floor::fill_area(&found, clearance);
         let mut params = params.clone();
         params["areaWidth"] = json!(width);
         params["areaLength"] = json!(length);
-        Ok((params, Some([x, y, floor.z]), 2))
+        if found.is_rectangle {
+            return Ok((params, Some([x, y, found.z]), None, 2));
+        }
+        // Not a rectangle: half cells would stand half off it, so solid filler takes their place.
+        params["useHalfCells"] = json!(false);
+        let plate = BaseplateInput::parse(&params).map_err(to_error)?;
+        let (extent, cells) = crate::plan::baseplate::fill_cells(&plate).map_err(to_error)?;
+        let (dx, dy) = (x - extent[0], y - extent[1]);
+        // A cell must lie on the floor the clearance in from its edges; a hair less keeps a cell
+        // that only meets an edge.
+        let grow = (clearance - 0.01).max(0.0);
+        let points: Vec<[f64; 3]> = cells.iter().flat_map(|(_, r)| floor::cell_points([r[0] + dx, r[1] + dy, r[2] + dx, r[3] + dy], grow, found.z)).collect();
+        let mut results = vec![];
+        let mut calls = 2;
+        for batch in points.chunks(256) {
+            let reply = query("inspect.classify_points", json!({"body": body, "points": batch}))?;
+            results.extend(reply["results"].as_array().cloned().unwrap_or_default());
+            calls += 1;
+        }
+        let per_cell = floor::CELL_SAMPLES * floor::CELL_SAMPLES;
+        let kept: Vec<(u32, u32)> = cells.iter().enumerate().filter(|(i, _)| results.get(i * per_cell..(i + 1) * per_cell).is_some_and(|r| floor::all_on_floor(r, &found.name))).map(|(_, (cell, _))| *cell).collect();
+        if kept.is_empty() {
+            return Err(to_error(PlanError::invalid("floor", "no whole cell fits on the picked floor")));
+        }
+        let point = faces["faces"].as_array().and_then(|f| f.iter().find(|f| f["index"].as_u64() == Some(index))).and_then(|f| {
+            let p = f["point"].as_array()?;
+            Some([p[0].as_f64()?, p[1].as_f64()?, p[2].as_f64()?])
+        });
+        let outline = point.map(|point| crate::plan::baseplate::FloorOutline { body, point, kept });
+        Ok((params, Some([x, y, found.z]), outline, calls))
     }
 
     /// The `edit` entry: opens the form of the part that holds the picked body, filled with the
@@ -253,9 +284,9 @@ mod component {
                 "baseplate" | "large-baseplate" => {
                     let preview = is_preview()?;
                     // A fill on a picked drawer floor takes the floor's size and sits on it.
-                    let (params, floor, floor_queries) = with_floor(&params)?;
+                    let (params, floor, floor_outline, floor_queries) = with_floor(&params)?;
                     let parsed = BaseplateInput::parse(&params).map_err(to_error)?;
-                    let parsed = BaseplateInput { floor, ..parsed };
+                    let parsed = BaseplateInput { floor, floor_outline, ..parsed };
                     let replaced = replaced_part(entry, &params)?;
                     let removed = replaced.as_ref().map(remove).transpose()?.unwrap_or(0);
                     let (occupied, queries) = occupied(Kind::Baseplate)?;
@@ -267,7 +298,7 @@ mod component {
                     if needed > calls_allowed(entry) {
                         let count = |changed: &Value| {
                             let parsed = BaseplateInput::parse(changed).ok()?;
-                            Some(before + plan_baseplate(&BaseplateInput { occupied: input.occupied.clone(), spot: input.spot, is_preview: preview, ..parsed }, &names).plan.steps.len() + AFTER_PLAN)
+                            Some(before + plan_baseplate(&BaseplateInput { occupied: input.occupied.clone(), spot: input.spot, is_preview: preview, floor: input.floor, floor_outline: input.floor_outline.clone(), ..parsed }, &names).plan.steps.len() + AFTER_PLAN)
                         };
                         let savings = budget::savings(&params, &crate::settings::fields(entry), needed, count);
                         let elsewhere = (entry == "baseplate").then_some("make it with Large Baseplate under the Baseplate button, a long job without a preview");

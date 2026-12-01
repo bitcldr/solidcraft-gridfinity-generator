@@ -56,6 +56,7 @@
       "drawing.view.inspect",
       "drawing.note.add",
       "drawing.close",
+      "inspect.classify_points",
       "storage.patch",
       "timeline.ungroup",
       "component.delete",

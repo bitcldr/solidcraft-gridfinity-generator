@@ -144,8 +144,22 @@ pub struct BaseplateInput {
     /// Not an input: a fill built on a picked drawer floor, its area's min corner and the floor's
     /// height (see `floor`).
     pub floor: Option<[f64; 3]>,
+    /// Not an input: a picked floor that is not a rectangle, which the plate is trimmed to.
+    pub floor_outline: Option<FloorOutline>,
     /// Not an input: set when the dialog previews the plate, which then spreads the pieces apart.
     pub is_preview: bool,
+}
+
+/// A picked floor that is not a rectangle: an L or a U, a cut or rounded corner, a hole. The fill
+/// keeps the cells wholly on the floor, fills the sockets of the others, and is trimmed to the
+/// floor's outline, the clearance short of its edges.
+#[derive(Debug, Clone, PartialEq)]
+pub struct FloorOutline {
+    /// The floor's body and a point on the floor face, to extrude it.
+    pub body: String,
+    pub point: [f64; 3],
+    /// The cells wholly on the floor, (column, row) from the front left.
+    pub kept: Vec<(u32, u32)>,
 }
 
 impl Default for BaseplateInput {
@@ -189,6 +203,7 @@ impl Default for BaseplateInput {
             occupied: vec![],
             spot: None,
             floor: None,
+            floor_outline: None,
             is_preview: false,
         }
     }
@@ -253,6 +268,7 @@ impl BaseplateInput {
             occupied: vec![],
             spot: None,
             floor: None,
+            floor_outline: None,
             is_preview: false,
         };
         if input.xy_clearance * 2.0 >= input.base_width.min(input.base_length) {
@@ -785,6 +801,48 @@ fn cut_into_pieces(plan: &mut Plan, scope: &str, name: &str, outlines: &[[Dim; 4
     );
 }
 
+/// Trims the plate to a floor that is not a rectangle: the floor face extruded into a prism, moved
+/// from the floor to the plate (by `offset`, the plate's move onto the floor), taken out of a box
+/// round the plate, and that box cut from the plate grown by the clearance, so the plate stops the
+/// clearance short of the floor's edges.
+#[allow(clippy::too_many_arguments)]
+fn trim_to_floor(plan: &mut Plan, scope: &str, plate: &Value, floor: &FloorOutline, offset: [f64; 3], extent: [f64; 4], grid_top: f64, grid_height: f64, c: f64) {
+    let mm = |v: f64| format!("{} mm", format_number((v * 1e6).round() / 1e6));
+    plan.push(
+        "Floor prism",
+        "solid.extrude",
+        json!({"face": floor.point, "face_body": floor.body, "distance": mm(grid_height + 12.0), "direction": "positive", "operation": "new", "name": format!("{scope} Floor prism"), "body_name": "Floor prism"}),
+    );
+    let prism = reply_ref("Floor prism", "/created_bodies/0");
+    plan.push("Floor prism move", "solid.move", json!({"bodies": [prism.clone()], "translate": [mm(-offset[0]), mm(-offset[1]), mm(-offset[2] - 1.0)], "name": format!("{scope} Floor prism move")}));
+    let margin = 10.0;
+    let p0 = [&Dim::length(extent[0] - margin), &Dim::length(extent[1] - margin)];
+    let p1 = [&Dim::length(extent[2] + margin), &Dim::length(extent[3] + margin)];
+    let around = block(plan, scope, "Off floor", p0, p1, grid_top + 0.5, grid_height + grid_top + 1.0);
+    plan.push("Off floor cut", "solid.combine", json!({"target": around, "tools": [prism], "operation": "cut", "name": format!("{scope} Off floor cut")}));
+    // A hair over the clearance: on the floor's straight sides the cut then misses the plate's
+    // edge, the clearance short of the floor already, instead of meeting it face to face.
+    plan.push("Floor trim", "solid.combine", json!({"target": plate, "tools": [around], "operation": "cut", "offset": mm(c + 0.001), "name": format!("{scope} Floor trim")}));
+}
+
+/// A fill plate's outline before it is moved and cut: min x, min y, max x, max y, and each cell's
+/// rectangle by (column, row). The plan builds the same.
+pub fn fill_cells(input: &BaseplateInput) -> Result<([f64; 4], Vec<((u32, u32), [f64; 4])>), PlanError> {
+    let shape = input.shape()?;
+    let (w, l, c) = (input.base_width, input.base_length, input.xy_clearance);
+    let p = shape.padding.clone().unwrap_or(Paddings { left: 0.0, top: 0.0, right: 0.0, bottom: 0.0 });
+    let h = shape.half_cells;
+    let edge = shape.edge_clearance;
+    let min_x = if h.left { -c - w / 2.0 + edge } else { edge - c } - p.left;
+    let min_y = if h.bottom { -c - l / 2.0 + edge } else { edge - c } - p.bottom;
+    let max_x = w * shape.columns as f64 - c + if h.right { w / 2.0 } else { 0.0 } - edge + p.right;
+    let max_y = l * shape.rows as f64 - c + if h.top { l / 2.0 } else { 0.0 } - edge + p.top;
+    let cells = (0..shape.rows)
+        .flat_map(|r| (0..shape.columns).map(move |col| ((col, r), [w * col as f64 - c, l * r as f64 - c, w * (col + 1) as f64 - c, l * (r + 1) as f64 - c])))
+        .collect();
+    Ok(([min_x, min_y, max_x, max_y], cells))
+}
+
 /// The rename of the piece around `at` (`args`: `bodies`, the bodies `inspect.measure` lists,
 /// `at` and `name`): the cut leaves its bodies in any order, so each piece is the body whose
 /// bounding box holds its outline's centre.
@@ -926,6 +984,25 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
         plan.push("Padding join", "solid.combine", json!({"target": plate, "tools": padding, "operation": "join", "name": format!("{scope} Padding join")}));
     }
 
+    // On a floor that is not a rectangle, the sockets of the cells off the floor are filled.
+    let outline = input.floor_outline.as_ref().filter(|_| shape.pieces.is_some());
+    if let Some(floor) = outline {
+        let mut fills = vec![];
+        for row in 0..shape.rows {
+            for column in 0..shape.columns {
+                if floor.kept.contains(&(column, row)) {
+                    continue;
+                }
+                let p0 = [&(&(w * column as f64) - &clearance), &(&(l * row as f64) - &clearance)];
+                let p1 = [&(&(w * (column + 1) as f64) - &clearance), &(&(l * (row + 1) as f64) - &clearance)];
+                fills.push(block(&mut plan, scope, &format!("Off floor cell {}-{}", column + 1, row + 1), p0, p1, grid_top, grid_height + grid_top));
+            }
+        }
+        if !fills.is_empty() {
+            plan.push("Off floor cells join", "solid.combine", json!({"target": plate, "tools": fills, "operation": "join", "name": format!("{scope} Off floor cells join")}));
+        }
+    }
+
     // Holes go in before the plate is cut into pieces: a combine cuts one body only.
     if input.has_cut_connection_holes() {
         let holes = connection_holes(&mut plan, scope, input, &shape, w, l, [&center_x, &center_y]);
@@ -979,6 +1056,20 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
             [x0, y0, x1, y1]
         })
         .collect();
+    if let (Some(floor), Some([fx, fy, fz])) = (outline, input.floor) {
+        trim_to_floor(&mut plan, scope, &plate, floor, [fx - min_x.value, fy - min_y.value, fz + grid_height], [min_x.value, min_y.value, max_x.value, max_y.value], grid_top, grid_height, c);
+    }
+    // On such a floor, a piece with no cell on it is not made, and the others are found by a cell
+    // that is.
+    let kept_cell = |p: &Piece| -> Option<(u32, u32)> {
+        let cells = (p.first_row..p.first_row + p.rows).flat_map(|r| (p.first_column..p.first_column + p.columns).map(move |c| (c, r)));
+        match outline {
+            Some(floor) => cells.into_iter().find(|cell| floor.kept.contains(cell)),
+            None => cells.into_iter().next(),
+        }
+    };
+    let (pieces, outlines): (Vec<Piece>, Vec<[Dim; 4]>) = pieces.iter().cloned().zip(outlines).filter(|(p, _)| kept_cell(p).is_some()).unzip();
+    let pieces = &pieces;
     // The cut names its new bodies after the plate. Named "Socket cell", they would take the names
     // of the cells the join used up, and renaming them would rename those references too.
     plan.push("plate rename", "body.rename", json!({"bodies": [plate], "name": name}));
@@ -992,7 +1083,8 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
         })
         .map(pick)
         .collect();
-    if !picks.is_empty() {
+    // A plate trimmed to a floor keeps a square bottom edge: its outline follows the floor.
+    if !picks.is_empty() && outline.is_none() {
         plan.push("Plate bottom chamfer", "solid.chamfer", json!({"edges": picks, "distance": format!("{} mm", format_number(BOTTOM_CHAMFER)), "name": format!("{scope} Plate bottom chamfer")}));
     }
     // The pieces are the bodies the cut changed and made: its `bodies` lists every body of the
@@ -1001,14 +1093,21 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
     plan.push("pieces measure", "inspect.measure", json!({"bodies": pieces_cut}));
     let mut renamed = vec![];
     for (piece, [x0, y0, x1, y1]) in pieces.iter().zip(&outlines) {
-        let at = [(x0.value + x1.value) / 2.0, (y0.value + y1.value) / 2.0];
+        let at = match (outline, kept_cell(piece)) {
+            (Some(_), Some((column, row))) => [w.value * (column as f64 + 0.5) - c, l.value * (row as f64 + 0.5) - c],
+            _ => [(x0.value + x1.value) / 2.0, (y0.value + y1.value) / 2.0],
+        };
         let step = format!("piece {}-{} rename", piece.column + 1, piece.row + 1);
         plan.push_computed(step.clone(), "body.rename", json!({"bodies": reply_ref("pieces measure", "/bodies"), "at": at, "name": piece.name}), rename_piece_at);
         renamed.push(reply_ref(&step, "/name"));
     }
     if input.has_dovetails {
         let cells: Vec<PieceCells> = pieces.iter().map(|p| (p.column, p.row, p.first_column, p.columns, p.first_row, p.rows)).collect();
-        dovetails(&mut plan, scope, &seams(&cells), &renamed, w, l, c, input.dovetail_clearance, -grid_height);
+        let seams = match outline {
+            Some(floor) => super::dovetail::split_seams(&seams(&cells), &floor.kept),
+            None => seams(&cells),
+        };
+        dovetails(&mut plan, scope, &seams, &renamed, w, l, c, input.dovetail_clearance, -grid_height);
     }
     for (piece, step) in pieces.iter().zip(&renamed) {
         let step = step["$reply"].as_str().unwrap_or_default().to_string();
@@ -1140,7 +1239,10 @@ fn place(plan: &mut Plan, scope: &str, input: &BaseplateInput, shape: &PlateShap
         );
         if input.has_joint_origins && !input.is_preview {
             let spans = |n: u32| (0..n).map(|i| (i as f64, 1.0)).collect::<Vec<_>>();
-            let centers = joint_centers(&spans(shape.columns), &spans(shape.rows), w, l, input.xy_clearance, Some(&offset));
+            let mut centers = joint_centers(&spans(shape.columns), &spans(shape.rows), w, l, input.xy_clearance, Some(&offset));
+            if let Some(floor) = &input.floor_outline {
+                centers.retain(|(c, r, _, _)| floor.kept.contains(&(*c as u32, *r as u32)));
+            }
             joint_origins_at(plan, scope, "Socket joint origin", &centers, lift);
         }
         finish(plan, input, shape);
@@ -1208,6 +1310,28 @@ mod tests {
         assert!(!plan_for(json!({})).commands().contains(&"drawing.create"));
         let preview = plan_baseplate(&BaseplateInput { is_preview: true, ..BaseplateInput::parse(&json!({"sizingMode": "Fill area"})).unwrap() }, &[]).plan;
         assert!(!preview.commands().contains(&"drawing.create"));
+    }
+
+    #[test]
+    fn a_plate_on_a_floor_that_is_no_rectangle_is_trimmed_and_drops_empty_pieces() {
+        let parsed = BaseplateInput::parse(&json!({"sizingMode": "Fill area", "areaWidth": 293.5, "areaLength": 193.5, "bedWidth": 180, "bedLength": 180, "useHalfCells": false})).unwrap();
+        let shape = parsed.shape().unwrap();
+        // Every cell but those of the back right piece.
+        let pieces = shape.pieces.clone().unwrap();
+        let last = pieces.iter().find(|p| p.column == 1 && p.row == 1).unwrap();
+        let kept: Vec<(u32, u32)> = (0..shape.rows).flat_map(|r| (0..shape.columns).map(move |c| (c, r))).filter(|&(c, r)| c < last.first_column || r < last.first_row).collect();
+        let input = BaseplateInput { floor: Some([3.25, 3.25, 3.0]), floor_outline: Some(FloorOutline { body: "Body1".into(), point: [60.0, 100.0, 3.0], kept }), ..parsed };
+        let plan = plan_baseplate(&input, &[]).plan;
+        let names: Vec<&str> = plan.steps.iter().map(|s| s.name.as_str()).collect();
+        assert!(names.contains(&"Off floor cells join") && names.contains(&"Floor trim"));
+        assert!(names.contains(&"piece 1-2 rename") && !names.contains(&"piece 2-2 rename"));
+        assert!(!names.contains(&"Plate bottom chamfer"));
+        assert_eq!(step(&plan, "Floor trim").args["offset"], "0.251 mm");
+        // The prism goes from the floor to the plate: back by the plate's move onto the floor.
+        let (extent, cells) = fill_cells(&input).unwrap();
+        assert_eq!(cells.len() as u32, shape.columns * shape.rows);
+        let moved = &step(&plan, "Floor prism move").args["translate"];
+        assert_eq!(moved[0], format!("{} mm", format_number(((extent[0] - 3.25) * 1e6).round() / 1e6)));
     }
 
     #[test]

@@ -50,6 +50,31 @@ pub fn seams(pieces: &[PieceCells]) -> Vec<Seam> {
     out
 }
 
+/// The seams cut into runs of cells that are kept on both sides: no dovetail goes beside a cell
+/// left out, filled solid and trimmed away.
+pub fn split_seams(seams: &[Seam], kept: &[(u32, u32)]) -> Vec<Seam> {
+    let mut out = vec![];
+    for seam in seams {
+        let both = |k: u32| {
+            let (a, b) = if seam.along_y { ((seam.at - 1, k), (seam.at, k)) } else { ((k, seam.at - 1), (k, seam.at)) };
+            kept.contains(&a) && kept.contains(&b)
+        };
+        let mut start = None;
+        for k in seam.first..=seam.first + seam.count {
+            let on = k < seam.first + seam.count && both(k);
+            match (on, start) {
+                (true, None) => start = Some(k),
+                (false, Some(first)) => {
+                    out.push(Seam { first, count: k - first, ..seam.clone() });
+                    start = None;
+                }
+                _ => {}
+            }
+        }
+    }
+    out
+}
+
 /// The tab outline at a seam, in its sketch: across the seam (`u`, the seam at `seam`) and along
 /// it (`v`, the cell middle at `middle`). The tab widens past the seam, so it cannot pull out.
 fn outline(seam: &Dim, middle: &Dim) -> Vec<(Dim, Dim)> {
@@ -146,5 +171,15 @@ mod tests {
         let cut = plan.steps.iter().find(|s| s.name == "dovetail 1 socket cut").unwrap();
         assert_eq!((&cut.args["target"], &cut.args["offset"], &cut.args["keep_tools"]), (&json!("B"), &json!("0.15 mm"), &json!(true)));
         assert_eq!(plan.steps.last().unwrap().args["target"], "A");
+    }
+
+    #[test]
+    fn a_seam_beside_a_left_out_cell_is_cut_into_runs() {
+        // A seam along Y at column 2, rows 0 to 3; cell (1, 1) is left out, and (2, 3).
+        let seam = Seam { along_y: true, at: 2, first: 0, count: 4, before: 0, after: 1 };
+        let kept: Vec<(u32, u32)> = vec![(1, 0), (2, 0), (2, 1), (1, 2), (2, 2), (1, 3)];
+        let runs = split_seams(&[seam], &kept);
+        assert_eq!(runs.iter().map(|s| (s.first, s.count)).collect::<Vec<_>>(), [(0, 1), (2, 1)]);
+        assert!(split_seams(&[Seam { along_y: false, at: 1, first: 0, count: 2, before: 0, after: 1 }], &[]).is_empty());
     }
 }
