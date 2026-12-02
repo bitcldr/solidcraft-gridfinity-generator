@@ -34,36 +34,36 @@
     {
       "step": 1,
       "pointer": "/count",
-      "equals": 10
+      "equals": 12
     },
     {
       "step": 1,
-      "pointer": "/parameters/4/name",
+      "pointer": "/parameters/6/name",
       "equals": "gfBin1_label1"
     },
     {
       "step": 1,
-      "pointer": "/parameters/4/expression",
+      "pointer": "/parameters/6/expression",
       "equals": "Nuts"
     },
     {
       "step": 1,
-      "pointer": "/parameters/5/name",
+      "pointer": "/parameters/7/name",
       "equals": "gfBin1_label2"
     },
     {
       "step": 1,
-      "pointer": "/parameters/5/expression",
+      "pointer": "/parameters/7/expression",
       "equals": "M3"
     },
     {
       "step": 1,
-      "pointer": "/parameters/9/name",
+      "pointer": "/parameters/11/name",
       "equals": "gfBin1_label6"
     },
     {
       "step": 1,
-      "pointer": "/parameters/9/expression",
+      "pointer": "/parameters/11/expression",
       "equals": "M5"
     }
   ]

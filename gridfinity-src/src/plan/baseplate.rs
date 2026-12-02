@@ -868,7 +868,9 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
     let shape = input.shape().expect("the input was checked when parsed");
     let prefix = next_free_prefix(BASEPLATE_BASE_NAME, &BASEPLATE_OWN_NAMES, existing);
     let scope = prefix.as_str();
-    let (parameters, dims) = baseplate_parameters(&prefix, input.base_width, input.base_length, shape.padding.as_ref());
+    // A rectangle in grid units records its size; a custom shape's size comes with its shape text.
+    let cells = (input.sizing == Sizing::GridUnits && !input.has_custom_shape).then_some((input.plate_width, input.plate_length));
+    let (parameters, dims) = baseplate_parameters(&prefix, input.base_width, input.base_length, cells, shape.padding.as_ref());
     let mut plan = Plan::default();
     parameters.add_to(&mut plan);
     plan.anchor = Some(dims.base_width.expression.clone());
@@ -1460,7 +1462,8 @@ mod tests {
     fn a_plate_takes_the_next_plate_prefix() {
         let bin = plan_baseplate(&BaseplateInput::default(), &["gfPlate1_baseWidth".to_string(), "gfBin2_baseWidth".to_string()]);
         assert_eq!(bin.prefix, "gfPlate2");
-        assert_eq!(bin.plan.commands()[..3], ["parameters.add", "parameters.add", "component.create"]);
+        assert_eq!(bin.plan.commands()[..5], ["parameters.add", "parameters.add", "parameters.add", "parameters.add", "component.create"]);
+        assert_eq!(bin.plan.steps[2].args["name"], "gfPlate2_widthU");
     }
 
     #[test]
@@ -1511,7 +1514,7 @@ mod tests {
     fn padding_adds_a_strip_and_a_parameter_per_padded_side_only() {
         let plan = plan_for(json!({"plateLength": 2, "hasPadding": true, "paddingLeft": 5, "paddingBottom": 3}));
         let added: Vec<&str> = plan.steps.iter().filter(|s| s.command == "parameters.add").map(|s| s.args["name"].as_str().unwrap()).collect();
-        assert_eq!(added, ["gfPlate1_baseWidth", "gfPlate1_baseLength", "gfPlate1_paddingLeft", "gfPlate1_paddingBottom"]);
+        assert_eq!(added, ["gfPlate1_baseWidth", "gfPlate1_baseLength", "gfPlate1_widthU", "gfPlate1_lengthU", "gfPlate1_paddingLeft", "gfPlate1_paddingBottom"]);
         let n = names(&plan);
         assert!(n.contains(&"Padding left") && n.contains(&"Padding bottom"));
         assert!(!n.contains(&"Padding right") && !n.contains(&"Padding top"));
@@ -1525,7 +1528,7 @@ mod tests {
     fn padding_values_without_padding_turned_on_do_nothing() {
         let plan = plan_for(json!({"plateLength": 2, "paddingLeft": 5}));
         assert!(!names(&plan).iter().any(|n| n.starts_with("Padding")));
-        assert_eq!(plan.steps.iter().filter(|s| s.command == "parameters.add").count(), 2);
+        assert_eq!(plan.steps.iter().filter(|s| s.command == "parameters.add").count(), 4);
     }
 
     #[test]

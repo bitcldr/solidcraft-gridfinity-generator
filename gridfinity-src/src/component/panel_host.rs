@@ -129,7 +129,8 @@ fn show(part: &Part, name: &str) -> Result<String, PluginError> {
 
 /// Opens the part's dialog, filled with its values, as Edit Part does.
 fn edit(part: &Part, name: &str) -> Result<String, PluginError> {
-    match forms::open(&part.entry, &parts::form_params(part).to_string()) {
+    let values = parts::form_params_now(part, &query("parameters.list", json!({"filter": "user"}))?);
+    match forms::open(&part.entry, &values.to_string()) {
         Ok(()) => Ok(format!("Editing {name}: change the values and click Run")),
         Err(_) => Ok("SolidCraft cannot open a dialog from here: use Edit Part in the ribbon".into()),
     }

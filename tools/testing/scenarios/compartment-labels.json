@@ -34,21 +34,21 @@
     {
       "step": 1,
       "pointer": "/count",
-      "equals": 7
-    },
-    {
-      "step": 1,
-      "pointer": "/parameters/4/name",
-      "equals": "gfBin1_label1"
-    },
-    {
-      "step": 1,
-      "pointer": "/parameters/5/name",
-      "equals": "gfBin1_label2"
+      "equals": 9
     },
     {
       "step": 1,
       "pointer": "/parameters/6/name",
+      "equals": "gfBin1_label1"
+    },
+    {
+      "step": 1,
+      "pointer": "/parameters/7/name",
+      "equals": "gfBin1_label2"
+    },
+    {
+      "step": 1,
+      "pointer": "/parameters/8/name",
       "equals": "gfBin1_label3"
     }
   ]

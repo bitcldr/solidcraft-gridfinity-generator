@@ -16,7 +16,28 @@ The plugin keeps each part's values in the design, so editing works after you sa
 
 ## Parameters
 
-Each bin and each baseplate has its own user parameters, for example `gfBin1_baseWidth`, `gfBin1_heightU` and `gfPlate1_paddingLeft`. Change a parameter, and the part follows. Each label has a text parameter, for example `gfBin1_label`, or `gfBin1_label2` for the second compartment.
+Each bin and each baseplate has its own user parameters. Their names start with the part's prefix, for example `gfBin1_` or `gfPlate2_`. You find them in the Parameters table.
+
+| Parameter | What it sets | How the part follows |
+|---|---|---|
+| `gfBin1_baseWidth`, `gfBin1_baseLength` | The size of one base, 42 mm by default | At once |
+| `gfBin1_widthU`, `gfBin1_lengthU` | The bin's size in bases along X and Y | With Edit Part |
+| `gfBin1_heightU` | The bin's height in height units | At once |
+| `gfBin1_heightUnit` | The size of one height unit, 7 mm by default | At once |
+| `gfBin1_label`, `gfBin1_label2`... | The label texts, one per compartment | At once |
+| `gfPlate1_baseWidth`, `gfPlate1_baseLength` | The size of one cell | At once |
+| `gfPlate1_widthU`, `gfPlate1_lengthU` | A plate's size in cells, in grid units without a custom shape | With Edit Part |
+| `gfPlate1_paddingLeft`, `gfPlate1_paddingTop`... | The padding on that side. A side without padding has none. | At once |
+
+At once means that the part changes as soon as you change the parameter. With Edit Part means that the new value shows in the part's dialog, and Run builds the part again with it.
+
+To change a bin's size in bases:
+
+1. In the Parameters table, set `gfBin1_widthU` to the new width, for example 4.
+2. Click Edit Part and pick the bin. The dialog shows the new width.
+3. Click Run.
+
+Edit Part takes the sizes, the height and the paddings from the Parameters table, and everything else from the values the part was made with. Until you build the part again, the component's name and the Parts panel show the size that it was made with.
 
 ## Remembered values
 

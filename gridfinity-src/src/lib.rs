@@ -216,7 +216,7 @@ mod component {
             .ok_or_else(|| to_error(PlanError::invalid("part", format!("`{body}` is not a bin or baseplate this plugin made in this design"))))?;
         // A script gets the host's `interactive_required` refusal here: it calls the entry with
         // the part's stored values (`storage.get`) and `replace` instead.
-        let values = parts::form_params(&part);
+        let values = parts::form_params_now(&part, &query("parameters.list", json!({"filter": "user"}))?);
         forms::open(&part.entry, &values.to_string())?;
         Ok(json!({"entry": part.entry, "params": values}).to_string())
     }

@@ -102,6 +102,38 @@ pub fn form_params(part: &Part) -> Value {
     Value::Object(params)
 }
 
+/// The form fields that a part's user parameters set: the parameter name without the prefix, and
+/// the field. A value changed in the Parameters table then shows in Edit Part.
+const BIN_FIELDS: [(&str, &str); 6] =
+    [("baseWidth", "baseWidth"), ("baseLength", "baseLength"), ("widthU", "binWidth"), ("lengthU", "binLength"), ("heightU", "binHeight"), ("heightUnit", "heightUnit")];
+const BASEPLATE_FIELDS: [(&str, &str); 8] = [
+    ("baseWidth", "baseWidth"),
+    ("baseLength", "baseLength"),
+    ("widthU", "plateWidth"),
+    ("lengthU", "plateLength"),
+    ("paddingLeft", "paddingLeft"),
+    ("paddingTop", "paddingTop"),
+    ("paddingRight", "paddingRight"),
+    ("paddingBottom", "paddingBottom"),
+];
+
+/// The form values of `part` (see [`form_params`]) with the current values of its user
+/// parameters, from a `parameters.list` reply. A parameter the part does not have leaves its
+/// field as recorded.
+pub fn form_params_now(part: &Part, list: &Value) -> Value {
+    let mut params = form_params(part);
+    let fields: &[(&str, &str)] = if part.entry == "bin" { &BIN_FIELDS } else { &BASEPLATE_FIELDS };
+    for item in list["parameters"].as_array().into_iter().flatten() {
+        let Some(name) = item["name"].as_str().and_then(|n| n.strip_prefix(&format!("{}_", part.prefix))) else { continue };
+        let Some(field) = fields.iter().find(|(p, _)| *p == name).map(|(_, f)| *f) else { continue };
+        if let Some(value) = item["value"].as_f64().filter(|v| v.is_finite()) {
+            // Whole numbers go as integers, which the integer fields need.
+            params[field] = if value.fract() == 0.0 && value.abs() < 1e15 { json!(value as i64) } else { json!(value) };
+        }
+    }
+    params
+}
+
 /// The names of the user parameters with `prefix`, from the design's parameter names.
 pub fn own_parameters(names: &[String], prefix: &str) -> Vec<String> {
     let start = format!("{prefix}_");
@@ -111,6 +143,24 @@ pub fn own_parameters(names: &[String], prefix: &str) -> Vec<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn edit_part_takes_the_sizes_from_the_parameters_table() {
+        let list = json!({"parameters": [
+            {"name": "gfBin1_widthU", "value": 4.0}, {"name": "gfBin1_heightU", "value": 6.0}, {"name": "gfBin1_baseWidth", "value": 40.5},
+            {"name": "gfBin2_widthU", "value": 9.0}, {"name": "gfBin1_label", "value": 0.0}, {"name": "other", "value": 1.0},
+        ]});
+        let values = form_params_now(&part(), &list);
+        assert_eq!(values["binWidth"], json!(4));
+        assert_eq!(values["binHeight"], json!(6));
+        assert_eq!(values["baseWidth"], json!(40.5));
+        // Not a size, and another part's: as recorded.
+        assert_eq!(values["labelText"], "A");
+        assert_eq!(values[REPLACE], "gfBin1");
+        let plate = Part { entry: "baseplate".into(), prefix: "gfPlate1".into(), component: 3, folder: None, params: json!({"plateWidth": 2}), spot: None };
+        let values = form_params_now(&plate, &json!({"parameters": [{"name": "gfPlate1_widthU", "value": 5.0}, {"name": "gfPlate1_paddingLeft", "value": 7.5}]}));
+        assert_eq!((values["plateWidth"].clone(), values["paddingLeft"].clone()), (json!(5), json!(7.5)));
+    }
 
     fn part() -> Part {
         Part { entry: "bin".into(), prefix: "gfBin1".into(), component: 7, folder: Some(31), params: json!({"binWidth": 3, "labelText": "A"}), spot: Some((2, 0)) }

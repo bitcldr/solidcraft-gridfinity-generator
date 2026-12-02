@@ -299,7 +299,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
     let prefix = next_free_prefix(BIN_BASE_NAME, &BIN_OWN_NAMES, existing);
     let height = input.generate_body.then_some((input.bin_height, input.height_unit));
     let labels = label_parameters(input);
-    let (parameters, dims) = bin_parameters(&prefix, input.base_width, input.base_length, height, &labels);
+    let (parameters, dims) = bin_parameters(&prefix, input.base_width, input.base_length, (input.bin_width, input.bin_length), height, &labels);
     let mut plan = Plan::default();
     parameters.add_to(&mut plan);
     plan.anchor = Some(dims.base_width.expression.clone());
@@ -662,7 +662,7 @@ mod tests {
     fn a_bin_starts_with_its_parameters_and_component() {
         let bin = plan_bin(&BinInput::default(), &[]);
         assert_eq!(bin.prefix, "gfBin1");
-        assert_eq!(bin.plan.commands()[..5], ["parameters.add", "parameters.add", "parameters.add", "parameters.add", "component.create"]);
+        assert_eq!(bin.plan.commands()[..7], ["parameters.add", "parameters.add", "parameters.add", "parameters.add", "parameters.add", "parameters.add", "component.create"]);
     }
 
     #[test]
@@ -725,19 +725,20 @@ mod tests {
     fn a_second_bin_takes_the_next_prefix() {
         let bin = plan_bin(&BinInput::default(), &["gfBin1_baseWidth".to_string()]);
         assert_eq!(bin.prefix, "gfBin2");
-        assert_eq!(bin.plan.steps[2].args["name"], "gfBin2_heightU");
+        assert_eq!(bin.plan.steps[2].args["name"], "gfBin2_widthU");
+        assert_eq!(bin.plan.steps[4].args["name"], "gfBin2_heightU");
     }
 
     #[test]
     fn a_base_only_bin_is_feet_trimmed_to_the_outline() {
         let input = BinInput::parse(&json!({"binWidth": 2, "binLength": 1, "generateBody": false})).unwrap();
         let bin = plan_bin(&input, &[]);
-        assert_eq!(bin.plan.commands().iter().filter(|c| **c == "parameters.add").count(), 2);
+        assert_eq!(bin.plan.commands().iter().filter(|c| **c == "parameters.add").count(), 4);
         let trim = bin.plan.steps.iter().find(|s| s.name == "Outer clearance trim outline").unwrap();
         assert_eq!(trim.args["p1"], json!(["(gfBin1_baseWidth * 2) - 0.5 mm", "(gfBin1_baseLength * 1) - 0.5 mm"]));
         assert_eq!(trim.args["radius"], "3.75 mm");
         assert_eq!(bin.plan.commands()[bin.plan.steps.len() - 2..], ["component.activate", "view.fit"]);
-        assert_eq!(bin.plan.steps[2].args["parent"], 0);
+        assert_eq!(bin.plan.steps[4].args["parent"], 0);
     }
 
     #[test]
