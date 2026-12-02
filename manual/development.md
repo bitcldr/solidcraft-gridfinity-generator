@@ -45,4 +45,6 @@ uv run --no-project --with playwright==1.65.2 \
   python tools/gifs/make_gifs.py manual/recipes/bin/lids.json  # one GIF
 ```
 
+The Parts panel's pictures in `manual/assets/panel/` are screenshots of the app, taken through its MCP server, because a script cannot show a panel. They have no recipe, so take them again by hand after a change to the panel.
+
 If a change alters how the parts look, make the GIFs again. To add a GIF, add a recipe, make the GIF, and show it on a page with `![text](assets/<kind>/<name>.gif)`.

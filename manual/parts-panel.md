@@ -2,7 +2,11 @@
 
 The Parts button opens the Parts panel. It docks at the bottom of the window, or on the right. It lists the parts that the plugin made in the design, and it acts on them.
 
+![The Parts panel below a bin on a baseplate: the table lists both parts, and the form beside it shows the picked bin's settings](assets/panel/panel.png)
+
 ## Parts
+
+![The Parts panel: a new bin gets a row, a picked row shows its settings and selects the bin, Delete part removes it, and an undo brings back the bin and its row](assets/panel/parts.gif)
 
 The Parts tab has a table with one row for each bin and baseplate in the design:
 
@@ -32,6 +36,8 @@ SolidCraft also gives this update a small budget. In a design with more than abo
 For example, make a 2x1x3 bin and a 3x2 baseplate, then click Parts. The table shows two rows. Click the bin's row, then Delete part. The bin goes, and the table shows only the baseplate.
 
 ## Leave out cells
+
+![A 3x2 baseplate loses its back right cell, then its back middle cell, and the panel shows the shape #../###](assets/panel/cells.gif)
 
 The Leave out cells tab changes the shape of a baseplate made in grid units:
 
