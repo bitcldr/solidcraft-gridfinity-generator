@@ -1,0 +1,77 @@
+{
+  "description": "The two lip types in section, through the top of the left wall of a 1x1x3 bin: the light lip's socket goes straight down into the wall, the full lip's narrows on to its inner tip over a support",
+  "kind": "variants",
+  "size": [
+    640,
+    420
+  ],
+  "hold": 2.5,
+  "zoom": 1.0,
+  "yaw": 0.785398,
+  "pitch": -0.6,
+  "variants": [
+    {
+      "caption": "Light lip",
+      "steps": [
+        {
+          "plugin": "bin",
+          "params": {
+            "binWidth": 1,
+            "binLength": 1,
+            "binHeight": 3,
+            "lipType": "Light"
+          }
+        },
+        {
+          "command": "solid.box",
+          "params": {
+            "length": 9,
+            "width": 4,
+            "height": 20,
+            "corner": [
+              -1,
+              19,
+              12
+            ],
+            "operation": "intersect",
+            "targets": [
+              "Gridfinity bin 1x1x3"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "caption": "Full lip",
+      "steps": [
+        {
+          "plugin": "bin",
+          "params": {
+            "binWidth": 1,
+            "binLength": 1,
+            "binHeight": 3,
+            "lipType": "Full"
+          }
+        },
+        {
+          "command": "solid.box",
+          "params": {
+            "length": 9,
+            "width": 4,
+            "height": 20,
+            "corner": [
+              -1,
+              19,
+              12
+            ],
+            "operation": "intersect",
+            "targets": [
+              "Gridfinity bin 1x1x3"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "grid": false
+}

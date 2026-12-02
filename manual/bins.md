@@ -22,6 +22,29 @@ An overhang makes the body reach past the feet on the sides you choose, up to 42
 
 A bin is hollow, shelled or solid. The lip on top is light or full, with an optional trim and notches. Creases fold long walls in, to stiffen them. The feet can have magnet sockets, with optional pull tabs, and screw holes. Joint origins under every foot are optional.
 
+### Lip types
+
+![The light and the full lip in section, through the top of a bin's left wall, with the inside of the bin on the right](assets/bin/lip-types.gif)
+
+The lip is the socket that the feet of a bin stacked on top sit in. Both types take the same feet, so bins with either lip stack on each other.
+
+- Light, the default: the socket stops 1.9 mm in from the outside of the bin. Below it, a 45° chamfer takes the inside of the lip back to the wall. The light lip uses less filament and leaves more room in the bin. Other Gridfinity generators call it a thin or reduced lip.
+- Full: the original Gridfinity profile. The socket narrows on to an inner tip 2.6 mm in from the outside. A 45° support under the tip carries it. The full lip holds a stacked bin a little more firmly.
+
+Trim lip top cuts the sharp top edge of the lip flat, so it does not break off. Lip notches leave the lip standing where the feet of a stacked bin meet. Then stacked bins do not slide.
+
+### Printable holes
+
+![The corner of a foot from below: a magnet socket with a screw hole, with a slot and a square between them, then a magnet socket alone](assets/bin/printable-holes.gif)
+
+A bin prints with its feet on the bed, so the ceiling of a magnet socket hangs in the air. A screw hole above the socket puts a hole in that ceiling. The printer cannot bridge a ceiling with a hole in it. So the plugin adds two printable layers, each 0.3 mm thick, between the socket and the screw hole:
+
+1. The first layer is a slot as wide as the screw hole, across the whole socket. The printer bridges it from one side of the socket to the other.
+2. The second layer is a square as wide as the screw hole. The printer bridges it across the slot.
+3. The round screw hole starts above the square.
+
+You need no supports, and nothing to clean out after the print. The plugin adds the layers by itself whenever a foot has both magnet sockets and screw holes. It leaves them out when the socket is so deep that less than 0.6 mm stays above it. Other Gridfinity generators call this a printable or bridged hole.
+
 ## Solid bins
 
 ![The Bin dialog switching to a solid bin, setting a fill height of 20 mm, then three holes cut into the fill](assets/bin/solid.gif)
