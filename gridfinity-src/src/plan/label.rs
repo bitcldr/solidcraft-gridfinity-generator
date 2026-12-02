@@ -296,9 +296,12 @@ pub fn label(plan: &mut Plan, input: &LabelInput) -> Vec<Value> {
     let mut bodies = vec![];
     for (i, sketch) in sketches.iter().enumerate() {
         let step = format!("{name} extrude {}", i + 1);
+        let kind = if i == 0 && input.text_parameter.is_some() { "text" } else { "icon" };
+        // Each extrude its own body name: SolidCraft 0.53 calls a body whose name is taken
+        // "Body1", and a rename after the run cannot find it again.
         let mut extrude = json!({
             "sketch": sketch, "distance": format!("{} mm", format_number(BIN_LABEL_DEPTH)), "operation": "new",
-            "name": format!("{scope} {name} {}", if i == 0 && input.text_parameter.is_some() { "text" } else { "icon" }), "body_name": name,
+            "name": format!("{scope} {name} {kind}"), "body_name": format!("{name} {kind}"),
         });
         match input.style {
             LabelStyle::Embossed | LabelStyle::RaisedBody => {}
@@ -377,7 +380,7 @@ mod tests {
         let mut plan = Plan::default();
         let (min, max, back, top) = (Dim::length(1.2), Dim::parameter("x", 82.3), Dim::parameter("b", 40.3), Dim::parameter("t", 15.5));
         label(&mut plan, &LabelInput {
-            scope: "gfBin1", name: "Label", text_parameter: Some("gfBin1_label"), icon: None, style: LabelStyle::Engraved, bold: true, font: "Arial",
+            scope: "gf_bin_1", name: "Label", text_parameter: Some("gf_bin_1_label"), icon: None, style: LabelStyle::Engraved, bold: true, font: "Arial",
             min_x: &min, max_x: &max, back_y: &back, top: &top, tab_width: 13.0, tilt: 0.0, body: &json!("Bin"),
         });
         assert_eq!(plan.steps.iter().find(|s| s.name == "Label extrude 1").unwrap().args["direction"], "negative");
@@ -387,8 +390,8 @@ mod tests {
 
     #[test]
     fn a_labels_pieces_are_joined_into_one_body_unless_there_is_one() {
-        let joined = join_pieces(&json!({"bodies": ["A", "A (2)", "Body1"], "name": "gfBin1 Label join"})).unwrap();
-        assert_eq!(joined, json!({"target": "A", "tools": ["A (2)", "Body1"], "operation": "join", "touching": "one_body", "name": "gfBin1 Label join"}));
+        let joined = join_pieces(&json!({"bodies": ["A", "A (2)", "Body1"], "name": "gf_bin_1 Label join"})).unwrap();
+        assert_eq!(joined, json!({"target": "A", "tools": ["A (2)", "Body1"], "operation": "join", "touching": "one_body", "name": "gf_bin_1 Label join"}));
         assert_eq!(join_pieces(&json!({"bodies": ["A"]})).unwrap(), Value::Null);
         assert_eq!(first_body(&reply_ref("Label extrude 1", "/created_bodies")), reply_ref("Label extrude 1", "/created_bodies/0"));
     }
@@ -399,7 +402,7 @@ mod tests {
         let run = |style| {
             let mut plan = Plan::default();
             let bodies = label(&mut plan, &LabelInput {
-                scope: "gfBin1", name: "Label", text_parameter: Some("gfBin1_label"), icon: icon("Hex nut"), style, bold: true, font: "Arial",
+                scope: "gf_bin_1", name: "Label", text_parameter: Some("gf_bin_1_label"), icon: icon("Hex nut"), style, bold: true, font: "Arial",
                 min_x: &min, max_x: &max, back_y: &back, top: &top, tab_width: 13.0, tilt: 0.0, body: &json!("Bin"),
             });
             (plan, bodies)
@@ -476,8 +479,8 @@ mod tests {
         let mut plan = Plan::default();
         let (min, max, back, top) = (Dim::length(1.2), Dim::parameter("x", 82.3), Dim::parameter("b", 40.3), Dim::parameter("t", 15.5));
         let body = json!("Bin");
-        outline_labels(&mut plan, "gfBin1", &[LabelInput {
-            scope: "gfBin1", name: "Label", text_parameter: Some("gfBin1_label"), icon: icon("Hex nut"), style: LabelStyle::Outline, bold: true, font: "Arial",
+        outline_labels(&mut plan, "gf_bin_1", &[LabelInput {
+            scope: "gf_bin_1", name: "Label", text_parameter: Some("gf_bin_1_label"), icon: icon("Hex nut"), style: LabelStyle::Outline, bold: true, font: "Arial",
             min_x: &min, max_x: &max, back_y: &back, top: &top, tab_width: 13.0, tilt: 0.0, body: &body,
         }], &body);
         let splits: Vec<&str> = plan.steps.iter().filter(|s| s.command == "solid.split_face").map(|s| s.name.as_str()).collect();
