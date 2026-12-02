@@ -325,11 +325,12 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         rows: input.bin_length * per_unit,
         // Half feet have no room for holes, and a shelled bin has none.
         holes: (!input.is_half_grid && input.bin_type != BinType::Shelled && input.holes.any()).then(|| input.holes.clone()),
+        counts: input.follows_size().then(|| (dims.width_u.clone(), dims.length_u.clone())),
     };
 
     let clearance = Dim::length(input.xy_clearance * 2.0);
-    let size_x = &grid.cell_width * grid.columns - &clearance;
-    let size_y = &grid.cell_length * grid.rows - &clearance;
+    let size_x = &grid.span_x() - &clearance;
+    let size_y = &grid.span_y() - &clearance;
     // The body reaches past the feet over a baseplate's padding: it is built from the origin, the
     // feet moved in by the left and front overhang, and the whole bin moved back at the end.
     let over = input.overhang;
@@ -379,8 +380,8 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         body_top = Some(top.clone());
         let is_solid = input.bin_type == BinType::Solid;
         let is_shelled = input.bin_type == BinType::Shelled;
-        let grid_width = &grid.cell_width * grid.columns;
-        let grid_length = &grid.cell_length * grid.rows;
+        let grid_width = grid.span_x();
+        let grid_length = grid.span_y();
         let lip_input = LipInput {
             scope: &prefix,
             lip_type: input.lip_type,
@@ -520,6 +521,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             corner_radius: BIN_CORNER_FILLET_RADIUS,
             name: "Wall junction pocket",
             grow: 0.0,
+            counts: None,
         }, shape, body);
     } else if let (true, Some(body)) = (pockets, &bin_body) {
         // Curve up the gaps between feet along the walls instead of leaving flat overhangs.
@@ -533,6 +535,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
             corner_radius: BIN_CORNER_FILLET_RADIUS,
             name: "Wall junction pocket",
             grow: 0.0,
+            counts: grid.counts.as_ref().map(|(x, y)| (x, y)),
         }, body);
     }
     if let (Some(shape), Some(body), Some(top), true) = (&shape, &bin_body, &body_top, input.bin_type == BinType::Hollow) {
@@ -546,6 +549,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         wall_thickness: input.wall_thickness,
         depth: input.crease_depth,
         top,
+        counts: grid.counts.as_ref().map(|(x, y)| (x, y, input.crease_max_panel_length)),
     });
     // Folded before a shell, as in Fusion, so the shell follows the dents. The plugin's shell is
     // built from pieces and cannot follow them, so a shelled bin is folded after it instead.
@@ -755,6 +759,40 @@ mod tests {
     }
 
     #[test]
+    fn a_bin_in_whole_bases_follows_its_size_parameters() {
+        let plan_of = |extra: serde_json::Value| {
+            let mut params = json!({"binWidth": 2, "binLength": 3, "binHeight": 10});
+            params.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            plan_bin(&BinInput::parse(&params).unwrap(), &[]).plan
+        };
+        let plan = plan_of(json!({}));
+        let step = |name: &str| plan.steps.iter().find(|s| s.name == name).unwrap_or_else(|| panic!("no step {name}")).clone();
+        // The feet: one pattern of the first foot, joined, counted by the parameters.
+        let feet = step("Foot pattern");
+        assert_eq!((feet.args["count1"].clone(), feet.args["count2"].clone(), feet.args["join"].clone()), (json!("gfBin1_widthU"), json!("gfBin1_lengthU"), json!(true)));
+        assert_eq!(step("Outer clearance trim outline").args["p1"], json!(["(gfBin1_baseWidth * gfBin1_widthU) - 0.5 mm", "(gfBin1_baseLength * gfBin1_lengthU) - 0.5 mm"]));
+        // The pockets: a row per wall, the far wall a copy.
+        assert_eq!(step("Wall junction pocket front row").args["count1"], "gfBin1_widthU - 1");
+        assert_eq!(step("Wall junction pocket left opposite").args["translate"][0], "gfBin1_baseWidth * gfBin1_widthU");
+        // The creases: as many panels as the wall needs at its new length.
+        let folds: Vec<_> = plan.steps.iter().filter(|s| s.name.starts_with("Wall crease") && s.name.ends_with("pattern")).collect();
+        assert!(!folds.is_empty());
+        assert!(folds.iter().all(|s| s.args["join"] == true && s.args["count1"].as_str().is_some_and(|c| c.starts_with("ceil("))));
+        // Options laid out for one size keep it fixed.
+        for extra in [json!({"isHalfGrid": true}), json!({"binWidth": 1.5}), json!({"hasCustomShape": true, "shapeCells": "#./##"}), json!({"lidType": "Flat"}), json!({"hasLipNotches": true}), json!({"hasJointOrigins": true}), json!({"binType": "Shelled"}), json!({"hasOverhang": true, "overhangRight": 10})] {
+            let input = BinInput::parse(&{
+                let mut params = json!({"binWidth": 2, "binLength": 3, "binHeight": 10});
+                params.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+                params
+            });
+            let Ok(input) = input else { continue };
+            assert!(!input.follows_size(), "{extra} follows");
+            let plan = plan_bin(&input, &[]).plan;
+            assert!(plan.steps.iter().all(|s| s.args["count1"] != "gfBin1_widthU"), "{extra} patterns by the parameter");
+        }
+    }
+
+    #[test]
     fn a_bin_goes_to_the_free_spot_nearest_the_origin() {
         let place = |occupied: Vec<[f64; 4]>, extra: serde_json::Value| {
             let mut params = json!({"binWidth": 2, "binLength": 3});
@@ -768,9 +806,9 @@ mod tests {
         let step = place(vec![[0.0, 0.0, 83.5, 125.5]], json!({})).unwrap();
         assert_eq!(step.args["translate"], json!(["gfBin1_baseWidth * 2", "gfBin1_baseLength * 0", "0 mm"]));
         assert_eq!(step.args["bodies"], json!([reply_ref("body rename", "/name")]));
-        // Centred on the origin, wherever the other bins are.
+        // Centred on the origin, wherever the other bins are, and kept there as its size changes.
         let step = place(vec![[0.0, 0.0, 83.5, 125.5]], json!({"placement": "Center on origin"})).unwrap();
-        assert_eq!(step.args["translate"], json!(["((gfBin1_baseWidth * 2) - 0.5 mm) * -0.5", "((gfBin1_baseLength * 3) - 0.5 mm) * -0.5", "0 mm"]));
+        assert_eq!(step.args["translate"], json!(["((gfBin1_baseWidth * gfBin1_widthU) - 0.5 mm) * -0.5", "((gfBin1_baseLength * gfBin1_lengthU) - 0.5 mm) * -0.5", "0 mm"]));
         // Feet alone move as they are.
         let step = place(vec![[0.0, 0.0, 83.5, 125.5]], json!({"generateBody": false})).unwrap();
         assert_eq!(step.args["bodies"][0], reply_ref("Foot top section", "/created_bodies/0"));

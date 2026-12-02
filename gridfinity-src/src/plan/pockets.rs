@@ -27,6 +27,8 @@ pub struct PocketInput<'a> {
     /// How much bigger than the pocket the cutter is: 0 for the pockets, the wall thickness for
     /// the part of a shelled bin's cavity that keeps the wall around them.
     pub grow: f64,
+    /// The size in cells as expressions, when the bin follows its size parameters.
+    pub counts: Option<(&'a Dim, &'a Dim)>,
 }
 
 /// Junctions along a side of the given cells: feet meet on every grid line from the origin, and a
@@ -145,6 +147,9 @@ pub fn open_cutter(plan: &mut Plan, input: &PocketInput, jx: &Dim, jy: &Dim, ope
 
 /// The cutters at every wall junction, `input.grow` bigger than the pockets.
 pub fn wall_junction_cutters(plan: &mut Plan, input: &PocketInput) -> Vec<Value> {
+    if let Some(counts) = input.counts {
+        return following_cutters(plan, input, counts);
+    }
     let at = Junctions {
         scope: input.scope,
         name: input.name,
@@ -270,6 +275,75 @@ pub fn cut_shape_wall_junction_pockets(plan: &mut Plan, input: &PocketInput, sha
     plan.push("pockets cut", "solid.combine", json!({"target": body, "tools": flatten_targets(cutters), "operation": "cut", "name": format!("{} Wall junction pockets cut", input.scope)}));
 }
 
+/// How thick the bar is that joins a row of a following bin's cutters, in mm.
+const ROW_BAR: f64 = 0.2;
+
+/// A row of cutters along one wall of a bin that follows its size parameters, as one body: the
+/// first cutter at (`jx`, `jy`) with a thin bar to where the next one starts, patterned `count`
+/// times by `step` and joined. The bar runs along the bin's outline, just outside it and below
+/// the feet top, so it cuts nothing.
+#[allow(clippy::too_many_arguments)]
+fn following_row(plan: &mut Plan, input: &PocketInput, jx: &Dim, jy: &Dim, along_x: bool, count: &Dim, step: &Dim, name: &str) -> Value {
+    let scope = input.scope;
+    let first = cutter(plan, &PocketInput { name, ..*input }, jx, jy);
+    let r = Dim::length(input.corner_radius).as_expression();
+    let half = Dim::length(ROW_BAR / 2.0);
+    let z = Dim::length(-input.xy_clearance - input.grow);
+    // From this cutter's box side to the next one's, along the junctions' line.
+    let (p0, p1) = if along_x {
+        ([jx + &r, jy - &half], [&(jx - &r) + step, jy + &half])
+    } else {
+        ([jx - &half, jy + &r], [jx + &half, &(jy - &r) + step])
+    };
+    let bar = format!("{scope} {name} bar sketch");
+    plan.push(format!("{name} bar sketch"), "sketch.create", json!({"plane": "XY", "offset": z.length_expr(), "name": bar}));
+    plan.push(format!("{name} bar outline"), "sketch.rectangle.two_point", json!({"p0": [p0[0].length_expr(), p0[1].length_expr()], "p1": [p1[0].length_expr(), p1[1].length_expr()]}));
+    plan.push(format!("{name} bar sketch finish"), "sketch.finish", json!({}));
+    plan.push(
+        format!("{name} bar"),
+        "solid.extrude",
+        json!({"sketch": bar, "distance": format!("{} mm", super::dim::format_number(ROW_BAR)), "operation": "join", "targets": [first.clone()], "name": format!("{scope} {name} bar")}),
+    );
+    plan.push(
+        format!("{name} row"),
+        "solid.pattern.rectangular",
+        json!({"bodies": [first.clone()], "dir1": if along_x { [1, 0, 0] } else { [0, 1, 0] }, "count1": count.number_expr(), "spacing1": step.length_expr(), "join": true, "name": format!("{scope} {name} row")}),
+    );
+    first
+}
+
+/// The cutters of a bin that follows its size parameters: one body per wall, whatever the size.
+/// A wall gets a row when the bin was made with junctions along it; a bin made one cell wide
+/// keeps none, and one made wider needs to stay at least two cells wide.
+fn following_cutters(plan: &mut Plan, input: &PocketInput, (width_u, length_u): (&Dim, &Dim)) -> Vec<Value> {
+    let scope = input.scope;
+    let (w, l) = (input.cell_width.as_expression(), input.cell_length.as_expression());
+    let origin = Dim::length(-input.xy_clearance);
+    let one = Dim::number(1.0);
+    let mut bodies = vec![];
+    let mut opposite = |plan: &mut Plan, body: Value, name: &str, translate: [Dim; 2]| {
+        let step = format!("{name} opposite");
+        plan.push(
+            step.clone(),
+            "solid.move",
+            json!({"bodies": [body.clone()], "translate": [translate[0].length_expr(), translate[1].length_expr(), "0 mm"], "copy": true, "name": format!("{scope} {step}")}),
+        );
+        bodies.push(body);
+        bodies.push(reply_ref(&step, "/created_bodies/0"));
+    };
+    if junctions(input.columns) > 0 {
+        let name = format!("{} front", input.name);
+        let front = following_row(plan, input, &(&origin + &w), &origin, true, &(width_u - &one), &w, &name);
+        opposite(plan, front, &name, [Dim::length(0.0), &l * length_u]);
+    }
+    if junctions(input.rows) > 0 {
+        let name = format!("{} left", input.name);
+        let left = following_row(plan, input, &origin, &(&origin + &l), false, &(length_u - &one), &l, &name);
+        opposite(plan, left, &name, [&w * width_u, Dim::length(0.0)]);
+    }
+    bodies
+}
+
 /// Adds the pockets and cuts them from `body`. Adds nothing for a bin one cell wide and long.
 pub fn cut_wall_junction_pockets(plan: &mut Plan, input: &PocketInput, body: &Value) {
     let cutters = wall_junction_cutters(plan, input);
@@ -294,7 +368,7 @@ mod tests {
     fn plan_for(columns: f64, rows: f64) -> Plan {
         let (w, l, c, r) = input(columns, rows);
         let mut plan = Plan::default();
-        cut_wall_junction_pockets(&mut plan, &PocketInput { scope: "gfBin1", cell_width: &w, cell_length: &l, columns: c, rows: r, xy_clearance: 0.25, corner_radius: 4.0, name: "Wall junction pocket", grow: 0.0 }, &json!("Bin"));
+        cut_wall_junction_pockets(&mut plan, &PocketInput { scope: "gfBin1", cell_width: &w, cell_length: &l, columns: c, rows: r, xy_clearance: 0.25, corner_radius: 4.0, name: "Wall junction pocket", grow: 0.0, counts: None }, &json!("Bin"));
         plan
     }
 

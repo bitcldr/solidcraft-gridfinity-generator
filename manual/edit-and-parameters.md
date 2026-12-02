@@ -21,7 +21,7 @@ Each bin and each baseplate has its own user parameters. Their names start with 
 | Parameter | What it sets | How the part follows |
 |---|---|---|
 | `gfBin1_baseWidth`, `gfBin1_baseLength` | The size of one base, 42 mm by default | At once |
-| `gfBin1_widthU`, `gfBin1_lengthU` | The bin's size in bases along X and Y | With Edit Part |
+| `gfBin1_widthU`, `gfBin1_lengthU` | The bin's size in bases along X and Y | At once for most bins, see below; else with Edit Part |
 | `gfBin1_heightU` | The bin's height in height units | At once |
 | `gfBin1_heightUnit` | The size of one height unit, 7 mm by default | At once |
 | `gfBin1_label`, `gfBin1_label2`... | The label texts, one per compartment | At once |
@@ -31,13 +31,45 @@ Each bin and each baseplate has its own user parameters. Their names start with 
 
 At once means that the part changes as soon as you change the parameter. With Edit Part means that the new value shows in the part's dialog, and Run builds the part again with it.
 
-To change a bin's size in bases:
+### Change a bin's size in bases
+
+![A 2x2 bin with two labelled compartments resized in the Parameters table: gfBin1_widthU set to 3 and 4, then gfBin1_lengthU set to 3, with no plugin run](assets/bin/resize.gif)
+
+Most bins follow `gfBin1_widthU` and `gfBin1_lengthU` at once. Set `gfBin1_widthU` to 4, and the bin grows to 4 bases wide. Its feet, walls, lip and compartments grow with it. You do not run the plugin again.
+
+A bin follows its size when all of these are true:
+
+- Its size is in whole bases, and Half grid is off.
+- It has no custom shape and no overhang.
+- It is hollow or solid, not shelled.
+- It has feet and a body.
+- It has no lid, no lip notches and no joint origins.
+
+These options are laid out for one size, so a bin with any of them keeps its size. To resize such a bin:
 
 1. In the Parameters table, set `gfBin1_widthU` to the new width, for example 4.
 2. Click Edit Part and pick the bin. The dialog shows the new width.
 3. Click Run.
 
-Edit Part takes the sizes, the height and the paddings from the Parameters table, and everything else from the values the part was made with. Until you build the part again, the component's name and the Parts panel show the size that it was made with.
+Edit Part takes the sizes, the height and the paddings from the Parameters table, and everything else from the values the part was made with.
+
+When a bin follows its size, these parts follow too:
+
+- The compartments keep their number and layout, and grow with the bin. A label tab keeps its length in bases.
+- The wall creases stretch. A wall that gets longer than Crease panel max length gets another panel. Only the walls that had creases when the bin was made keep them. A wall that becomes long enough for creases gets none.
+- The pockets between the feet follow along the walls. A side that the bin was made one base long has none.
+
+Give whole numbers of at least 1. A side that the bin was made two or more bases long needs at least 2. With 1, the design shows the error "pattern count must be 1…10000" on the pocket row. Set the value back, or use Edit Part.
+
+The bin keeps its place, so a bin that grows can run into the one beside it. The component's name and the Parts panel show the size that the bin was made with. Edit Part and Run update them.
+
+### Change a plate's size in cells
+
+A plate in grid units has `gfPlate1_widthU` and `gfPlate1_lengthU`:
+
+1. In the Parameters table, set `gfPlate1_widthU` to the new width.
+2. Click Edit Part and pick the plate.
+3. Click Run.
 
 ## Remembered values
 

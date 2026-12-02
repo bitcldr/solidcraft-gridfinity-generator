@@ -175,6 +175,25 @@ impl BinInput {
     /// icon. The label text labels the others: with one text all of them, or, with `;`, one each
     /// in reading order: the back row first, left to right, a merged compartment in the row of its
     /// back edge. An empty entry, or a compartment past the last one, gets no text.
+    /// Whether the bin's size follows its `widthU` and `lengthU` parameters at once. Its feet,
+    /// body, lip, compartments, wall pockets and creases are then built from expressions of them.
+    /// The options that are laid out for one size keep it fixed: half sizes and the half grid, a
+    /// custom shape, an overhang, a shelled body, a lid, lip notches and joint origins. A bin
+    /// without feet or without a body keeps its size too.
+    pub fn follows_size(&self) -> bool {
+        self.bin_width.fract() == 0.0
+            && self.bin_length.fract() == 0.0
+            && !self.is_half_grid
+            && self.shape_outline_cells().is_none()
+            && !self.overhang.any()
+            && self.bin_type != BinType::Shelled
+            && self.lid_type == super::lid::LidType::None
+            && !self.has_lip_notches
+            && !self.has_joint_origins
+            && self.generate_base
+            && self.generate_body
+    }
+
     pub fn compartment_labels(&self) -> Vec<(String, Option<&'static super::icons::Icon>)> {
         let pockets = super::compartments::normalize(&self.compartment_pockets, self.compartments_x, self.compartments_y);
         let per_compartment: Option<Vec<String>> = self.label_text.contains(';').then(|| self.label_text.split(';').map(|t| t.trim().to_string()).collect());

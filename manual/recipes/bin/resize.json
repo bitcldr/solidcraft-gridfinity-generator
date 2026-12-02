@@ -1,0 +1,108 @@
+{
+  "description": "A 2x2 bin with two labelled compartments resized in the Parameters table: gfBin1_widthU to 3 and 4, then gfBin1_lengthU to 3, with no plugin run",
+  "kind": "variants",
+  "size": [
+    640,
+    420
+  ],
+  "hold": 1.6,
+  "zoom": 1.0,
+  "variants": [
+    {
+      "caption": "gfBin1_widthU = 2",
+      "steps": [
+        {
+          "plugin": "bin",
+          "params": {
+            "binWidth": 2,
+            "binLength": 2,
+            "binHeight": 3,
+            "compartmentsX": 2,
+            "hasTab": true,
+            "labelText": "Nuts; Bolts",
+            "hasScoop": true
+          }
+        }
+      ]
+    },
+    {
+      "caption": "gfBin1_widthU = 3",
+      "steps": [
+        {
+          "plugin": "bin",
+          "params": {
+            "binWidth": 2,
+            "binLength": 2,
+            "binHeight": 3,
+            "compartmentsX": 2,
+            "hasTab": true,
+            "labelText": "Nuts; Bolts",
+            "hasScoop": true
+          }
+        },
+        {
+          "command": "parameters.change",
+          "params": {
+            "name": "gfBin1_widthU",
+            "value": 3
+          }
+        }
+      ]
+    },
+    {
+      "caption": "gfBin1_widthU = 4",
+      "steps": [
+        {
+          "plugin": "bin",
+          "params": {
+            "binWidth": 2,
+            "binLength": 2,
+            "binHeight": 3,
+            "compartmentsX": 2,
+            "hasTab": true,
+            "labelText": "Nuts; Bolts",
+            "hasScoop": true
+          }
+        },
+        {
+          "command": "parameters.change",
+          "params": {
+            "name": "gfBin1_widthU",
+            "value": 4
+          }
+        }
+      ]
+    },
+    {
+      "caption": "gfBin1_lengthU = 3",
+      "steps": [
+        {
+          "plugin": "bin",
+          "params": {
+            "binWidth": 2,
+            "binLength": 2,
+            "binHeight": 3,
+            "compartmentsX": 2,
+            "hasTab": true,
+            "labelText": "Nuts; Bolts",
+            "hasScoop": true
+          }
+        },
+        {
+          "command": "parameters.change",
+          "params": {
+            "name": "gfBin1_widthU",
+            "value": 4
+          }
+        },
+        {
+          "command": "parameters.change",
+          "params": {
+            "name": "gfBin1_lengthU",
+            "value": 3
+          }
+        }
+      ]
+    }
+  ]
+}

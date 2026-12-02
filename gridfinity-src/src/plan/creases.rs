@@ -4,7 +4,7 @@
 //! larger one below the ridge. The panel edges stay in the wall, so the wall keeps its outline.
 
 use super::consts::{BIN_BODY_CUTOUT_BOTTOM_FILLET_RADIUS, BIN_COMPARTMENT_BOTTOM_THICKNESS, BIN_CORNER_FILLET_RADIUS};
-use super::dim::Dim;
+use super::dim::{Dim, format_number};
 use super::foot::flatten_targets;
 use super::{Plan, reply_ref};
 use serde_json::{Value, json};
@@ -92,6 +92,10 @@ pub struct FoldInput<'a> {
     pub wall_thickness: f64,
     pub depth: f64,
     pub top: &'a Dim,
+    /// The bin's size in cells as expressions when it follows its size parameters, with the
+    /// longest panel in cells: each creased wall then keeps one row of folds that stretches and
+    /// adds panels with it.
+    pub counts: Option<(&'a Dim, &'a Dim, f64)>,
 }
 
 impl FoldInput<'_> {
@@ -125,13 +129,28 @@ fn side_folds(plan: &mut Plan, input: &FoldInput, side: &WallSide, count: u32, o
     let c = input.xy_clearance;
     let along_x = side.axis == 'x';
     let (along_unit, across_unit) = if along_x { (input.unit_width, input.unit_length) } else { (input.unit_length, input.unit_width) };
+    // A following bin's far walls stand on the grid line of its size parameter, and its walls
+    // are as long as the parameter; the panels then come from the parameter too.
+    let (along_count, across_count) = match input.counts {
+        Some((x, y, _)) if along_x => (Some(x), Some(y)),
+        Some((x, y, _)) => (Some(y), Some(x)),
+        None => (None, None),
+    };
+    let at_line = |unit: &Dim, index: i64, count: Option<&Dim>, shift: f64| match count {
+        Some(count) if index > 0 => &(unit * count) + &Dim::length(shift),
+        _ => line(unit, index, shift),
+    };
     let inward = side.inward as f64;
-    let wall = line(across_unit, side.line, -c + inward * offset);
-    let ridge = line(across_unit, side.line, -c + inward * (offset + input.depth));
+    let wall = at_line(across_unit, side.line, across_count, -c + inward * offset);
+    let ridge = at_line(across_unit, side.line, across_count, -c + inward * (offset + input.depth));
     let r = BIN_CORNER_FILLET_RADIUS;
     let start = line(along_unit, side.start, -c + r);
-    let length = &line(along_unit, side.cells(), 0.0) - &Dim::length(r * 2.0);
-    let width = if count > 1 { &length / count as f64 } else { length };
+    let length = &at_line(along_unit, side.cells(), along_count, 0.0) - &Dim::length(r * 2.0);
+    let panels = match (input.counts, along_count) {
+        (Some((_, _, max_panel)), Some(cells)) => Dim::parameter(&format!("ceil({} / {})", cells.number_expr(), format_number(max_panel)), count as f64),
+        _ => Dim::number(count as f64),
+    };
+    let width = if input.counts.is_some() { &length / &panels } else if count > 1 { &length / count as f64 } else { length.clone() };
     let triangle = &width * TRIANGLE_WIDTH_RATIO;
     let bottom = Dim::length(input.bottom());
     let ridge_z = &bottom + &(&(input.top - &bottom) * RIDGE_HEIGHT_RATIO);
@@ -183,7 +202,28 @@ fn side_folds(plan: &mut Plan, input: &FoldInput, side: &WallSide, count: u32, o
         json!({"target": fold, "tools": [reply_ref(&format!("{name} profile"), "/created_bodies/0")], "operation": "intersect", "name": format!("{scope} {name} shape")}),
     );
     let mut folds = vec![fold.clone()];
-    if count > 1 {
+    if input.counts.is_some() {
+        // A bar along the panel's wall face, on the side away from the ridge, as long as the
+        // panel: the copies' bars meet end to end, so the pattern joins the panels into one
+        // body at any count. It lies outside the bin for the dents and inside the wall for the
+        // folds that join it, so it changes nothing.
+        let outside = &wall - &Dim::length(inward * FOLD_BAR);
+        let bar = format!("{scope} {name} bar sketch");
+        plan.push(format!("{name} bar sketch"), "sketch.create", json!({"plane": "XY", "offset": bottom.length_expr(), "name": bar}));
+        plan.push(format!("{name} bar outline"), "sketch.rectangle.two_point", json!({"p0": point(&start, &outside), "p1": point(&(&start + &width), &wall)}));
+        plan.push(format!("{name} bar sketch finish"), "sketch.finish", json!({}));
+        plan.push(
+            format!("{name} bar"),
+            "solid.extrude",
+            json!({"sketch": bar, "distance": format!("{} mm", format_number(FOLD_BAR)), "operation": "join", "targets": [fold.clone()], "name": format!("{scope} {name} bar")}),
+        );
+        let pattern = format!("{name} pattern");
+        plan.push(
+            pattern.clone(),
+            "solid.pattern.rectangular",
+            json!({"bodies": [fold], "dir1": if along_x { [1, 0, 0] } else { [0, 1, 0] }, "count1": panels.number_expr(), "spacing1": width.length_expr(), "join": true, "name": format!("{scope} {pattern}")}),
+        );
+    } else if count > 1 {
         let pattern = format!("{name} pattern");
         plan.push(
             pattern.clone(),
@@ -194,6 +234,9 @@ fn side_folds(plan: &mut Plan, input: &FoldInput, side: &WallSide, count: u32, o
     }
     folds
 }
+
+/// How thick the bar is that joins the panels of a following bin's creased wall, in mm.
+const FOLD_BAR: f64 = 0.2;
 
 /// The folds of the creased walls against a wall face `offset` in from the grid lines.
 pub fn folds(plan: &mut Plan, input: &FoldInput, sides: &[(WallSide, u32)], offset: f64, name: &str) -> Vec<Value> {
@@ -255,14 +298,14 @@ mod tests {
     #[test]
     fn panels_start_above_the_floor_fillet() {
         let (w, l, top) = (Dim::length(42.0), Dim::length(42.0), Dim::length(70.0));
-        let input = FoldInput { scope: "gfBin1", unit_width: &w, unit_length: &l, xy_clearance: 0.25, wall_thickness: 1.2, depth: 2.0, top: &top };
+        let input = FoldInput { scope: "gfBin1", unit_width: &w, unit_length: &l, xy_clearance: 0.25, wall_thickness: 1.2, depth: 2.0, top: &top, counts: None };
         assert!((input.bottom() - 3.55).abs() < 1e-9);
     }
 
     #[test]
     fn a_fold_is_a_panel_intersected_with_the_profile_and_patterned_along_the_wall() {
         let (w, l, top) = (Dim::parameter("W", 42.0), Dim::parameter("L", 42.0), Dim::parameter("T", 68.8));
-        let input = FoldInput { scope: "gfBin1", unit_width: &w, unit_length: &l, xy_clearance: 0.25, wall_thickness: 1.2, depth: 2.0, top: &top };
+        let input = FoldInput { scope: "gfBin1", unit_width: &w, unit_length: &l, xy_clearance: 0.25, wall_thickness: 1.2, depth: 2.0, top: &top, counts: None };
         let mut plan = Plan::default();
         let side = WallSide { axis: 'y', line: 1, inward: -1, start: 0, end: 4 };
         let folds = side_folds(&mut plan, &input, &side, 2, 0.25, "Wall crease 1");

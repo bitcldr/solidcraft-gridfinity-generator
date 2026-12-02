@@ -1,0 +1,57 @@
+{
+  "description": "A 4x3x3 bin set to 2 by 2 bases shrinks to the same body as a new 2x2x3 bin",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 4,
+        "binLength": 3,
+        "binHeight": 3,
+        "hasCreases": false
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfBin1_widthU",
+        "value": 2
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfBin1_lengthU",
+        "value": 2
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 3,
+      "pointer": "/body_count",
+      "equals": 1
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/volume_mm3",
+      "approx": 44374.488,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/0",
+      "approx": 83.5,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/1",
+      "approx": 83.5,
+      "tolerance": 1e-06
+    }
+  ]
+}

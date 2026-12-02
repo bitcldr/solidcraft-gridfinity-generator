@@ -1,0 +1,65 @@
+{
+  "description": "A 2x2x4 bin with 2x2 labelled compartments, a scoop, magnets, screws and a full lip, set to 3 by 3 bases, matches a new 3x3x4 bin",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 2,
+        "binLength": 2,
+        "binHeight": 4,
+        "hasCreases": false,
+        "compartmentsX": 2,
+        "compartmentsY": 2,
+        "hasScoop": true,
+        "hasTab": true,
+        "labelText": "A;B;C;D",
+        "hasMagnetCutouts": true,
+        "hasScrewHoles": true,
+        "lipType": "Full"
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfBin1_widthU",
+        "value": 3
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfBin1_lengthU",
+        "value": 3
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 3,
+      "pointer": "/body_count",
+      "equals": 1
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/volume_mm3",
+      "approx": 148350.353,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/0",
+      "approx": 125.5,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/1",
+      "approx": 125.5,
+      "tolerance": 1e-06
+    }
+  ]
+}

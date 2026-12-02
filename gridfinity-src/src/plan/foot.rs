@@ -25,6 +25,27 @@ pub struct FootGrid {
     pub rows: f64,
     /// Holes in every whole foot; half feet have no room for them.
     pub holes: Option<super::holes::Holes>,
+    /// The size in cells as expressions of the bin's size parameters, when the bin follows them
+    /// (see `BinInput::follows_size`); `None` keeps the plain `columns` and `rows`.
+    pub counts: Option<(Dim, Dim)>,
+}
+
+impl FootGrid {
+    /// The width of the grid along X: its cells times the cell width.
+    pub fn span_x(&self) -> Dim {
+        match &self.counts {
+            Some((x, _)) => &self.cell_width * x,
+            None => &self.cell_width * self.columns,
+        }
+    }
+
+    /// The length of the grid along Y.
+    pub fn span_y(&self) -> Dim {
+        match &self.counts {
+            Some((_, y)) => &self.cell_length * y,
+            None => &self.cell_length * self.rows,
+        }
+    }
 }
 
 /// One foot-shaped body: a rounded rectangle at `z_top`, 2.4 mm tapered 45° inward going down,
@@ -141,6 +162,9 @@ fn pattern(plan: &mut Plan, scope: &str, name: &str, body: Value, counts: (u32, 
 /// Adds the feet of a bin `grid.columns` by `grid.rows` cells big. Returns references to the foot
 /// bodies; a reference may stand for a list of bodies (a pattern's), see [`flatten_targets`].
 pub fn foot_grid(plan: &mut Plan, grid: &FootGrid) -> Vec<Value> {
+    if let Some(counts) = &grid.counts {
+        return following_feet(plan, grid, counts);
+    }
     foot_grid_with(plan, grid, "Foot", &mut |plan, name, x, y, width, length| {
         let foot = single_foot(plan, &grid.scope, name, x, y, width, length);
         if let (true, Some(holes)) = (name == "Foot", &grid.holes) {
@@ -149,6 +173,38 @@ pub fn foot_grid(plan: &mut Plan, grid: &FootGrid) -> Vec<Value> {
         foot
     })
 }
+
+/// The feet of a bin whose size follows its parameters, as one body: the first foot, with its
+/// holes and a thin web over its whole cell, patterned with the counts as expressions and joined.
+/// Neighbouring feet touch only along an edge; their webs share a face, so the pattern joins them
+/// at any count, and the steps after it keep naming one body. The web lies where the bin body
+/// goes, so it leaves no trace once the feet join the body.
+fn following_feet(plan: &mut Plan, grid: &FootGrid, counts: &(Dim, Dim)) -> Vec<Value> {
+    let scope = &grid.scope;
+    let clearance = Dim::length(-grid.xy_clearance);
+    let (w, l) = (&grid.cell_width, &grid.cell_length);
+    let foot = single_foot(plan, scope, "Foot", &clearance, &clearance, w, l);
+    if let Some(holes) = &grid.holes {
+        super::holes::foot_holes(plan, scope, &foot, holes, w, l, grid.xy_clearance);
+    }
+    let web = format!("{scope} Foot web sketch");
+    plan.push("Foot web sketch", "sketch.create", json!({"plane": "XY", "name": web}));
+    plan.push("Foot web outline", "sketch.rectangle.two_point", json!({"p0": [clearance.length_expr(), clearance.length_expr()], "p1": [(&clearance + w).length_expr(), (&clearance + l).length_expr()]}));
+    plan.push("Foot web sketch finish", "sketch.finish", json!({}));
+    plan.push("Foot web", "solid.extrude", json!({"sketch": web, "distance": format!("{} mm", super::dim::format_number(FOOT_WEB)), "operation": "join", "targets": [foot.clone()], "name": format!("{scope} Foot web")}));
+    plan.push(
+        "Foot pattern",
+        "solid.pattern.rectangular",
+        json!({
+            "bodies": [foot.clone()], "dir1": [1, 0, 0], "count1": counts.0.number_expr(), "spacing1": w.length_expr(),
+            "dir2": [0, 1, 0], "count2": counts.1.number_expr(), "spacing2": l.length_expr(), "join": true, "name": format!("{scope} Foot pattern"),
+        }),
+    );
+    vec![foot]
+}
+
+/// How high the web that joins the feet of a following bin reaches into the bin body, in mm.
+const FOOT_WEB: f64 = 0.5;
 
 /// One body per foot of the grid, made by `make(plan, name, x, y, width, length)` for the
 /// rectangle of a whole foot and of each kind of half foot, and patterned. `base_name` starts the
@@ -244,6 +300,7 @@ mod tests {
             columns,
             rows,
             holes: None,
+            counts: None,
         }
     }
 

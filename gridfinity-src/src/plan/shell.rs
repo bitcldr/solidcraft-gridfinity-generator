@@ -141,6 +141,7 @@ pub fn shell(plan: &mut Plan, input: &ShellInput, body: &Value) {
             corner_radius: BIN_CORNER_FILLET_RADIUS,
             name: "Shell pocket",
             grow: wall,
+            counts: None,
         };
         let pockets = match input.shape {
             Some(shape) => place_at_shape_junctions(plan, scope, "Shell pocket", shape, |plan, jx, jy, open, name| open_cutter(plan, &PocketInput { name, ..pocket }, jx, jy, open)),
@@ -175,7 +176,7 @@ mod tests {
 
     #[test]
     fn the_cavity_is_inner_feet_and_inside_trimmed_less_pockets() {
-        let grid = FootGrid { scope: "gfBin1".into(), cell_width: Dim::parameter("W", 42.0), cell_length: Dim::parameter("L", 42.0), xy_clearance: 0.25, columns: 2.0, rows: 1.0, holes: None };
+        let grid = FootGrid { scope: "gfBin1".into(), cell_width: Dim::parameter("W", 42.0), cell_length: Dim::parameter("L", 42.0), xy_clearance: 0.25, columns: 2.0, rows: 1.0, holes: None, counts: None };
         let (w, l) = (Dim::parameter("W", 42.0) * 2.0 - Dim::length(0.5), Dim::parameter("L", 42.0) - Dim::length(0.5));
         let top = Dim::parameter("top", 16.0);
         let mut plan = Plan::default();

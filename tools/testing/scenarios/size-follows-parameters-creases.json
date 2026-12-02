@@ -1,0 +1,49 @@
+{
+  "description": "A creased 3x2x10 bin set to 5 bases wide gets the second crease panel a new 5x2x10 bin has, in one body",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 3,
+        "binLength": 2,
+        "binHeight": 10
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfBin1_widthU",
+        "value": 5
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 2,
+      "pointer": "/body_count",
+      "equals": 1
+    },
+    {
+      "step": 2,
+      "pointer": "/bodies/0/volume_mm3",
+      "approx": 138945.868,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 2,
+      "pointer": "/bodies/0/bbox/max/0",
+      "approx": 209.5,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 2,
+      "pointer": "/bodies/0/bbox/max/1",
+      "approx": 83.5,
+      "tolerance": 1e-06
+    }
+  ]
+}
