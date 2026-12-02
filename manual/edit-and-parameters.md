@@ -22,6 +22,8 @@ Each bin and each baseplate has its own user parameters, for example `gfBin1_bas
 
 Each dialog opens with the values of your last new part of that kind. The plugin keeps them in your SolidCraft settings for plugins, not in the design. A preview saves nothing.
 
+Label text, Compartment layout and Shape start empty every time. A part's labels and layout seldom suit the next part. Also, SolidCraft sends no value for an empty text field. A remembered text then comes back after you clear it. Edit Part still shows a part's own labels, layout and shape.
+
 ## Scripts
 
 A script cannot open a dialog. To edit a part, a script reads the stored values with `storage.get {"plugin": "gridfinity"}`. Then it runs `bin` or `baseplate` with the changed values and `"replace"` set to the part's prefix, for example `"gfBin2"`.

@@ -81,15 +81,23 @@ pub fn to_save(entry: &str, params: &Value) -> Value {
     Value::Object(kept)
 }
 
+/// Whether the field is free text that is empty by default, such as a label or a layout. Empty is
+/// how a user says "none" there. But the dialog leaves an empty text field out of the run, and
+/// the host then fills it from the hook's patch, so a remembered text could never be cleared.
+fn clears_to_empty(schema: &Value) -> bool {
+    schema["type"] == "string" && schema.get("enum").is_none() && schema.get("oneOf").is_none() && schema["default"] == ""
+}
+
 /// The hook's reply: a `default` patch for each saved value that fits its field; empty when
-/// nothing is saved.
+/// nothing is saved. Free text that is empty by default is not offered again, see
+/// `clears_to_empty`.
 pub fn hook_reply(entry: &str, saved: Option<&Value>) -> Value {
     // Most entries save nothing: they skip parsing the manifest, which a listener cannot afford.
     let Some(Value::Object(saved)) = saved else { return json!({}) };
     let fields = fields(entry);
     let patches: Map<String, Value> = saved
         .iter()
-        .filter(|(k, v)| fields.get(*k).is_some_and(|schema| fits(schema, v)))
+        .filter(|(k, v)| fields.get(*k).is_some_and(|schema| fits(schema, v) && !clears_to_empty(schema)))
         .map(|(k, v)| (k.clone(), json!({"default": v})))
         .collect();
     Value::Object(patches)
@@ -107,11 +115,21 @@ mod tests {
 
     #[test]
     fn the_saved_values_become_defaults() {
-        let saved = json!({"binWidth": 3, "labelText": "Screws"});
-        assert_eq!(hook_reply("bin", Some(&saved)), json!({"binWidth": {"default": 3}, "labelText": {"default": "Screws"}}));
+        let saved = json!({"binWidth": 3, "labelFont": "Verdana"});
+        assert_eq!(hook_reply("bin", Some(&saved)), json!({"binWidth": {"default": 3}, "labelFont": {"default": "Verdana"}}));
         assert_eq!(hook_reply("bin", None), json!({}));
         // Another entry's fields are not this entry's.
         assert_eq!(hook_reply("baseplate", Some(&saved)), json!({}));
+    }
+
+    #[test]
+    fn labels_layouts_and_shapes_are_not_offered_again() {
+        // An emptied Label text is left out of the run, so a remembered one would come back.
+        let saved = json!({"binWidth": 3, "labelText": "M3; M4", "compartmentPockets": "AAB/CDB", "shapeCells": "#./##"});
+        assert_eq!(hook_reply("bin", Some(&saved)), json!({"binWidth": {"default": 3}}));
+        assert_eq!(hook_reply("baseplate", Some(&json!({"shapeCells": "#./##", "plateWidth": 4}))), json!({"plateWidth": {"default": 4}}));
+        // A part's record still keeps them, for Edit Part.
+        assert_eq!(to_save("bin", &saved)["labelText"], "M3; M4");
     }
 
     #[test]

@@ -1,0 +1,54 @@
+{
+  "description": "An emptied Label text stays empty: the dialog leaves it out of the run, and the hook does not fill in the last bin's labels, so the drawn compartments without labels of their own get none",
+  "steps": [
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 2,
+        "binLength": 1,
+        "binHeight": 3,
+        "hasTab": true,
+        "labelText": "M3;M4"
+      }
+    },
+    {
+      "plugin": "bin",
+      "params": {
+        "binWidth": 3,
+        "binLength": 2,
+        "binHeight": 3,
+        "hasTab": true,
+        "compartmentPockets": "AAB/CDB; C,5: Washers; D: Hex"
+      }
+    },
+    {
+      "command": "storage.get",
+      "params": {
+        "plugin": "gridfinity"
+      }
+    },
+    {
+      "command": "parameters.list",
+      "params": {
+        "filter": "user"
+      }
+    }
+  ],
+  "expect": [
+    {
+      "step": 2,
+      "pointer": "/document/parts/gfBin1/params/labelText",
+      "equals": "M3;M4"
+    },
+    {
+      "step": 2,
+      "pointer": "/document/parts/gfBin2/params/labelText",
+      "equals": ""
+    },
+    {
+      "step": 2,
+      "pointer": "/document/parts/gfBin2/params/binWidth",
+      "equals": 3
+    }
+  ]
+}
