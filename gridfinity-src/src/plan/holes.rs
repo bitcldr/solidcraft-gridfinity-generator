@@ -140,7 +140,7 @@ mod tests {
 
     fn plan_for(h: &Holes) -> Plan {
         let mut plan = Plan::default();
-        foot_holes(&mut plan, "gfBin1", &json!("Foot"), h, &Dim::parameter("W", 42.0), &Dim::parameter("L", 42.0), 0.25);
+        foot_holes(&mut plan, "gf_bin_1", &json!("Foot"), h, &Dim::parameter("W", 42.0), &Dim::parameter("L", 42.0), 0.25);
         plan
     }
 

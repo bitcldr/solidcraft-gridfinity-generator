@@ -26,7 +26,7 @@
         "panel": "parts",
         "event": "select",
         "path": "/parts",
-        "row": "gfBin1",
+        "row": "gf_bin_1",
         "value": null
       }
     },
@@ -36,7 +36,7 @@
         "panel": "parts",
         "event": "press",
         "path": "",
-        "row": "gfBin1",
+        "row": "gf_bin_1",
         "value": null
       }
     },
@@ -46,7 +46,7 @@
         "panel": "parts",
         "event": "press",
         "path": "",
-        "row": "gfBin1",
+        "row": "gf_bin_1",
         "value": null
       }
     },
@@ -94,7 +94,7 @@
     },
     {
       "step": 7,
-      "pointer": "/document/parts/gfBin1",
+      "pointer": "/document/parts/gf_bin_1",
       "missing": true
     }
   ]

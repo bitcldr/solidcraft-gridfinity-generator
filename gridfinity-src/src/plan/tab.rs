@@ -219,7 +219,7 @@ mod tests {
     fn a_hollow_tab_opened_at_the_back_and_sides() {
         let mut plan = Plan::default();
         let (x, len, back, top) = (Dim::length(1.2), Dim::parameter("L", 81.1), Dim::parameter("b", 40.3), Dim::parameter("top", 23.0));
-        let tab = TabShape { scope: "gfBin1", name: "Label tab", x: &x, length: &len, back_y: &back, top: &top, top_clearance: 0.5, width: 13.0, overhang: 45.0, label_angle: 0.0 };
+        let tab = TabShape { scope: "gf_bin_1", name: "Label tab", x: &x, length: &len, back_y: &back, top: &top, top_clearance: 0.5, width: 13.0, overhang: 45.0, label_angle: 0.0 };
         let end = &x + &len;
         let body = json!("cavity");
         let cavity = TabCavity { min_x: &x, max_x: &end, back_y: &back, corner_radius: 2.55, floor_z: 1.0, body: &body };
@@ -234,7 +234,7 @@ mod tests {
     fn a_closed_hollow_inside_a_compartment_keeps_its_ends() {
         let mut plan = Plan::default();
         let (x, len, back, top) = (Dim::length(10.0), Dim::length(20.0), Dim::length(40.3), Dim::length(23.0));
-        let tab = TabShape { scope: "gfBin1", name: "Label tab", x: &x, length: &len, back_y: &back, top: &top, top_clearance: 0.5, width: 13.0, overhang: 45.0, label_angle: 0.0 };
+        let tab = TabShape { scope: "gf_bin_1", name: "Label tab", x: &x, length: &len, back_y: &back, top: &top, top_clearance: 0.5, width: 13.0, overhang: 45.0, label_angle: 0.0 };
         let (cmin, cmax) = (Dim::length(1.2), Dim::length(82.3));
         let body = json!("cavity");
         let cavity = TabCavity { min_x: &cmin, max_x: &cmax, back_y: &back, corner_radius: 2.55, floor_z: 1.0, body: &body };
@@ -249,7 +249,7 @@ mod tests {
     fn the_tab_is_a_triangle_on_the_back_wall() {
         let mut plan = Plan::default();
         let (x, len, back, top) = (Dim::length(1.2), Dim::parameter("L", 39.1), Dim::parameter("b", 40.3), Dim::parameter("top", 16.0));
-        tab_body(&mut plan, &TabShape { scope: "gfBin1", name: "Label tab", x: &x, length: &len, back_y: &back, top: &top, top_clearance: 0.5, width: 13.0, overhang: 45.0, label_angle: 0.0 });
+        tab_body(&mut plan, &TabShape { scope: "gf_bin_1", name: "Label tab", x: &x, length: &len, back_y: &back, top: &top, top_clearance: 0.5, width: 13.0, overhang: 45.0, label_angle: 0.0 });
         assert_eq!(plan.commands(), ["sketch.create", "sketch.line", "sketch.finish", "solid.extrude", "solid.fillet"]);
         assert_eq!(plan.steps[0].args["plane"], "YZ");
         assert_eq!(plan.steps[1].args["points"][0], json!(["b", "top - 0.5 mm"]));

@@ -22,7 +22,7 @@
         "plateWidth": 1,
         "plateLength": 2,
         "hasJointOrigins": true,
-        "replace": "gfPlate2"
+        "replace": "gf_plate_2"
       }
     },
     {
@@ -40,7 +40,7 @@
     {
       "step": 2,
       "pointer": "/result/prefix",
-      "equals": "gfPlate2"
+      "equals": "gf_plate_2"
     },
     {
       "step": 3,
@@ -72,7 +72,7 @@
     },
     {
       "step": 4,
-      "pointer": "/document/parts/gfPlate2/spot",
+      "pointer": "/document/parts/gf_plate_2/spot",
       "equals": [
         0,
         2
@@ -80,7 +80,7 @@
     },
     {
       "step": 4,
-      "pointer": "/document/parts/gfPlate2/params/plateLength",
+      "pointer": "/document/parts/gf_plate_2/params/plateLength",
       "equals": 2
     }
   ]

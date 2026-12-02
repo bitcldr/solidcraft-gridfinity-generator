@@ -1489,11 +1489,11 @@ mod tests {
         let grid = |plan: &Plan| plan.steps.iter().find(|s| s.name == "Socket cell grid").map(|s| s.args.clone());
         let plan = plan_for(json!({"plateWidth": 3, "plateLength": 2, "hasPadding": true, "paddingRight": 4}));
         let args = grid(&plan).unwrap();
-        assert_eq!((args["count1"].clone(), args["count2"].clone(), args["join"].clone()), (json!("gfPlate1_widthU"), json!("gfPlate1_lengthU"), json!(true)));
+        assert_eq!((args["count1"].clone(), args["count2"].clone(), args["join"].clone()), (json!("gf_plate_1_width_u"), json!("gf_plate_1_length_u"), json!(true)));
         assert!(!plan.steps.iter().any(|s| s.name == "Socket cells join"));
-        assert_eq!(step(&plan, "Padding right outline").args["p0"][0], "(gfPlate1_baseWidth * gfPlate1_widthU) - 0.25 mm");
+        assert_eq!(step(&plan, "Padding right outline").args["p0"][0], "(gf_plate_1_base_width * gf_plate_1_width_u) - 0.25 mm");
         // A 1x1 plate follows too, with a pattern of one.
-        assert_eq!(grid(&plan_for(json!({"plateWidth": 1, "plateLength": 1}))).unwrap()["count1"], "gfPlate1_widthU");
+        assert_eq!(grid(&plan_for(json!({"plateWidth": 1, "plateLength": 1}))).unwrap()["count1"], "gf_plate_1_width_u");
         // Laid out for one size: fixed counts and a join, as before.
         for extra in [json!({"hasCustomShape": true, "shapeCells": "#./##"}), json!({"plateType": "Skeletonized", "hasConnectionHoles": true}), json!({"hasJointOrigins": true})] {
             let mut params = json!({"plateWidth": 2, "plateLength": 2});
@@ -1505,10 +1505,10 @@ mod tests {
 
     #[test]
     fn a_plate_takes_the_next_plate_prefix() {
-        let bin = plan_baseplate(&BaseplateInput::default(), &["gfPlate1_baseWidth".to_string(), "gfBin2_baseWidth".to_string()]);
-        assert_eq!(bin.prefix, "gfPlate2");
+        let bin = plan_baseplate(&BaseplateInput::default(), &["gf_plate_1_base_width".to_string(), "gf_bin_2_base_width".to_string()]);
+        assert_eq!(bin.prefix, "gf_plate_2");
         assert_eq!(bin.plan.commands()[..5], ["parameters.add", "parameters.add", "parameters.add", "parameters.add", "component.create"]);
-        assert_eq!(bin.plan.steps[2].args["name"], "gfPlate2_widthU");
+        assert_eq!(bin.plan.steps[2].args["name"], "gf_plate_2_width_u");
     }
 
     #[test]
@@ -1519,7 +1519,7 @@ mod tests {
         assert_eq!(cell.args["distance"], "4.5 mm");
         assert_eq!(step(&plan, "Socket cell sketch").args["offset"], "-0.5 mm");
         let grid = step(&plan, "Socket cell grid");
-        assert_eq!((grid.args["count1"].clone(), grid.args["count2"].clone()), (json!("gfPlate1_widthU"), json!("gfPlate1_lengthU")));
+        assert_eq!((grid.args["count1"].clone(), grid.args["count2"].clone()), (json!("gf_plate_1_width_u"), json!("gf_plate_1_length_u")));
     }
 
     #[test]
@@ -1528,7 +1528,7 @@ mod tests {
         assert_eq!(step(&plan, "Socket cell").args["distance"], "10.9 mm");
         let holes = step(&plan, "Plate holes pattern");
         assert_eq!(holes.args["bodies"].as_array().unwrap().len(), 4);
-        assert_eq!(holes.args["spacing1"], "gfPlate1_baseWidth - 16 mm");
+        assert_eq!(holes.args["spacing1"], "gf_plate_1_base_width - 16 mm");
         assert_eq!(step(&plan, "Plate screw head").args["distance"], "1.9 mm");
         assert_eq!(step(&plan, "Plate screw head chamfer").args["distance"], "1.4 mm");
         assert!(plan.steps.iter().position(|s| s.name == "Socket bottom cutouts join") < plan.steps.iter().position(|s| s.name == "Socket cell cut"));
@@ -1538,7 +1538,7 @@ mod tests {
     fn the_outline_stops_the_edge_clearance_short_of_the_cells() {
         let plan = plan_for(json!({"plateWidth": 2, "plateLength": 2}));
         let outline = step(&plan, "Plate outline trim outline");
-        assert_eq!(outline.args["p1"], json!(["((gfPlate1_baseWidth * gfPlate1_widthU) - 0.25 mm) - 0.05 mm", "((gfPlate1_baseLength * gfPlate1_lengthU) - 0.25 mm) - 0.05 mm"]));
+        assert_eq!(outline.args["p1"], json!(["((gf_plate_1_base_width * gf_plate_1_width_u) - 0.25 mm) - 0.05 mm", "((gf_plate_1_base_length * gf_plate_1_length_u) - 0.25 mm) - 0.05 mm"]));
         assert_eq!(outline.args["radius"], "3.75 mm");
     }
 
@@ -1559,14 +1559,14 @@ mod tests {
     fn padding_adds_a_strip_and_a_parameter_per_padded_side_only() {
         let plan = plan_for(json!({"plateLength": 2, "hasPadding": true, "paddingLeft": 5, "paddingBottom": 3}));
         let added: Vec<&str> = plan.steps.iter().filter(|s| s.command == "parameters.add").map(|s| s.args["name"].as_str().unwrap()).collect();
-        assert_eq!(added, ["gfPlate1_baseWidth", "gfPlate1_baseLength", "gfPlate1_widthU", "gfPlate1_lengthU", "gfPlate1_paddingLeft", "gfPlate1_paddingBottom"]);
+        assert_eq!(added, ["gf_plate_1_base_width", "gf_plate_1_base_length", "gf_plate_1_width_u", "gf_plate_1_length_u", "gf_plate_1_padding_left", "gf_plate_1_padding_bottom"]);
         let n = names(&plan);
         assert!(n.contains(&"Padding left") && n.contains(&"Padding bottom"));
         assert!(!n.contains(&"Padding right") && !n.contains(&"Padding top"));
         // The left strip runs the plate's full length, the bottom one between the cells' sides.
-        assert_eq!(step(&plan, "Padding left outline").args["p0"], json!(["-0.2 mm - gfPlate1_paddingLeft", "-0.2 mm - gfPlate1_paddingBottom"]));
-        assert_eq!(step(&plan, "Padding bottom outline").args["p1"], json!(["(gfPlate1_baseWidth * gfPlate1_widthU) - 0.25 mm", "-0.25 mm + 0 * gfPlate1_baseWidth"]));
-        assert_eq!(step(&plan, "Plate outline trim outline").args["p0"], json!(["-0.2 mm - gfPlate1_paddingLeft", "-0.2 mm - gfPlate1_paddingBottom"]));
+        assert_eq!(step(&plan, "Padding left outline").args["p0"], json!(["-0.2 mm - gf_plate_1_padding_left", "-0.2 mm - gf_plate_1_padding_bottom"]));
+        assert_eq!(step(&plan, "Padding bottom outline").args["p1"], json!(["(gf_plate_1_base_width * gf_plate_1_width_u) - 0.25 mm", "-0.25 mm + 0 * gf_plate_1_base_width"]));
+        assert_eq!(step(&plan, "Plate outline trim outline").args["p0"], json!(["-0.2 mm - gf_plate_1_padding_left", "-0.2 mm - gf_plate_1_padding_bottom"]));
     }
 
     #[test]
@@ -1590,11 +1590,11 @@ mod tests {
         // Holes along Y start at the far cutout's straight edge and run outwards.
         let right = step(&plan, "Connection hole right sketch");
         assert_eq!(right.args["plane"], "YZ");
-        assert_eq!(right.args["offset"], "(gfPlate1_baseWidth * 3) - 3.2 mm");
-        assert_eq!(step(&plan, "Connection hole right circle").args["center"], json!(["(gfPlate1_baseLength / 2) - 0.25 mm", "-8.2 mm + 0 * gfPlate1_baseWidth"]));
+        assert_eq!(right.args["offset"], "(gf_plate_1_base_width * 3) - 3.2 mm");
+        assert_eq!(step(&plan, "Connection hole right circle").args["center"], json!(["(gf_plate_1_base_length / 2) - 0.25 mm", "-8.2 mm + 0 * gf_plate_1_base_width"]));
         assert_eq!(step(&plan, "Connection hole right").args.get("direction"), None);
         // On the XZ plane the sketch y is world -Z.
-        assert_eq!(step(&plan, "Connection hole bottom circle").args["center"][1], "8.2 mm + 0 * gfPlate1_baseWidth");
+        assert_eq!(step(&plan, "Connection hole bottom circle").args["center"][1], "8.2 mm + 0 * gf_plate_1_base_width");
         assert_eq!(step(&plan, "Connection hole bottom").args["direction"], "negative");
     }
 
@@ -1609,7 +1609,7 @@ mod tests {
     #[test]
     fn the_skeleton_cutout_reaches_the_cell_centre_around_a_pad_past_the_larger_hole() {
         let plan = plan_for(json!({"plateType": "Skeletonized", "magnetSocketSize": 6.5, "screwHeadSize": 8}));
-        assert_eq!(step(&plan, "Skeleton cutout outline").args["p1"], json!(["(gfPlate1_baseWidth / 2) - 0.25 mm", "(gfPlate1_baseLength / 2) - 0.25 mm"]));
+        assert_eq!(step(&plan, "Skeleton cutout outline").args["p1"], json!(["(gf_plate_1_base_width / 2) - 0.25 mm", "(gf_plate_1_base_length / 2) - 0.25 mm"]));
         assert_eq!(step(&plan, "Skeleton pad disc circle").args["radius"], "5 mm");
         assert_eq!(step(&plan, "Skeleton cutout").args["distance"], "6.4 mm");
         let order = |name: &str| plan.steps.iter().position(|s| s.name == name).unwrap();
@@ -1703,7 +1703,7 @@ mod tests {
         assert!(n.contains(&"Connection hole seam X4") && n.contains(&"Connection hole seam Y2"), "{n:?}");
         // The half cells at the front and the padding on the right have none.
         assert!(!n.contains(&"Connection hole bottom") && !n.contains(&"Connection hole right"));
-        assert_eq!(step(&plan, "Connection hole seam X4 sketch").args["offset"], "(gfPlate1_baseWidth * 4) + 2.7 mm");
+        assert_eq!(step(&plan, "Connection hole seam X4 sketch").args["offset"], "(gf_plate_1_base_width * 4) + 2.7 mm");
     }
 
     #[test]
@@ -1725,7 +1725,7 @@ mod tests {
         };
         assert!(place(json!({"plateLength": 2}), vec![]).is_none());
         let step = place(json!({"plateLength": 2}), vec![[-0.2, -0.2, 83.7, 83.7]]).unwrap();
-        assert_eq!(step.args["translate"], json!(["gfPlate1_baseWidth * 3", "gfPlate1_baseLength * 0", "0 mm"]));
+        assert_eq!(step.args["translate"], json!(["gf_plate_1_base_width * 3", "gf_plate_1_base_length * 0", "0 mm"]));
         assert_eq!(step.args["bodies"], json!([reply_ref("body rename", "/name")]));
         // A fill moves all its pieces.
         let step = place(fill(json!({})), vec![[-0.2, -0.2, 83.7, 83.7]]).unwrap();
@@ -1739,7 +1739,7 @@ mod tests {
         let plate = plan_baseplate(&input(Some((0, 5))), &[]);
         assert_eq!(plate.spot, Some((0, 5)));
         let step = plate.plan.steps.iter().find(|s| s.name == "placement").unwrap();
-        assert_eq!(step.args["translate"], json!(["gfPlate1_baseWidth * 0", "gfPlate1_baseLength * 5", "0 mm"]));
+        assert_eq!(step.args["translate"], json!(["gf_plate_1_base_width * 0", "gf_plate_1_base_length * 5", "0 mm"]));
     }
 
     #[test]

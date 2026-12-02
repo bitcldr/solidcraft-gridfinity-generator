@@ -85,13 +85,13 @@ mod tests {
     fn each_origin_stands_on_its_own_point_at_the_base_bottom() {
         let (w, l) = (Dim::parameter("W", 42.0), Dim::parameter("L", 42.0));
         let mut plan = Plan::default();
-        joint_origins(&mut plan, "gfBin1", "Foot joint origin", &centers(&[(0.0, 1.0), (1.0, 1.0)], &[(0.0, 1.0)], &w, &l, 0.25, None));
+        joint_origins(&mut plan, "gf_bin_1", "Foot joint origin", &centers(&[(0.0, 1.0), (1.0, 1.0)], &[(0.0, 1.0)], &w, &l, 0.25, None));
         assert_eq!(plan.steps[0].args["offset"], "-5 mm");
         let origin = plan.steps.iter().find(|s| s.name == "Foot joint origin 2-1").unwrap();
         assert_eq!(origin.args["point"], "j1.end");
         assert_eq!(plan.steps.iter().find(|s| s.name == "Foot joint origin 1-1").unwrap().args["point"], "j1.start");
         // Every point in one call, then one origin each.
         assert_eq!(plan.steps.len(), 3 + 2);
-        assert_eq!(origin.args["name"], "gfBin1 Foot joint origin 2-1");
+        assert_eq!(origin.args["name"], "gf_bin_1 Foot joint origin 2-1");
     }
 }

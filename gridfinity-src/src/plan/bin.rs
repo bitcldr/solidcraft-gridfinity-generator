@@ -227,9 +227,9 @@ fn compartment_cavities(
     (cuts, spots, hollows)
 }
 
-/// Each compartment's label text parameter: "label", or "label1", "label2"... with several.
+/// Each compartment's label text parameter: "label", or "label_1", "label_2"... with several.
 fn label_parameter_name(index: usize, single: bool) -> String {
-    if single { "label".into() } else { format!("label{}", index + 1) }
+    if single { "label".into() } else { format!("label_{}", index + 1) }
 }
 
 /// The label text parameters of a hollow bin with a tab: names and texts. None for a blank text.
@@ -665,7 +665,7 @@ mod tests {
     #[test]
     fn a_bin_starts_with_its_parameters_and_component() {
         let bin = plan_bin(&BinInput::default(), &[]);
-        assert_eq!(bin.prefix, "gfBin1");
+        assert_eq!(bin.prefix, "gf_bin_1");
         assert_eq!(bin.plan.commands()[..7], ["parameters.add", "parameters.add", "parameters.add", "parameters.add", "parameters.add", "parameters.add", "component.create"]);
     }
 
@@ -727,10 +727,10 @@ mod tests {
 
     #[test]
     fn a_second_bin_takes_the_next_prefix() {
-        let bin = plan_bin(&BinInput::default(), &["gfBin1_baseWidth".to_string()]);
-        assert_eq!(bin.prefix, "gfBin2");
-        assert_eq!(bin.plan.steps[2].args["name"], "gfBin2_widthU");
-        assert_eq!(bin.plan.steps[4].args["name"], "gfBin2_heightU");
+        let bin = plan_bin(&BinInput::default(), &["gf_bin_1_base_width".to_string()]);
+        assert_eq!(bin.prefix, "gf_bin_2");
+        assert_eq!(bin.plan.steps[2].args["name"], "gf_bin_2_width_u");
+        assert_eq!(bin.plan.steps[4].args["name"], "gf_bin_2_height_u");
     }
 
     #[test]
@@ -739,7 +739,7 @@ mod tests {
         let bin = plan_bin(&input, &[]);
         assert_eq!(bin.plan.commands().iter().filter(|c| **c == "parameters.add").count(), 4);
         let trim = bin.plan.steps.iter().find(|s| s.name == "Outer clearance trim outline").unwrap();
-        assert_eq!(trim.args["p1"], json!(["(gfBin1_baseWidth * 2) - 0.5 mm", "(gfBin1_baseLength * 1) - 0.5 mm"]));
+        assert_eq!(trim.args["p1"], json!(["(gf_bin_1_base_width * 2) - 0.5 mm", "(gf_bin_1_base_length * 1) - 0.5 mm"]));
         assert_eq!(trim.args["radius"], "3.75 mm");
         assert_eq!(bin.plan.commands()[bin.plan.steps.len() - 2..], ["component.activate", "view.fit"]);
         assert_eq!(bin.plan.steps[4].args["parent"], 0);
@@ -769,11 +769,11 @@ mod tests {
         let step = |name: &str| plan.steps.iter().find(|s| s.name == name).unwrap_or_else(|| panic!("no step {name}")).clone();
         // The feet: one pattern of the first foot, joined, counted by the parameters.
         let feet = step("Foot pattern");
-        assert_eq!((feet.args["count1"].clone(), feet.args["count2"].clone(), feet.args["join"].clone()), (json!("gfBin1_widthU"), json!("gfBin1_lengthU"), json!(true)));
-        assert_eq!(step("Outer clearance trim outline").args["p1"], json!(["(gfBin1_baseWidth * gfBin1_widthU) - 0.5 mm", "(gfBin1_baseLength * gfBin1_lengthU) - 0.5 mm"]));
+        assert_eq!((feet.args["count1"].clone(), feet.args["count2"].clone(), feet.args["join"].clone()), (json!("gf_bin_1_width_u"), json!("gf_bin_1_length_u"), json!(true)));
+        assert_eq!(step("Outer clearance trim outline").args["p1"], json!(["(gf_bin_1_base_width * gf_bin_1_width_u) - 0.5 mm", "(gf_bin_1_base_length * gf_bin_1_length_u) - 0.5 mm"]));
         // The pockets: a row per wall, the far wall a copy.
-        assert_eq!(step("Wall junction pocket front row").args["count1"], "gfBin1_widthU - 1");
-        assert_eq!(step("Wall junction pocket left opposite").args["translate"][0], "gfBin1_baseWidth * gfBin1_widthU");
+        assert_eq!(step("Wall junction pocket front row").args["count1"], "gf_bin_1_width_u - 1");
+        assert_eq!(step("Wall junction pocket left opposite").args["translate"][0], "gf_bin_1_base_width * gf_bin_1_width_u");
         // The creases: as many panels as the wall needs at its new length.
         let folds: Vec<_> = plan.steps.iter().filter(|s| s.name.starts_with("Wall crease") && s.name.ends_with("pattern")).collect();
         assert!(!folds.is_empty());
@@ -788,7 +788,7 @@ mod tests {
             let Ok(input) = input else { continue };
             assert!(!input.follows_size(), "{extra} follows");
             let plan = plan_bin(&input, &[]).plan;
-            assert!(plan.steps.iter().all(|s| s.args["count1"] != "gfBin1_widthU"), "{extra} patterns by the parameter");
+            assert!(plan.steps.iter().all(|s| s.args["count1"] != "gf_bin_1_width_u"), "{extra} patterns by the parameter");
         }
     }
 
@@ -804,11 +804,11 @@ mod tests {
         assert!(place(vec![], json!({})).is_none());
         // A second one goes beside the first, the renamed bin moved as a whole.
         let step = place(vec![[0.0, 0.0, 83.5, 125.5]], json!({})).unwrap();
-        assert_eq!(step.args["translate"], json!(["gfBin1_baseWidth * 2", "gfBin1_baseLength * 0", "0 mm"]));
+        assert_eq!(step.args["translate"], json!(["gf_bin_1_base_width * 2", "gf_bin_1_base_length * 0", "0 mm"]));
         assert_eq!(step.args["bodies"], json!([reply_ref("body rename", "/name")]));
         // Centred on the origin, wherever the other bins are, and kept there as its size changes.
         let step = place(vec![[0.0, 0.0, 83.5, 125.5]], json!({"placement": "Center on origin"})).unwrap();
-        assert_eq!(step.args["translate"], json!(["((gfBin1_baseWidth * gfBin1_widthU) - 0.5 mm) * -0.5", "((gfBin1_baseLength * gfBin1_lengthU) - 0.5 mm) * -0.5", "0 mm"]));
+        assert_eq!(step.args["translate"], json!(["((gf_bin_1_base_width * gf_bin_1_width_u) - 0.5 mm) * -0.5", "((gf_bin_1_base_length * gf_bin_1_length_u) - 0.5 mm) * -0.5", "0 mm"]));
         // Feet alone move as they are.
         let step = place(vec![[0.0, 0.0, 83.5, 125.5]], json!({"generateBody": false})).unwrap();
         assert_eq!(step.args["bodies"][0], reply_ref("Foot top section", "/created_bodies/0"));
@@ -836,7 +836,7 @@ mod tests {
         let bin = plan_bin(&input, &[]);
         assert_eq!(bin.spot, Some((0, 1)));
         let beside = bin.plan.steps.iter().find(|s| s.name == "lid beside").unwrap();
-        assert_eq!(beside.args["translate"][0], "gfBin1_baseWidth * 2");
+        assert_eq!(beside.args["translate"][0], "gf_bin_1_base_width * 2");
         let placement = bin.plan.steps.iter().find(|s| s.name == "placement").unwrap();
         assert_eq!(placement.args["bodies"], json!([reply_ref("body rename", "/name"), reply_ref("lid rename", "/name")]));
         let rename = bin.plan.steps.iter().find(|s| s.name == "lid rename").unwrap();
@@ -863,7 +863,7 @@ mod tests {
         let step = |name: &str| bin.plan.steps.iter().find(|s| s.name == name).unwrap_or_else(|| panic!("no {name}"));
         // The feet move in by the left overhang, the body is that much wider and 7.5 mm longer.
         assert_eq!(step("feet under overhang").args["translate"], json!(["10 mm", "0 mm", "0 mm"]));
-        assert_eq!(step("body outline").args["p1"], json!(["((gfBin1_baseWidth * 2) - 0.5 mm) + 10 mm", "((gfBin1_baseLength * 1) - 0.5 mm) + 7.5 mm"]));
+        assert_eq!(step("body outline").args["p1"], json!(["((gf_bin_1_base_width * 2) - 0.5 mm) + 10 mm", "((gf_bin_1_base_length * 1) - 0.5 mm) + 7.5 mm"]));
         // The first bin stays on its spot: the move only takes the overhang back off the origin.
         assert_eq!(step("placement").args["translate"], json!(["-10 mm", "0 mm", "0 mm"]));
         assert!(bin.plan.steps.iter().all(|s| !s.name.starts_with("Wall junction pocket")));
@@ -945,7 +945,7 @@ mod tests {
         let input = BinInput::parse(&json!({"binWidth": 1, "binLength": 1, "isHalfGrid": true, "generateBody": false})).unwrap();
         let bin = plan_bin(&input, &[]);
         let pattern = bin.plan.steps.iter().find(|s| s.name == "Foot pattern").unwrap();
-        assert_eq!(pattern.args["spacing1"], "gfBin1_baseWidth / 2");
+        assert_eq!(pattern.args["spacing1"], "gf_bin_1_base_width / 2");
         assert_eq!(pattern.args["count1"], 2);
     }
 }

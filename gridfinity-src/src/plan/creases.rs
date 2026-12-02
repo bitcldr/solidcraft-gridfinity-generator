@@ -298,14 +298,14 @@ mod tests {
     #[test]
     fn panels_start_above_the_floor_fillet() {
         let (w, l, top) = (Dim::length(42.0), Dim::length(42.0), Dim::length(70.0));
-        let input = FoldInput { scope: "gfBin1", unit_width: &w, unit_length: &l, xy_clearance: 0.25, wall_thickness: 1.2, depth: 2.0, top: &top, counts: None };
+        let input = FoldInput { scope: "gf_bin_1", unit_width: &w, unit_length: &l, xy_clearance: 0.25, wall_thickness: 1.2, depth: 2.0, top: &top, counts: None };
         assert!((input.bottom() - 3.55).abs() < 1e-9);
     }
 
     #[test]
     fn a_fold_is_a_panel_intersected_with_the_profile_and_patterned_along_the_wall() {
         let (w, l, top) = (Dim::parameter("W", 42.0), Dim::parameter("L", 42.0), Dim::parameter("T", 68.8));
-        let input = FoldInput { scope: "gfBin1", unit_width: &w, unit_length: &l, xy_clearance: 0.25, wall_thickness: 1.2, depth: 2.0, top: &top, counts: None };
+        let input = FoldInput { scope: "gf_bin_1", unit_width: &w, unit_length: &l, xy_clearance: 0.25, wall_thickness: 1.2, depth: 2.0, top: &top, counts: None };
         let mut plan = Plan::default();
         let side = WallSide { axis: 'y', line: 1, inward: -1, start: 0, end: 4 };
         let folds = side_folds(&mut plan, &input, &side, 2, 0.25, "Wall crease 1");

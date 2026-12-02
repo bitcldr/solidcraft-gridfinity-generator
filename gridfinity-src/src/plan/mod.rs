@@ -207,9 +207,9 @@ mod tests {
     #[test]
     fn a_folder_takes_every_feature_from_the_first_to_the_last() {
         let mut plan = Plan::default();
-        plan.push("parameter", "parameters.add", json!({"name": "gfBin1_baseWidth"}));
-        plan.push("s", "sketch.create", json!({"name": "gfBin1 Foot sketch"}));
-        plan.push("e", "solid.extrude", json!({"name": "gfBin1 Foot top section"}));
+        plan.push("parameter", "parameters.add", json!({"name": "gf_bin_1_base_width"}));
+        plan.push("s", "sketch.create", json!({"name": "gf_bin_1 Foot sketch"}));
+        plan.push("e", "solid.extrude", json!({"name": "gf_bin_1 Foot top section"}));
         plan.push("r", "body.rename", json!({"name": "Gridfinity bin"}));
         plan.group_features("Bin 1x1x3");
         let folder = plan.steps.last().unwrap();

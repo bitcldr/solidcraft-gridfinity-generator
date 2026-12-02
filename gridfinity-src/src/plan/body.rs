@@ -225,7 +225,7 @@ mod tests {
         let mut plan = Plan::default();
         let (x, w) = (Dim::length(1.2), Dim::parameter("w", 39.1));
         let top = Dim::parameter("top", 16.0);
-        cavity(&mut plan, &CavityInput { scope: "gfBin1", name: "Compartment cavity", x: &x, y: &x, width: &w, length: &w, top: &top, radius: 2.55, depth: None, bottom_fillet: true, scoop: None });
+        cavity(&mut plan, &CavityInput { scope: "gf_bin_1", name: "Compartment cavity", x: &x, y: &x, width: &w, length: &w, top: &top, radius: 2.55, depth: None, bottom_fillet: true, scoop: None });
         assert_eq!(plan.commands(), ["sketch.create", "sketch.rectangle.rounded", "sketch.finish", "solid.extrude", "solid.fillet"]);
         assert_eq!(plan.steps[3].args["distance"], "top - 1 mm");
         assert_eq!(plan.steps[4].args["edges"], json!([[20.75, 40.3, 1.0]]));
@@ -236,7 +236,7 @@ mod tests {
         let mut plan = Plan::default();
         let (x, w) = (Dim::length(1.2), Dim::parameter("w", 39.1));
         let top = Dim::parameter("top", 2.0);
-        cavity(&mut plan, &CavityInput { scope: "gfBin1", name: "Compartment cavity", x: &x, y: &x, width: &w, length: &w, top: &top, radius: 2.55, depth: None, bottom_fillet: true, scoop: None });
+        cavity(&mut plan, &CavityInput { scope: "gf_bin_1", name: "Compartment cavity", x: &x, y: &x, width: &w, length: &w, top: &top, radius: 2.55, depth: None, bottom_fillet: true, scoop: None });
         assert_eq!(plan.steps[3].args["distance2"], "2.05 mm");
         let trim = plan.steps.last().unwrap();
         assert_eq!(trim.args["operation"], "cut");
@@ -248,7 +248,7 @@ mod tests {
         let mut plan = Plan::default();
         let (x, w) = (Dim::length(1.2), Dim::parameter("w", 39.1));
         let top = Dim::parameter("top", 16.0);
-        cavity(&mut plan, &CavityInput { scope: "gfBin1", name: "Compartment cavity", x: &x, y: &x, width: &w, length: &w, top: &top, radius: 2.55, depth: None, bottom_fillet: true, scoop: Some(25.0) });
+        cavity(&mut plan, &CavityInput { scope: "gf_bin_1", name: "Compartment cavity", x: &x, y: &x, width: &w, length: &w, top: &top, radius: 2.55, depth: None, bottom_fillet: true, scoop: Some(25.0) });
         let names: Vec<&str> = plan.steps.iter().filter(|s| s.command == "solid.fillet").map(|s| s.name.as_str()).collect();
         assert_eq!(names, ["Compartment cavity scoop", "Compartment cavity corner fillets", "Compartment cavity bottom fillet"]);
         let scoop = plan.steps.iter().find(|s| s.name == "Compartment cavity scoop").unwrap();
@@ -263,7 +263,7 @@ mod tests {
         let mut plan = Plan::default();
         let (u, hu) = (Dim::parameter("u", 2.0), Dim::parameter("hu", 7.0));
         let body = body_block(&mut plan, &BodyInput {
-            scope: "gfBin1",
+            scope: "gf_bin_1",
             name: "Gridfinity bin 1x1x2".into(),
             width: Dim::parameter("W", 42.0) - Dim::length(0.5),
             length: Dim::parameter("L", 42.0) - Dim::length(0.5),

@@ -39,7 +39,7 @@
     {
       "step": 1,
       "pointer": "/parameters/6/name",
-      "equals": "gfBin1_label1"
+      "equals": "gf_bin_1_label_1"
     },
     {
       "step": 1,
@@ -49,7 +49,7 @@
     {
       "step": 1,
       "pointer": "/parameters/7/name",
-      "equals": "gfBin1_label2"
+      "equals": "gf_bin_1_label_2"
     },
     {
       "step": 1,
@@ -59,7 +59,7 @@
     {
       "step": 1,
       "pointer": "/parameters/11/name",
-      "equals": "gfBin1_label6"
+      "equals": "gf_bin_1_label_6"
     },
     {
       "step": 1,

@@ -25,7 +25,7 @@
         "binLength": 2,
         "binHeight": 3,
         "labelText": "New",
-        "replace": "gfBin2"
+        "replace": "gf_bin_2"
       }
     },
     {
@@ -49,12 +49,12 @@
     {
       "step": 1,
       "pointer": "/result/prefix",
-      "equals": "gfBin2"
+      "equals": "gf_bin_2"
     },
     {
       "step": 2,
       "pointer": "/result/prefix",
-      "equals": "gfBin2"
+      "equals": "gf_bin_2"
     },
     {
       "step": 3,
@@ -80,12 +80,12 @@
     },
     {
       "step": 5,
-      "pointer": "/document/parts/gfBin2/params/binWidth",
+      "pointer": "/document/parts/gf_bin_2/params/binWidth",
       "equals": 2
     },
     {
       "step": 5,
-      "pointer": "/document/parts/gfBin2/spot",
+      "pointer": "/document/parts/gf_bin_2/spot",
       "equals": [
         1,
         0
@@ -93,7 +93,7 @@
     },
     {
       "step": 5,
-      "pointer": "/document/parts/gfBin1/spot",
+      "pointer": "/document/parts/gf_bin_1/spot",
       "equals": [
         0,
         0

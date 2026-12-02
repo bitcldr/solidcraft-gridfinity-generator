@@ -17,14 +17,14 @@
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfPlate1_paddingLeft",
+        "name": "gf_plate_1_padding_left",
         "expression": "8 mm"
       }
     },
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfPlate1_baseWidth",
+        "name": "gf_plate_1_base_width",
         "expression": "45 mm"
       }
     },

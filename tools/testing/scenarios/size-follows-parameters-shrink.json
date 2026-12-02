@@ -13,14 +13,14 @@
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfBin1_widthU",
+        "name": "gf_bin_1_width_u",
         "value": 2
       }
     },
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfBin1_lengthU",
+        "name": "gf_bin_1_length_u",
         "value": 2
       }
     },

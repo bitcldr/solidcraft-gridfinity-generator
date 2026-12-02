@@ -15,6 +15,7 @@ Usage: python3 tools/testing/snapshot_cases.py [--fusion DIR] CASE...   (or --al
 
 import argparse
 import json
+import re
 import math
 import pathlib
 import sys
@@ -188,6 +189,17 @@ def plugin_settings(settings, generator="bin"):
     return params
 
 
+def plugin_parameter(name):
+    """The plugin's name of a Fusion user parameter: gfBin1_baseWidth is gf_bin_1_base_width."""
+    match = re.fullmatch(r"gf(Bin|Plate)(\d+)_(\w+)", name)
+    if not match:
+        raise CaseError(f"unknown parameter {name}")
+    kind, number, rest = match.groups()
+    rest = re.sub(r"(?<=[a-z0-9])([A-Z])", r"_\1", rest).lower()
+    rest = re.sub(r"(?<=[a-z])(\d+)$", r"_\1", rest)
+    return f"gf_{kind.lower()}_{number}_{rest}"
+
+
 def fold_parameters(settings, parameters):
     """The settings with each changed user parameter put in the setting it stands for."""
     params = dict(settings)
@@ -263,7 +275,7 @@ def make_scenario(name, fusion):
     steps = [{"plugin": source["generator"], "params": plugin_settings(source["settings"], source["generator"])}]
     for parameter, value in parameters.items():
         unit = "" if parameter.endswith("_heightU") else " mm"
-        steps.append({"command": "parameters.change", "params": {"name": parameter, "expression": f"{value:g}{unit}"}})
+        steps.append({"command": "parameters.change", "params": {"name": plugin_parameter(parameter), "expression": f"{value:g}{unit}"}})
     steps.append({"command": "inspect.measure", "params": {}})
     measure = len(steps) - 1
     expect = [{"step": measure, "pointer": "/body_count", "equals": len(fingerprint["bodies"])}]

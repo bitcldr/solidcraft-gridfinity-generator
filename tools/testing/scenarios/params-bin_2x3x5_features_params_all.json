@@ -15,21 +15,21 @@
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfBin1_baseWidth",
+        "name": "gf_bin_1_base_width",
         "expression": "45 mm"
       }
     },
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfBin1_baseLength",
+        "name": "gf_bin_1_base_length",
         "expression": "38 mm"
       }
     },
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfBin1_heightUnit",
+        "name": "gf_bin_1_height_unit",
         "expression": "6 mm"
       }
     },

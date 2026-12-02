@@ -37,17 +37,17 @@
   "expect": [
     {
       "step": 2,
-      "pointer": "/document/parts/gfBin1/params/labelText",
+      "pointer": "/document/parts/gf_bin_1/params/labelText",
       "equals": "M3;M4"
     },
     {
       "step": 2,
-      "pointer": "/document/parts/gfBin2/params/labelText",
+      "pointer": "/document/parts/gf_bin_2/params/labelText",
       "equals": ""
     },
     {
       "step": 2,
-      "pointer": "/document/parts/gfBin2/params/binWidth",
+      "pointer": "/document/parts/gf_bin_2/params/binWidth",
       "equals": 3
     }
   ]

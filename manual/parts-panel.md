@@ -66,4 +66,4 @@ Each button of the panel runs an entry of the plugin, which a script can run too
 | `cells-remove` | Leaves out the cell under the pick in `value` |
 | `cells-restore` | Puts back all cells of the plate under the pick in `value` |
 
-`row` is the part's parameter prefix, for example `gfBin1`. Each entry replies with a `message`, the text that the panel shows.
+`row` is the part's parameter prefix, for example `gf_bin_1`. Each entry replies with a `message`, the text that the panel shows.

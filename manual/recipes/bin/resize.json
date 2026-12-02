@@ -1,5 +1,5 @@
 {
-  "description": "A 2x2 bin with two labelled compartments resized in the Parameters table: gfBin1_widthU to 3 and 4, then gfBin1_lengthU to 3, with no plugin run",
+  "description": "A 2x2 bin with two labelled compartments resized in the Parameters table: gf_bin_1_width_u to 3 and 4, then gf_bin_1_length_u to 3, with no plugin run",
   "kind": "variants",
   "size": [
     640,
@@ -9,7 +9,7 @@
   "zoom": 1.0,
   "variants": [
     {
-      "caption": "gfBin1_widthU = 2",
+      "caption": "gf_bin_1_width_u = 2",
       "steps": [
         {
           "plugin": "bin",
@@ -26,7 +26,7 @@
       ]
     },
     {
-      "caption": "gfBin1_widthU = 3",
+      "caption": "gf_bin_1_width_u = 3",
       "steps": [
         {
           "plugin": "bin",
@@ -43,14 +43,14 @@
         {
           "command": "parameters.change",
           "params": {
-            "name": "gfBin1_widthU",
+            "name": "gf_bin_1_width_u",
             "value": 3
           }
         }
       ]
     },
     {
-      "caption": "gfBin1_widthU = 4",
+      "caption": "gf_bin_1_width_u = 4",
       "steps": [
         {
           "plugin": "bin",
@@ -67,14 +67,14 @@
         {
           "command": "parameters.change",
           "params": {
-            "name": "gfBin1_widthU",
+            "name": "gf_bin_1_width_u",
             "value": 4
           }
         }
       ]
     },
     {
-      "caption": "gfBin1_lengthU = 3",
+      "caption": "gf_bin_1_length_u = 3",
       "steps": [
         {
           "plugin": "bin",
@@ -91,14 +91,14 @@
         {
           "command": "parameters.change",
           "params": {
-            "name": "gfBin1_widthU",
+            "name": "gf_bin_1_width_u",
             "value": 4
           }
         },
         {
           "command": "parameters.change",
           "params": {
-            "name": "gfBin1_lengthU",
+            "name": "gf_bin_1_length_u",
             "value": 3
           }
         }

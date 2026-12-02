@@ -347,9 +347,9 @@ mod tests {
     use serde_json::json;
 
     fn storage() -> Value {
-        let bin = Part { entry: "bin".into(), prefix: "gfBin1".into(), component: 7, folder: Some(31), params: json!({"binWidth": 2, "binHeight": 6, "hasTab": true, "labelText": "M3; M4"}), spot: None };
-        let gone = Part { entry: "bin".into(), prefix: "gfBin2".into(), component: 8, folder: None, params: json!({}), spot: None };
-        let plate = Part { entry: "baseplate".into(), prefix: "gfPlate1".into(), component: 9, folder: None, params: json!({"sizingMode": "Fill area", "areaWidth": 400, "areaLength": 300, "plateType": "Full"}), spot: None };
+        let bin = Part { entry: "bin".into(), prefix: "gf_bin_1".into(), component: 7, folder: Some(31), params: json!({"binWidth": 2, "binHeight": 6, "hasTab": true, "labelText": "M3; M4"}), spot: None };
+        let gone = Part { entry: "bin".into(), prefix: "gf_bin_2".into(), component: 8, folder: None, params: json!({}), spot: None };
+        let plate = Part { entry: "baseplate".into(), prefix: "gf_plate_1".into(), component: 9, folder: None, params: json!({"sizingMode": "Fill area", "areaWidth": 400, "areaLength": 300, "plateType": "Full"}), spot: None };
         let mut doc = parts::record(&bin, None);
         for p in [gone, plate] {
             let patch = parts::record(&p, None);
@@ -367,11 +367,11 @@ mod tests {
         let live = live_parts(&storage(), &list());
         let rows: Vec<Row> = live.iter().map(|(p, n)| row(p, n)).collect();
         assert_eq!(rows.len(), 2);
-        assert_eq!(rows[0], Row { id: "gfPlate1".into(), name: "Baseplate 9x7 (400 x 300 mm)".into(), kind: "Full baseplate".into(), size: "400 x 300 mm".into(), height: String::new(), label: String::new() });
+        assert_eq!(rows[0], Row { id: "gf_plate_1".into(), name: "Baseplate 9x7 (400 x 300 mm)".into(), kind: "Full baseplate".into(), size: "400 x 300 mm".into(), height: String::new(), label: String::new() });
         assert_eq!((rows[1].kind.as_str(), rows[1].size.as_str(), rows[1].height.as_str(), rows[1].label.as_str()), ("Bin", "2 x 3", "6 u", "M3, M4"));
         let data = table_data(&rows);
-        assert!(data.contains(&("/parts/gfBin1/id".into(), "gfBin1".into())));
-        assert!(data.contains(&("/parts/gfPlate1/kind".into(), "Full baseplate".into())));
+        assert!(data.contains(&("/parts/gf_bin_1/id".into(), "gf_bin_1".into())));
+        assert!(data.contains(&("/parts/gf_plate_1/kind".into(), "Full baseplate".into())));
         assert_eq!(data.len(), 12);
     }
 
@@ -383,7 +383,7 @@ mod tests {
         assert_eq!(table_rows(r#"{"document": null}"#, &list().to_string()), Some(vec![]));
         assert_eq!(table_rows("not json", &list().to_string()), None);
         // A record with defaults left out still reads, with the entry's defaults.
-        let bare = json!({"document": {"parts": {"gfBin2": {"entry": "bin", "prefix": "gfBin2", "component": 7}}}});
+        let bare = json!({"document": {"parts": {"gf_bin_2": {"entry": "bin", "prefix": "gf_bin_2", "component": 7}}}});
         let bare = table_rows(&bare.to_string(), &list().to_string()).unwrap();
         assert_eq!((bare[0].kind.as_str(), bare[0].size.as_str(), bare[0].height.as_str()), ("Bin", "2 x 3", "5 u"));
     }
@@ -391,19 +391,19 @@ mod tests {
     #[test]
     fn a_picked_row_shows_its_settings() {
         let live = live_parts(&storage(), &list());
-        let (part, name) = picked(&live, Some("gfBin1")).unwrap();
+        let (part, name) = picked(&live, Some("gf_bin_1")).unwrap();
         let d = details(part, &row(part, name));
         let data = details_data(Some(&d));
         assert!(data.contains(&("/details/compartments".into(), "1 x 1".into())));
         assert!(data.contains(&("/details/holes".into(), "None".into())));
-        assert!(data.contains(&("/details/prefix".into(), "gfBin1_…".into())));
+        assert!(data.contains(&("/details/prefix".into(), "gf_bin_1_…".into())));
         assert_eq!(details_data(None).len(), DETAILS.len());
-        assert!(picked(&live, Some("gfBin2")).is_none());
+        assert!(picked(&live, Some("gf_bin_2")).is_none());
         assert!(picked(&live, None).is_none());
     }
 
     fn plate(params: Value, spot: Option<(i64, i64)>) -> Part {
-        Part { entry: "baseplate".into(), prefix: "gfPlate1".into(), component: 9, folder: None, params, spot }
+        Part { entry: "baseplate".into(), prefix: "gf_plate_1".into(), component: 9, folder: None, params, spot }
     }
 
     #[test]

@@ -24,7 +24,7 @@
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfBin2_heightU",
+        "name": "gf_bin_2_height_u",
         "expression": "5"
       }
     },

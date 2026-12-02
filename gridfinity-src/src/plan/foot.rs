@@ -14,7 +14,7 @@ use serde_json::{Value, json};
 /// The grid the feet stand on.
 pub struct FootGrid {
     /// Put before every feature and sketch name: SolidCraft names are unique in the design, so
-    /// each bin's features carry its parameter prefix ("gfBin1 Foot sketch").
+    /// each bin's features carry its parameter prefix ("gf_bin_1 Foot sketch").
     pub scope: String,
     /// Foot size and spacing along X and Y (the base unit, or half of it on a half grid).
     pub cell_width: Dim,
@@ -293,7 +293,7 @@ mod tests {
 
     fn grid(columns: f64, rows: f64) -> FootGrid {
         FootGrid {
-            scope: "gfBin1".into(),
+            scope: "gf_bin_1".into(),
             cell_width: Dim::parameter("W", 42.0),
             cell_length: Dim::parameter("L", 42.0),
             xy_clearance: 0.25,
@@ -317,8 +317,8 @@ mod tests {
         assert_eq!(rect["p0"], json!(["-0.25 mm", "-0.25 mm"]));
         assert_eq!(rect["p1"], json!(["-0.25 mm + W", "-0.25 mm + L"]));
         assert_eq!(rect["radius"], "4 mm");
-        assert_eq!(plan.steps[0].args["name"], "gfBin1 Foot sketch");
-        assert_eq!(plan.steps[3].args["name"], "gfBin1 Foot top section");
+        assert_eq!(plan.steps[0].args["name"], "gf_bin_1 Foot sketch");
+        assert_eq!(plan.steps[3].args["name"], "gf_bin_1 Foot top section");
         assert_eq!(plan.steps[3].args["body_name"], "Foot");
         assert_eq!(plan.steps[3].args["taper"], "-45 deg");
         assert_eq!(plan.steps[3].args["distance"], "2.4 mm");
@@ -372,7 +372,7 @@ mod tests {
         let mut plan = Plan::default();
         let size_x = Dim::parameter("W", 42.0) * 2.0 - Dim::length(0.5);
         let size_y = Dim::parameter("L", 42.0) * 1.0 - Dim::length(0.5);
-        cut_outside_rounded_rectangle(&mut plan, "gfBin1", "Outer clearance trim", &size_x, &size_y, 3.75, vec![reply_ref("Foot pattern", "/created_bodies")]);
+        cut_outside_rounded_rectangle(&mut plan, "gf_bin_1", "Outer clearance trim", &size_x, &size_y, 3.75, vec![reply_ref("Foot pattern", "/created_bodies")]);
         let cut = &plan.steps.last().unwrap().args;
         assert_eq!(cut["profiles"], json!([{"point": [-41.75, 20.75]}]));
         assert_eq!(cut["targets"], json!([{"$splice": reply_ref("Foot pattern", "/created_bodies")}]));

@@ -176,11 +176,11 @@ mod tests {
 
     #[test]
     fn the_cavity_is_inner_feet_and_inside_trimmed_less_pockets() {
-        let grid = FootGrid { scope: "gfBin1".into(), cell_width: Dim::parameter("W", 42.0), cell_length: Dim::parameter("L", 42.0), xy_clearance: 0.25, columns: 2.0, rows: 1.0, holes: None, counts: None };
+        let grid = FootGrid { scope: "gf_bin_1".into(), cell_width: Dim::parameter("W", 42.0), cell_length: Dim::parameter("L", 42.0), xy_clearance: 0.25, columns: 2.0, rows: 1.0, holes: None, counts: None };
         let (w, l) = (Dim::parameter("W", 42.0) * 2.0 - Dim::length(0.5), Dim::parameter("L", 42.0) - Dim::length(0.5));
         let top = Dim::parameter("top", 16.0);
         let mut plan = Plan::default();
-        shell(&mut plan, &ShellInput { scope: "gfBin1", grid: &grid, width: &w, length: &l, top: &top, corner_radius: 3.75, wall_thickness: 1.2, has_feet: true, shape: None }, &json!("Bin"));
+        shell(&mut plan, &ShellInput { scope: "gf_bin_1", grid: &grid, width: &w, length: &l, top: &top, corner_radius: 3.75, wall_thickness: 1.2, has_feet: true, shape: None }, &json!("Bin"));
         let rect = plan.steps.iter().find(|s| s.name == "Inner foot outline").unwrap();
         assert_eq!(rect.args["radius"], "2.302944 mm");
         let inside = plan.steps.iter().find(|s| s.name == "shell inside sketch").unwrap();

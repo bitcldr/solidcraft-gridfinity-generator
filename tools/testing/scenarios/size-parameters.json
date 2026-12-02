@@ -1,5 +1,5 @@
 {
-  "description": "A bin records its size in bases as gfBin1_widthU and gfBin1_lengthU, and a plate in grid units its size in cells as gfPlate1_widthU and gfPlate1_lengthU, for Edit Part to read back",
+  "description": "A bin records its size in bases as gf_bin_1_width_u and gf_bin_1_length_u, and a plate in grid units its size in cells as gf_plate_1_width_u and gf_plate_1_length_u, for Edit Part to read back",
   "steps": [
     {
       "plugin": "bin",
@@ -27,7 +27,7 @@
     {
       "step": 2,
       "pointer": "/parameters/2/name",
-      "equals": "gfBin1_widthU"
+      "equals": "gf_bin_1_width_u"
     },
     {
       "step": 2,
@@ -37,7 +37,7 @@
     {
       "step": 2,
       "pointer": "/parameters/3/name",
-      "equals": "gfBin1_lengthU"
+      "equals": "gf_bin_1_length_u"
     },
     {
       "step": 2,
@@ -47,7 +47,7 @@
     {
       "step": 2,
       "pointer": "/parameters/8/name",
-      "equals": "gfPlate1_widthU"
+      "equals": "gf_plate_1_width_u"
     },
     {
       "step": 2,
@@ -57,7 +57,7 @@
     {
       "step": 2,
       "pointer": "/parameters/9/name",
-      "equals": "gfPlate1_lengthU"
+      "equals": "gf_plate_1_length_u"
     },
     {
       "step": 2,

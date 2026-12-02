@@ -194,7 +194,7 @@ mod tests {
     fn a_sketch_is_a_closed_line_with_its_outer_and_inner_corners_rounded() {
         let shape = l_shape();
         let mut plan = Plan::default();
-        shape.sketch(&mut plan, "Trim", "gfBin1 Trim sketch", None, 0.25, 0.0);
+        shape.sketch(&mut plan, "Trim", "gf_bin_1 Trim sketch", None, 0.25, 0.0);
         let names: Vec<&str> = plan.steps.iter().map(|s| s.name.as_str()).collect();
         assert_eq!(names, ["Trim sketch", "Trim outline", "Trim outer corners", "Trim inner corners", "Trim sketch finish"]);
         let outer = &plan.steps[2].args;

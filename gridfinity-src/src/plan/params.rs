@@ -1,16 +1,18 @@
-//! The user parameters of a body, named with the next free prefix as the Fusion add-in names them
-//! (`parameterUtils.nextFreePrefix`, `binBuilder.py`, `baseplateBuilder.py`).
+//! The user parameters of a body, named with the next free prefix as the Fusion add-in finds it
+//! (`parameterUtils.nextFreePrefix`, `binBuilder.py`, `baseplateBuilder.py`). The names are in
+//! lower case with underscores, `gf_bin_1_base_width`, where Fusion writes `gfBin1_baseWidth`.
+//! Parts made before keep their names; see `parts::form_params_now`.
 
 use super::dim::{Dim, format_number};
 use serde_json::{Value, json};
 
-pub const BIN_BASE_NAME: &str = "gfBin";
-pub const BASEPLATE_BASE_NAME: &str = "gfPlate";
+pub const BIN_BASE_NAME: &str = "gf_bin_";
+pub const BASEPLATE_BASE_NAME: &str = "gf_plate_";
 
 /// The parameter names, without prefix, that decide whether a bin prefix is taken.
-pub const BIN_OWN_NAMES: [&str; 4] = ["heightU", "heightUnit", "baseWidth", "baseLength"];
+pub const BIN_OWN_NAMES: [&str; 4] = ["height_u", "height_unit", "base_width", "base_length"];
 /// The same for a baseplate.
-pub const BASEPLATE_OWN_NAMES: [&str; 6] = ["baseWidth", "baseLength", "paddingLeft", "paddingTop", "paddingRight", "paddingBottom"];
+pub const BASEPLATE_OWN_NAMES: [&str; 6] = ["base_width", "base_length", "padding_left", "padding_top", "padding_right", "padding_bottom"];
 
 pub fn parameter_name(prefix: &str, name: &str) -> String {
     format!("{prefix}_{name}")
@@ -116,17 +118,17 @@ pub struct BinDims {
 /// in Fusion), height, label texts, height unit. `labels` holds the label parameter names and texts.
 pub fn bin_parameters(prefix: &str, base_width: f64, base_length: f64, size: (f64, f64), height: Option<(f64, f64)>, labels: &[(String, String)]) -> (ParameterSet, BinDims) {
     let mut set = ParameterSet::new(prefix);
-    let base_width = set.add("baseWidth", base_width, Unit::Length, "Gridfinity bin base width unit");
-    let base_length = set.add("baseLength", base_length, Unit::Length, "Gridfinity bin base length unit");
-    let width_u = set.add("widthU", size.0, Unit::Unitless, "Gridfinity bin width, in bases");
-    let length_u = set.add("lengthU", size.1, Unit::Unitless, "Gridfinity bin length, in bases");
+    let base_width = set.add("base_width", base_width, Unit::Length, "Gridfinity bin base width unit");
+    let base_length = set.add("base_length", base_length, Unit::Length, "Gridfinity bin base length unit");
+    let width_u = set.add("width_u", size.0, Unit::Unitless, "Gridfinity bin width, in bases");
+    let length_u = set.add("length_u", size.1, Unit::Unitless, "Gridfinity bin length, in bases");
     let (height_u, height_unit) = match height {
         Some((bin_height, height_unit)) => {
-            let height_u = set.add("heightU", bin_height, Unit::Unitless, "Gridfinity bin height, in height units");
+            let height_u = set.add("height_u", bin_height, Unit::Unitless, "Gridfinity bin height, in height units");
             for (name, text) in labels {
                 set.add_text(name, text, "Gridfinity bin label text");
             }
-            (Some(height_u), Some(set.add("heightUnit", height_unit, Unit::Length, "Gridfinity bin height unit")))
+            (Some(height_u), Some(set.add("height_unit", height_unit, Unit::Length, "Gridfinity bin height unit")))
         }
         None => (None, None),
     };
@@ -158,12 +160,12 @@ pub struct BaseplateDims {
 /// that drives nothing. `cells` is the size of a plate in grid units.
 pub fn baseplate_parameters(prefix: &str, base_width: f64, base_length: f64, cells: Option<(u32, u32)>, paddings: Option<&Paddings>) -> (ParameterSet, BaseplateDims) {
     let mut set = ParameterSet::new(prefix);
-    let base_width = set.add("baseWidth", base_width, Unit::Length, "Gridfinity baseplate base width unit");
-    let base_length = set.add("baseLength", base_length, Unit::Length, "Gridfinity baseplate base length unit");
+    let base_width = set.add("base_width", base_width, Unit::Length, "Gridfinity baseplate base width unit");
+    let base_length = set.add("base_length", base_length, Unit::Length, "Gridfinity baseplate base length unit");
     let (width_u, length_u) = match cells {
         Some((x, y)) => (
-            Some(set.add("widthU", x as f64, Unit::Unitless, "Gridfinity baseplate width, in cells")),
-            Some(set.add("lengthU", y as f64, Unit::Unitless, "Gridfinity baseplate length, in cells")),
+            Some(set.add("width_u", x as f64, Unit::Unitless, "Gridfinity baseplate width, in cells")),
+            Some(set.add("length_u", y as f64, Unit::Unitless, "Gridfinity baseplate length, in cells")),
         ),
         None => (None, None),
     };
@@ -180,10 +182,10 @@ pub fn baseplate_parameters(prefix: &str, base_width: f64, base_length: f64, cel
         base_length,
         width_u,
         length_u,
-        padding_left: padding("paddingLeft", "left", p.left),
-        padding_top: padding("paddingTop", "top", p.top),
-        padding_right: padding("paddingRight", "right", p.right),
-        padding_bottom: padding("paddingBottom", "bottom", p.bottom),
+        padding_left: padding("padding_left", "left", p.left),
+        padding_top: padding("padding_top", "top", p.top),
+        padding_right: padding("padding_right", "right", p.right),
+        padding_bottom: padding("padding_bottom", "bottom", p.bottom),
     };
     (set, dims)
 }
@@ -198,25 +200,25 @@ mod tests {
 
     #[test]
     fn first_prefix_in_an_empty_design() {
-        assert_eq!(next_free_prefix(BIN_BASE_NAME, &BIN_OWN_NAMES, &[]), "gfBin1");
+        assert_eq!(next_free_prefix(BIN_BASE_NAME, &BIN_OWN_NAMES, &[]), "gf_bin_1");
     }
 
     #[test]
     fn a_taken_prefix_is_skipped() {
-        let existing = names(&["gfBin1_baseWidth", "Other"]);
-        assert_eq!(next_free_prefix(BIN_BASE_NAME, &BIN_OWN_NAMES, &existing), "gfBin2");
+        let existing = names(&["gf_bin_1_base_width", "Other"]);
+        assert_eq!(next_free_prefix(BIN_BASE_NAME, &BIN_OWN_NAMES, &existing), "gf_bin_2");
     }
 
     #[test]
     fn a_gap_is_reused() {
-        let existing = names(&["gfBin2_baseWidth"]);
-        assert_eq!(next_free_prefix(BIN_BASE_NAME, &BIN_OWN_NAMES, &existing), "gfBin1");
+        let existing = names(&["gf_bin_2_base_width"]);
+        assert_eq!(next_free_prefix(BIN_BASE_NAME, &BIN_OWN_NAMES, &existing), "gf_bin_1");
     }
 
     #[test]
     fn bin_and_baseplate_prefixes_are_independent() {
-        let existing = names(&["gfBin1_baseWidth"]);
-        assert_eq!(next_free_prefix(BASEPLATE_BASE_NAME, &BASEPLATE_OWN_NAMES, &existing), "gfPlate1");
+        let existing = names(&["gf_bin_1_base_width"]);
+        assert_eq!(next_free_prefix(BASEPLATE_BASE_NAME, &BASEPLATE_OWN_NAMES, &existing), "gf_plate_1");
     }
 
     #[test]
@@ -228,16 +230,16 @@ mod tests {
 
     #[test]
     fn bin_parameters_in_fusion_order() {
-        let (set, dims) = bin_parameters("gfBin1", 42.0, 42.0, (2.0, 1.5), Some((3.0, 7.0)), &[]);
+        let (set, dims) = bin_parameters("gf_bin_1", 42.0, 42.0, (2.0, 1.5), Some((3.0, 7.0)), &[]);
         let listed: Vec<&str> = set.parameters.iter().map(|p| p.name.as_str()).collect();
-        assert_eq!(listed, ["gfBin1_baseWidth", "gfBin1_baseLength", "gfBin1_widthU", "gfBin1_lengthU", "gfBin1_heightU", "gfBin1_heightUnit"]);
-        assert_eq!(dims.height_u.unwrap().expression, "gfBin1_heightU");
-        assert_eq!((dims.width_u.expression.as_str(), dims.length_u.value), ("gfBin1_widthU", 1.5));
+        assert_eq!(listed, ["gf_bin_1_base_width", "gf_bin_1_base_length", "gf_bin_1_width_u", "gf_bin_1_length_u", "gf_bin_1_height_u", "gf_bin_1_height_unit"]);
+        assert_eq!(dims.height_u.unwrap().expression, "gf_bin_1_height_u");
+        assert_eq!((dims.width_u.expression.as_str(), dims.length_u.value), ("gf_bin_1_width_u", 1.5));
         assert!(dims.base_width.is_expression);
         let mut plan = super::super::Plan::default();
         set.add_to(&mut plan);
         assert_eq!(plan.commands(), ["parameters.add"; 6]);
-        assert_eq!(plan.steps[0].args, json!({"name": "gfBin1_baseWidth", "expression": "42 mm", "unit": "mm", "comment": "Gridfinity bin base width unit"}));
+        assert_eq!(plan.steps[0].args, json!({"name": "gf_bin_1_base_width", "expression": "42 mm", "unit": "mm", "comment": "Gridfinity bin base width unit"}));
         assert_eq!(plan.steps[3].args["expression"], "1.5");
         assert_eq!(plan.steps[4].args["expression"], "3");
         assert_eq!(plan.steps[4].args["unit"], "");
@@ -245,33 +247,33 @@ mod tests {
 
     #[test]
     fn a_bin_without_body_has_no_height_parameters() {
-        let (set, dims) = bin_parameters("gfBin1", 42.0, 42.0, (1.0, 1.0), None, &[]);
+        let (set, dims) = bin_parameters("gf_bin_1", 42.0, 42.0, (1.0, 1.0), None, &[]);
         assert_eq!(set.parameters.len(), 4);
         assert!(dims.height_u.is_none());
     }
 
     #[test]
     fn label_texts_come_before_the_height_unit() {
-        let (set, _) = bin_parameters("gfBin1", 42.0, 42.0, (1.0, 1.0), Some((3.0, 7.0)), &[("label".into(), "M3's".into())]);
+        let (set, _) = bin_parameters("gf_bin_1", 42.0, 42.0, (1.0, 1.0), Some((3.0, 7.0)), &[("label".into(), "M3's".into())]);
         let listed: Vec<&str> = set.parameters.iter().map(|p| p.name.as_str()).collect();
-        assert_eq!(listed, ["gfBin1_baseWidth", "gfBin1_baseLength", "gfBin1_widthU", "gfBin1_lengthU", "gfBin1_heightU", "gfBin1_label", "gfBin1_heightUnit"]);
+        assert_eq!(listed, ["gf_bin_1_base_width", "gf_bin_1_base_length", "gf_bin_1_width_u", "gf_bin_1_length_u", "gf_bin_1_height_u", "gf_bin_1_label", "gf_bin_1_height_unit"]);
         let mut plan = super::super::Plan::default();
         set.add_to(&mut plan);
-        assert_eq!(plan.steps[5].args, json!({"name": "gfBin1_label", "expression": "M3\u{2019}s", "unit": "text", "comment": "Gridfinity bin label text"}));
+        assert_eq!(plan.steps[5].args, json!({"name": "gf_bin_1_label", "expression": "M3\u{2019}s", "unit": "text", "comment": "Gridfinity bin label text"}));
     }
 
     #[test]
     fn baseplate_paddings_only_when_used() {
-        let (set, dims) = baseplate_parameters("gfPlate1", 42.0, 42.0, Some((3, 2)), Some(&Paddings { left: 5.0, top: 0.0, right: 0.0, bottom: 2.5 }));
+        let (set, dims) = baseplate_parameters("gf_plate_1", 42.0, 42.0, Some((3, 2)), Some(&Paddings { left: 5.0, top: 0.0, right: 0.0, bottom: 2.5 }));
         let listed: Vec<&str> = set.parameters.iter().map(|p| p.name.as_str()).collect();
-        assert_eq!(listed, ["gfPlate1_baseWidth", "gfPlate1_baseLength", "gfPlate1_widthU", "gfPlate1_lengthU", "gfPlate1_paddingLeft", "gfPlate1_paddingBottom"]);
+        assert_eq!(listed, ["gf_plate_1_base_width", "gf_plate_1_base_length", "gf_plate_1_width_u", "gf_plate_1_length_u", "gf_plate_1_padding_left", "gf_plate_1_padding_bottom"]);
         assert!(!dims.padding_top.is_expression);
         assert!(dims.padding_left.is_expression);
     }
 
     #[test]
     fn baseplate_without_padding_has_two_parameters() {
-        let (set, dims) = baseplate_parameters("gfPlate1", 42.0, 42.0, None, None);
+        let (set, dims) = baseplate_parameters("gf_plate_1", 42.0, 42.0, None, None);
         assert_eq!(set.parameters.len(), 2);
         assert!(dims.width_u.is_none());
         assert_eq!(dims.padding_right.value, 0.0);

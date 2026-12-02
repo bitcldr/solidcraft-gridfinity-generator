@@ -3,7 +3,7 @@
 //! values it was made with. Run there builds the part again in its place (`replace`).
 //!
 //! The design's plugin document holds `{"parts": {"<prefix>": part}}`, one entry per part, keyed
-//! by its parameter prefix (`gfBin1`).
+//! by its parameter prefix (`gf_bin_1`).
 
 use serde_json::{Map, Value, json};
 
@@ -105,17 +105,23 @@ pub fn form_params(part: &Part) -> Value {
 /// The form fields that a part's user parameters set: the parameter name without the prefix, and
 /// the field. A value changed in the Parameters table then shows in Edit Part.
 const BIN_FIELDS: [(&str, &str); 6] =
-    [("baseWidth", "baseWidth"), ("baseLength", "baseLength"), ("widthU", "binWidth"), ("lengthU", "binLength"), ("heightU", "binHeight"), ("heightUnit", "heightUnit")];
+    [("base_width", "baseWidth"), ("base_length", "baseLength"), ("width_u", "binWidth"), ("length_u", "binLength"), ("height_u", "binHeight"), ("height_unit", "heightUnit")];
 const BASEPLATE_FIELDS: [(&str, &str); 8] = [
-    ("baseWidth", "baseWidth"),
-    ("baseLength", "baseLength"),
-    ("widthU", "plateWidth"),
-    ("lengthU", "plateLength"),
-    ("paddingLeft", "paddingLeft"),
-    ("paddingTop", "paddingTop"),
-    ("paddingRight", "paddingRight"),
-    ("paddingBottom", "paddingBottom"),
+    ("base_width", "baseWidth"),
+    ("base_length", "baseLength"),
+    ("width_u", "plateWidth"),
+    ("length_u", "plateLength"),
+    ("padding_left", "paddingLeft"),
+    ("padding_top", "paddingTop"),
+    ("padding_right", "paddingRight"),
+    ("padding_bottom", "paddingBottom"),
 ];
+
+/// A parameter name without its prefix, in one form for both styles: `base_width` and the
+/// `baseWidth` of parts made by 0.4.1 and earlier both read `basewidth`.
+fn same_name(name: &str) -> String {
+    name.chars().filter(|c| *c != '_').map(|c| c.to_ascii_lowercase()).collect()
+}
 
 /// The form values of `part` (see [`form_params`]) with the current values of its user
 /// parameters, from a `parameters.list` reply. A parameter the part does not have leaves its
@@ -125,7 +131,7 @@ pub fn form_params_now(part: &Part, list: &Value) -> Value {
     let fields: &[(&str, &str)] = if part.entry == "bin" { &BIN_FIELDS } else { &BASEPLATE_FIELDS };
     for item in list["parameters"].as_array().into_iter().flatten() {
         let Some(name) = item["name"].as_str().and_then(|n| n.strip_prefix(&format!("{}_", part.prefix))) else { continue };
-        let Some(field) = fields.iter().find(|(p, _)| *p == name).map(|(_, f)| *f) else { continue };
+        let Some(field) = fields.iter().find(|(p, _)| same_name(p) == same_name(name)).map(|(_, f)| *f) else { continue };
         if let Some(value) = item["value"].as_f64().filter(|v| v.is_finite()) {
             // Whole numbers go as integers, which the integer fields need.
             params[field] = if value.fract() == 0.0 && value.abs() < 1e15 { json!(value as i64) } else { json!(value) };
@@ -147,8 +153,8 @@ mod tests {
     #[test]
     fn edit_part_takes_the_sizes_from_the_parameters_table() {
         let list = json!({"parameters": [
-            {"name": "gfBin1_widthU", "value": 4.0}, {"name": "gfBin1_heightU", "value": 6.0}, {"name": "gfBin1_baseWidth", "value": 40.5},
-            {"name": "gfBin2_widthU", "value": 9.0}, {"name": "gfBin1_label", "value": 0.0}, {"name": "other", "value": 1.0},
+            {"name": "gf_bin_1_width_u", "value": 4.0}, {"name": "gf_bin_1_height_u", "value": 6.0}, {"name": "gf_bin_1_base_width", "value": 40.5},
+            {"name": "gf_bin_2_width_u", "value": 9.0}, {"name": "gf_bin_1_label", "value": 0.0}, {"name": "other", "value": 1.0},
         ]});
         let values = form_params_now(&part(), &list);
         assert_eq!(values["binWidth"], json!(4));
@@ -156,22 +162,27 @@ mod tests {
         assert_eq!(values["baseWidth"], json!(40.5));
         // Not a size, and another part's: as recorded.
         assert_eq!(values["labelText"], "A");
-        assert_eq!(values[REPLACE], "gfBin1");
-        let plate = Part { entry: "baseplate".into(), prefix: "gfPlate1".into(), component: 3, folder: None, params: json!({"plateWidth": 2}), spot: None };
-        let values = form_params_now(&plate, &json!({"parameters": [{"name": "gfPlate1_widthU", "value": 5.0}, {"name": "gfPlate1_paddingLeft", "value": 7.5}]}));
+        assert_eq!(values[REPLACE], "gf_bin_1");
+        let plate = Part { entry: "baseplate".into(), prefix: "gf_plate_1".into(), component: 3, folder: None, params: json!({"plateWidth": 2}), spot: None };
+        let values = form_params_now(&plate, &json!({"parameters": [{"name": "gf_plate_1_width_u", "value": 5.0}, {"name": "gf_plate_1_padding_left", "value": 7.5}]}));
         assert_eq!((values["plateWidth"].clone(), values["paddingLeft"].clone()), (json!(5), json!(7.5)));
+        // A part made by 0.4.1 or earlier has the parameters in Fusion's style.
+        let old = Part { prefix: "gfBin1".into(), ..part() };
+        let list = json!({"parameters": [{"name": "gfBin1_heightU", "value": 7.0}, {"name": "gfBin1_baseWidth", "value": 40.0}, {"name": "gf_bin_1_height_u", "value": 2.0}]});
+        let values = form_params_now(&old, &list);
+        assert_eq!((values["binHeight"].clone(), values["baseWidth"].clone()), (json!(7), json!(40)));
     }
 
     fn part() -> Part {
-        Part { entry: "bin".into(), prefix: "gfBin1".into(), component: 7, folder: Some(31), params: json!({"binWidth": 3, "labelText": "A"}), spot: Some((2, 0)) }
+        Part { entry: "bin".into(), prefix: "gf_bin_1".into(), component: 7, folder: Some(31), params: json!({"binWidth": 3, "labelText": "A"}), spot: Some((2, 0)) }
     }
 
     #[test]
     fn a_part_round_trips_through_the_design_document() {
         let storage = json!({"document": record(&part(), None)});
         assert_eq!(parts(&storage), [part()]);
-        assert_eq!(find(&storage, "gfBin1"), Some(part()));
-        assert_eq!(find(&storage, "gfBin2"), None);
+        assert_eq!(find(&storage, "gf_bin_1"), Some(part()));
+        assert_eq!(find(&storage, "gf_bin_2"), None);
         let centred = Part { spot: None, folder: None, ..part() };
         assert_eq!(parts(&json!({"document": record(&centred, None)})), [centred]);
         assert!(parts(&json!({"document": null})).is_empty());
@@ -179,11 +190,11 @@ mod tests {
 
     #[test]
     fn a_rebuilt_part_with_a_new_prefix_forgets_the_old_one() {
-        let patch = record(&Part { prefix: "gfBin2".into(), ..part() }, Some("gfBin1"));
-        assert_eq!(patch["parts"]["gfBin1"], Value::Null);
-        assert_eq!(patch["parts"]["gfBin2"]["prefix"], "gfBin2");
+        let patch = record(&Part { prefix: "gf_bin_2".into(), ..part() }, Some("gf_bin_1"));
+        assert_eq!(patch["parts"]["gf_bin_1"], Value::Null);
+        assert_eq!(patch["parts"]["gf_bin_2"]["prefix"], "gf_bin_2");
         // The same prefix: the entry is written over.
-        assert_eq!(record(&part(), Some("gfBin1"))["parts"].as_object().unwrap().len(), 1);
+        assert_eq!(record(&part(), Some("gf_bin_1"))["parts"].as_object().unwrap().len(), 1);
     }
 
     #[test]
@@ -200,12 +211,12 @@ mod tests {
 
     #[test]
     fn the_form_opens_with_the_stored_inputs_and_the_part_to_replace() {
-        assert_eq!(form_params(&part()), json!({"binWidth": 3, "labelText": "A", "replace": "gfBin1"}));
+        assert_eq!(form_params(&part()), json!({"binWidth": 3, "labelText": "A", "replace": "gf_bin_1"}));
     }
 
     #[test]
     fn a_parts_own_parameters_are_those_with_its_prefix() {
-        let names: Vec<String> = ["gfBin1_baseWidth", "gfBin10_baseWidth", "gfBin1_label1", "Width"].iter().map(|s| s.to_string()).collect();
-        assert_eq!(own_parameters(&names, "gfBin1"), ["gfBin1_baseWidth", "gfBin1_label1"]);
+        let names: Vec<String> = ["gf_bin_1_base_width", "gf_bin_10_base_width", "gf_bin_1_label_1", "Width"].iter().map(|s| s.to_string()).collect();
+        assert_eq!(own_parameters(&names, "gf_bin_1"), ["gf_bin_1_base_width", "gf_bin_1_label_1"]);
     }
 }

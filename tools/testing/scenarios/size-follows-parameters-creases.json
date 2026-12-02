@@ -12,7 +12,7 @@
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfBin1_widthU",
+        "name": "gf_bin_1_width_u",
         "value": 5
       }
     },

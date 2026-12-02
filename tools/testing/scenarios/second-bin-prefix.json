@@ -1,5 +1,5 @@
 {
-  "description": "Two bins in one design get their own parameters, gfBin1_ and gfBin2_",
+  "description": "Two bins in one design get their own parameters, gf_bin_1_ and gf_bin_2_",
   "steps": [
     {
       "plugin": "bin",
@@ -28,12 +28,12 @@
     {
       "step": 0,
       "pointer": "/result/prefix",
-      "equals": "gfBin1"
+      "equals": "gf_bin_1"
     },
     {
       "step": 1,
       "pointer": "/result/prefix",
-      "equals": "gfBin2"
+      "equals": "gf_bin_2"
     },
     {
       "step": 2,
@@ -43,7 +43,7 @@
     {
       "step": 2,
       "pointer": "/parameters/10/name",
-      "equals": "gfBin2_heightU"
+      "equals": "gf_bin_2_height_u"
     },
     {
       "step": 2,

@@ -104,8 +104,9 @@ class MakeScenario(unittest.TestCase):
             scenario = sc.make_scenario("bin_1x1x3_plain", root)
         steps = scenario["steps"]
         self.assertEqual(steps[0], {"plugin": "bin", "params": {"binWidth": 1}})
-        self.assertEqual(steps[1]["params"], {"name": "gfBin1_baseWidth", "expression": "40 mm"})
-        self.assertEqual(steps[2]["params"], {"name": "gfBin1_heightU", "expression": "4"})
+        self.assertEqual(steps[1]["params"], {"name": "gf_bin_1_base_width", "expression": "40 mm"})
+        self.assertEqual(steps[2]["params"], {"name": "gf_bin_1_height_u", "expression": "4"})
+        self.assertEqual(sc.plugin_parameter("gfPlate2_paddingLeft"), "gf_plate_2_padding_left")
         self.assertEqual(steps[3]["command"], "inspect.measure")
         self.assertIn({"step": 3, "pointer": "/bodies/0/volume_mm3", "approx": 100.5, "tolerance": 1e-5}, scenario["expect"])
 

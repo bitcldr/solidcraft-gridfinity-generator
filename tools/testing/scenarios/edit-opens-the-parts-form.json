@@ -28,7 +28,7 @@
     {
       "step": 0,
       "pointer": "/result/prefix",
-      "equals": "gfPlate1"
+      "equals": "gf_plate_1"
     }
   ]
 }

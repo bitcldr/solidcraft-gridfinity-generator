@@ -16,26 +16,28 @@ The plugin keeps each part's values in the design, so editing works after you sa
 
 ## Parameters
 
-Each bin and each baseplate has its own user parameters. Their names start with the part's prefix, for example `gfBin1_` or `gfPlate2_`. You find them in the Parameters table.
+Each bin and each baseplate has its own user parameters. Their names start with the part's prefix, for example `gf_bin_1_` or `gf_plate_2_`. You find them in the Parameters table.
+
+The names are in lower case, with underscores between the words. Parts made with version 0.4.1 or earlier keep their names in the Fusion style, for example `gfBin1_heightU` for `gf_bin_1_height_u`. Edit Part reads both. These older parts have no size parameters. Build one again with Edit Part to get the new names and the size parameters.
 
 | Parameter | What it sets | How the part follows |
 |---|---|---|
-| `gfBin1_baseWidth`, `gfBin1_baseLength` | The size of one base, 42 mm by default | At once |
-| `gfBin1_widthU`, `gfBin1_lengthU` | The bin's size in bases along X and Y | At once for most bins, see below; else with Edit Part |
-| `gfBin1_heightU` | The bin's height in height units | At once |
-| `gfBin1_heightUnit` | The size of one height unit, 7 mm by default | At once |
-| `gfBin1_label`, `gfBin1_label2`... | The label texts, one per compartment | At once |
-| `gfPlate1_baseWidth`, `gfPlate1_baseLength` | The size of one cell | At once |
-| `gfPlate1_widthU`, `gfPlate1_lengthU` | A plate's size in cells, in grid units without a custom shape | At once for most plates, see below; else with Edit Part |
-| `gfPlate1_paddingLeft`, `gfPlate1_paddingTop`... | The padding on that side. A side without padding has none. | At once |
+| `gf_bin_1_base_width`, `gf_bin_1_base_length` | The size of one base, 42 mm by default | At once |
+| `gf_bin_1_width_u`, `gf_bin_1_length_u` | The bin's size in bases along X and Y | At once for most bins, see below; else with Edit Part |
+| `gf_bin_1_height_u` | The bin's height in height units | At once |
+| `gf_bin_1_height_unit` | The size of one height unit, 7 mm by default | At once |
+| `gf_bin_1_label`, `gf_bin_1_label_2`... | The label texts, one per compartment | At once |
+| `gf_plate_1_base_width`, `gf_plate_1_base_length` | The size of one cell | At once |
+| `gf_plate_1_width_u`, `gf_plate_1_length_u` | A plate's size in cells, in grid units without a custom shape | At once for most plates, see below; else with Edit Part |
+| `gf_plate_1_padding_left`, `gf_plate_1_padding_top`... | The padding on that side. A side without padding has none. | At once |
 
 At once means that the part changes as soon as you change the parameter. With Edit Part means that the new value shows in the part's dialog, and Run builds the part again with it.
 
 ### Change a bin's size in bases
 
-![A 2x2 bin with two labelled compartments resized in the Parameters table: gfBin1_widthU set to 3 and 4, then gfBin1_lengthU set to 3, with no plugin run](assets/bin/resize.gif)
+![A 2x2 bin with two labelled compartments resized in the Parameters table: gf_bin_1_width_u set to 3 and 4, then gf_bin_1_length_u set to 3, with no plugin run](assets/bin/resize.gif)
 
-Most bins follow `gfBin1_widthU` and `gfBin1_lengthU` at once. Set `gfBin1_widthU` to 4, and the bin grows to 4 bases wide. Its feet, walls, lip and compartments grow with it. You do not run the plugin again.
+Most bins follow `gf_bin_1_width_u` and `gf_bin_1_length_u` at once. Set `gf_bin_1_width_u` to 4, and the bin grows to 4 bases wide. Its feet, walls, lip and compartments grow with it. You do not run the plugin again.
 
 A bin follows its size when all of these are true:
 
@@ -47,7 +49,7 @@ A bin follows its size when all of these are true:
 
 These options are laid out for one size, so a bin with any of them keeps its size. To resize such a bin:
 
-1. In the Parameters table, set `gfBin1_widthU` to the new width, for example 4.
+1. In the Parameters table, set `gf_bin_1_width_u` to the new width, for example 4.
 2. Click Edit Part and pick the bin. The dialog shows the new width.
 3. Click Run.
 
@@ -65,9 +67,9 @@ The bin keeps its place, so a bin that grows can run into the one beside it. The
 
 ### Change a plate's size in cells
 
-A plate in grid units without a custom shape has `gfPlate1_widthU` and `gfPlate1_lengthU`. Most such plates follow them at once, with their sockets, holes, padding and bottom chamfer. A plate with connection holes or joint origins keeps its size, because these are laid out for one size. To resize such a plate:
+A plate in grid units without a custom shape has `gf_plate_1_width_u` and `gf_plate_1_length_u`. Most such plates follow them at once, with their sockets, holes, padding and bottom chamfer. A plate with connection holes or joint origins keeps its size, because these are laid out for one size. To resize such a plate:
 
-1. In the Parameters table, set `gfPlate1_widthU` to the new width.
+1. In the Parameters table, set `gf_plate_1_width_u` to the new width.
 2. Click Edit Part and pick the plate.
 3. Click Run.
 
@@ -81,6 +83,6 @@ Label text, Compartment layout and Shape start empty every time. A part's labels
 
 ## Scripts
 
-A script cannot open a dialog. To edit a part, a script reads the stored values with `storage.get {"plugin": "gridfinity"}`. Then it runs `bin` or `baseplate` with the changed values and `"replace"` set to the part's prefix, for example `"gfBin2"`.
+A script cannot open a dialog. To edit a part, a script reads the stored values with `storage.get {"plugin": "gridfinity"}`. Then it runs `bin` or `baseplate` with the changed values and `"replace"` set to the part's prefix, for example `"gf_bin_2"`.
 
 SolidCraft fills remembered values into scripts and MCP calls too. If a call leaves a field out, it gets the last used value, not the schema default. To get the same result every time, a script gives every field it depends on.

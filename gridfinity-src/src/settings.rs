@@ -109,7 +109,7 @@ mod tests {
 
     #[test]
     fn a_run_saves_only_the_entrys_fields() {
-        let saved = to_save("bin", &json!({"binWidth": 3, "labelText": "Screws", "unknown": 1, "replace": "gfBin1"}));
+        let saved = to_save("bin", &json!({"binWidth": 3, "labelText": "Screws", "unknown": 1, "replace": "gf_bin_1"}));
         assert_eq!(saved, json!({"binWidth": 3, "labelText": "Screws"}));
     }
 

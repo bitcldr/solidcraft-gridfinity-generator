@@ -12,7 +12,7 @@ A plate is light, skeletonized or full. A full or skeletonized plate can have ma
 
 In Grid units, you give the cells along X and Y, with optional padding on each side.
 
-To change the size later, set `gfPlate1_widthU` or `gfPlate1_lengthU` in the Parameters table. See [Change a plate's size in cells](edit-and-parameters.md#change-a-plates-size-in-cells).
+To change the size later, set `gf_plate_1_width_u` or `gf_plate_1_length_u` in the Parameters table. See [Change a plate's size in cells](edit-and-parameters.md#change-a-plates-size-in-cells).
 
 ![The Baseplate dialog set to a T shape, then Run building the plate feature by feature](assets/baseplate/shape.gif)
 

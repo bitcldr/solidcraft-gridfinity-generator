@@ -59,7 +59,7 @@
     },
     {
       "step": 2,
-      "pointer": "/document/parts/gfPlate1/params/shapeCells",
+      "pointer": "/document/parts/gf_plate_1/params/shapeCells",
       "equals": "#.#/###"
     },
     {
@@ -80,7 +80,7 @@
     },
     {
       "step": 5,
-      "pointer": "/document/parts/gfPlate1/params/hasCustomShape",
+      "pointer": "/document/parts/gf_plate_1/params/hasCustomShape",
       "equals": false
     },
     {

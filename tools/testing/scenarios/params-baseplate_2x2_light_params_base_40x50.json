@@ -12,14 +12,14 @@
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfPlate1_baseWidth",
+        "name": "gf_plate_1_base_width",
         "expression": "40 mm"
       }
     },
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfPlate1_baseLength",
+        "name": "gf_plate_1_base_length",
         "expression": "50 mm"
       }
     },

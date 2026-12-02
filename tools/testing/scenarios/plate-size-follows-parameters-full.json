@@ -17,14 +17,14 @@
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfPlate1_widthU",
+        "name": "gf_plate_1_width_u",
         "value": 2
       }
     },
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfPlate1_lengthU",
+        "name": "gf_plate_1_length_u",
         "value": 4
       }
     },

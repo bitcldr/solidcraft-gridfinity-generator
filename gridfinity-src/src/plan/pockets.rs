@@ -368,7 +368,7 @@ mod tests {
     fn plan_for(columns: f64, rows: f64) -> Plan {
         let (w, l, c, r) = input(columns, rows);
         let mut plan = Plan::default();
-        cut_wall_junction_pockets(&mut plan, &PocketInput { scope: "gfBin1", cell_width: &w, cell_length: &l, columns: c, rows: r, xy_clearance: 0.25, corner_radius: 4.0, name: "Wall junction pocket", grow: 0.0, counts: None }, &json!("Bin"));
+        cut_wall_junction_pockets(&mut plan, &PocketInput { scope: "gf_bin_1", cell_width: &w, cell_length: &l, columns: c, rows: r, xy_clearance: 0.25, corner_radius: 4.0, name: "Wall junction pocket", grow: 0.0, counts: None }, &json!("Bin"));
         plan
     }
 

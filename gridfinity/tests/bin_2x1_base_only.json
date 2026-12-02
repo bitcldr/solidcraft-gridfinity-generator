@@ -3,7 +3,7 @@
   "entry": "bin",
   "params": {"binWidth": 2, "binLength": 1, "binHeight": 3, "generateBody": false},
   "expect": {
-    "reply": {"result": {"prefix": "gfBin1"}},
+    "reply": {"result": {"prefix": "gf_bin_1"}},
     "model": {
       "body_count": 2,
       "bodies": [

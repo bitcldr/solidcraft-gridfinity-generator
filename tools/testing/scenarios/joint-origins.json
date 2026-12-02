@@ -13,20 +13,20 @@
     {
       "command": "sketch.inspect",
       "params": {
-        "sketch": "gfBin1 Foot joint origin sketch"
+        "sketch": "gf_bin_1 Foot joint origin sketch"
       }
     },
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfBin1_baseWidth",
+        "name": "gf_bin_1_base_width",
         "expression": "50 mm"
       }
     },
     {
       "command": "sketch.inspect",
       "params": {
-        "sketch": "gfBin1 Foot joint origin sketch"
+        "sketch": "gf_bin_1 Foot joint origin sketch"
       }
     },
     {
@@ -40,7 +40,7 @@
     {
       "command": "sketch.inspect",
       "params": {
-        "sketch": "gfPlate1 Socket joint origin sketch"
+        "sketch": "gf_plate_1 Socket joint origin sketch"
       }
     }
   ],

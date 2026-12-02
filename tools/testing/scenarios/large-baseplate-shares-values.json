@@ -28,17 +28,17 @@
   "expect": [
     {
       "step": 3,
-      "pointer": "/document/parts/gfPlate1/entry",
+      "pointer": "/document/parts/gf_plate_1/entry",
       "equals": "large-baseplate"
     },
     {
       "step": 3,
-      "pointer": "/document/parts/gfPlate2/entry",
+      "pointer": "/document/parts/gf_plate_2/entry",
       "equals": "baseplate"
     },
     {
       "step": 3,
-      "pointer": "/document/parts/gfPlate2/params/plateWidth",
+      "pointer": "/document/parts/gf_plate_2/params/plateWidth",
       "equals": 3
     },
     {

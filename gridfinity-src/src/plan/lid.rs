@@ -143,13 +143,13 @@ mod tests {
     use super::*;
 
     fn input(lid_type: LidType) -> (Dim, Dim, LidType) {
-        (Dim::parameter("gfBin1_baseWidth", 42.0), Dim::parameter("gfBin1_baseLength", 42.0), lid_type)
+        (Dim::parameter("gf_bin_1_base_width", 42.0), Dim::parameter("gf_bin_1_base_length", 42.0), lid_type)
     }
 
     fn plan_of(lid_type: LidType) -> (Plan, Option<Value>) {
         let (w, l, lid_type) = input(lid_type);
         let mut plan = Plan::default();
-        let body = lid(&mut plan, &LidInput { scope: "gfBin1", lid_type, name: "Gridfinity lid 3x2", cell_width: &w, cell_length: &l, columns: 2.0, rows: 3.0, xy_clearance: 0.25 });
+        let body = lid(&mut plan, &LidInput { scope: "gf_bin_1", lid_type, name: "Gridfinity lid 3x2", cell_width: &w, cell_length: &l, columns: 2.0, rows: 3.0, xy_clearance: 0.25 });
         (plan, body)
     }
 
@@ -170,7 +170,7 @@ mod tests {
         assert!(!names.iter().any(|n| n.starts_with("Lid socket")));
         // The plug covers the whole grid, from a clearance before the origin.
         let outline = plan.steps.iter().find(|s| s.name == "Lid plug rectangle").unwrap();
-        assert_eq!(outline.args["p1"][0], "-0.25 mm + (gfBin1_baseWidth * 2)");
+        assert_eq!(outline.args["p1"][0], "-0.25 mm + (gf_bin_1_base_width * 2)");
         assert_eq!(lid_height(LidType::Flat), 7.0);
     }
 

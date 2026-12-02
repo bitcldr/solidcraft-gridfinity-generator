@@ -12,7 +12,7 @@ JSON file in tools/testing/scenarios/:
         {"command": "inspect.measure", "params": {}}
       ],
       "expect": [
-        {"step": 0, "pointer": "/result/prefix", "equals": "gfBin1"},
+        {"step": 0, "pointer": "/result/prefix", "equals": "gf_bin_1"},
         {"step": 2, "pointer": "/bodies/0/volume_mm3", "approx": 23477.6, "tolerance": 1e-5},
         {"step": 0, "pointer": "/result/folder", "type": "number"},
         {"step": 2, "pointer": "/bodies/1", "missing": true}

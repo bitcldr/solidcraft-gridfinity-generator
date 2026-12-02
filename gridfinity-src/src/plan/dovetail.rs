@@ -157,10 +157,10 @@ mod tests {
 
     #[test]
     fn a_dovetail_widens_past_the_seam_and_is_patterned_along_it() {
-        let (w, l) = (Dim::parameter("gfPlate1_baseWidth", 42.0), Dim::parameter("gfPlate1_baseLength", 42.0));
+        let (w, l) = (Dim::parameter("gf_plate_1_base_width", 42.0), Dim::parameter("gf_plate_1_base_length", 42.0));
         let mut plan = Plan::default();
         let seam = Seam { along_y: true, at: 5, first: 0, count: 4, before: 0, after: 1 };
-        dovetails(&mut plan, "gfPlate1", &[seam], &[json!("A"), json!("B")], &w, &l, 0.25, 0.15, -5.0);
+        dovetails(&mut plan, "gf_plate_1", &[seam], &[json!("A"), json!("B")], &w, &l, 0.25, 0.15, -5.0);
         let points = &plan.steps.iter().find(|s| s.name == "dovetail 1 outline").unwrap().args["points"];
         let value = |p: &Value| p.as_str().unwrap().to_string();
         // Across the seam at x = 5 cells less the clearance, the head 1.2 mm past it.

@@ -174,11 +174,11 @@ mod tests {
 
     #[test]
     fn parameters_make_expressions() {
-        let w = Dim::parameter("gfBin1_baseWidth", 42.0);
+        let w = Dim::parameter("gf_bin_1_base_width", 42.0);
         let d = &w * 2.0 - Dim::length(0.5);
         assert_eq!(d.value, 83.5);
         assert!(d.is_expression);
-        assert_eq!(d.length_expr(), "(gfBin1_baseWidth * 2) - 0.5 mm");
+        assert_eq!(d.length_expr(), "(gf_bin_1_base_width * 2) - 0.5 mm");
     }
 
     #[test]

@@ -1,5 +1,5 @@
 {
-  "description": "A 2x2x3 bin set to 4 by 3 bases in the Parameters table grows into one body, the same as a new 4x3x3 bin: feet, body, lip and pockets follow gfBin1_widthU and gfBin1_lengthU",
+  "description": "A 2x2x3 bin set to 4 by 3 bases in the Parameters table grows into one body, the same as a new 4x3x3 bin: feet, body, lip and pockets follow gf_bin_1_width_u and gf_bin_1_length_u",
   "steps": [
     {
       "plugin": "bin",
@@ -13,14 +13,14 @@
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfBin1_widthU",
+        "name": "gf_bin_1_width_u",
         "value": 4
       }
     },
     {
       "command": "parameters.change",
       "params": {
-        "name": "gfBin1_lengthU",
+        "name": "gf_bin_1_length_u",
         "value": 3
       }
     },

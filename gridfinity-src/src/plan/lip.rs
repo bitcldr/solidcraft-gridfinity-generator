@@ -416,7 +416,7 @@ mod tests {
 
     fn full_input<'a>(gw: &'a Dim, gl: &'a Dim, w: &'a Dim, l: &'a Dim, top: &'a Dim, notches: bool) -> LipInput<'a> {
         LipInput {
-            scope: "gfBin1", lip_type: LipType::Full, has_notches: notches, cell_width: gw, cell_length: gl, columns: 2.0, rows: 1.0,
+            scope: "gf_bin_1", lip_type: LipType::Full, has_notches: notches, cell_width: gw, cell_length: gl, columns: 2.0, rows: 1.0,
             grid_width: gw, grid_length: gl, width: w, length: l, top, xy_clearance: 0.25, corner_radius: 3.75, wall_thickness: 1.2,
             is_trimmed: true, bottom_chamfer: false, has_scoop: false, shape: None,
         }
@@ -483,7 +483,7 @@ mod tests {
         let (w, l) = (&gw - &Dim::length(0.5), &gl - &Dim::length(0.5));
         let top = Dim::parameter("top", 16.0);
         lip(&mut plan, &LipInput {
-            scope: "gfBin1", lip_type: LipType::Light, has_notches: false, cell_width: &gw, cell_length: &gl, columns: 1.0, rows: 1.0, grid_width: &gw, grid_length: &gl, width: &w, length: &l, top: &top,
+            scope: "gf_bin_1", lip_type: LipType::Light, has_notches: false, cell_width: &gw, cell_length: &gl, columns: 1.0, rows: 1.0, grid_width: &gw, grid_length: &gl, width: &w, length: &l, top: &top,
             xy_clearance: 0.25, corner_radius: 3.75, wall_thickness: 1.2, is_trimmed: true, bottom_chamfer: true, has_scoop: false, shape: None,
         });
         let socket = plan.steps.iter().find(|s| s.name == "Lip cutout rectangle").unwrap();
