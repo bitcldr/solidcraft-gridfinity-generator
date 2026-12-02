@@ -1,130 +1,95 @@
 {
-  "description": "A fill on a picked drawer floor: a rectangular drawer, then the same drawer with a block in its back right corner, which leaves an L-shaped floor",
-  "kind": "variants",
+  "description": "Picking a drawer floor in the Baseplate dialog: the typed 294 x 194 mm area of the drawer's inside covers the block in its back right corner, and the picked L-shaped floor leaves the block free",
+  "kind": "dialog",
   "size": [
     640,
-    420
+    520
   ],
+  "entry": "baseplate",
   "zoom": 1.15,
-  "hold": 2.0,
   "bodies": {
     "Body1": "color=#9aa7b4"
   },
-  "variants": [
+  "before": [
     {
-      "caption": "Rectangular floor",
-      "steps": [
-        {
-          "command": "solid.box",
-          "params": {
-            "length": 300,
-            "width": 200,
-            "height": 40
-          }
-        },
-        {
-          "command": "solid.shell",
-          "params": {
-            "body": "Body1",
-            "faces": [
-              [
-                150,
-                100,
-                40
-              ]
-            ],
-            "thickness": "3 mm"
-          }
-        },
-        {
-          "plugin": "baseplate",
-          "params": {
-            "sizingMode": "Fill area",
-            "printBed": "Custom",
-            "bedWidth": 180,
-            "bedLength": 180,
-            "hasDovetails": true,
-            "floor": [
-              {
-                "type": "face",
-                "body": "Body1",
-                "index": 7,
-                "point": [
-                  70.88,
-                  129.12,
-                  3.0
-                ]
-              }
-            ]
-          }
-        }
-      ]
+      "command": "solid.box",
+      "params": {
+        "length": 300,
+        "width": 200,
+        "height": 40,
+        "corner": [
+          -3,
+          -3,
+          -3
+        ]
+      }
     },
     {
-      "caption": "L-shaped floor",
-      "steps": [
-        {
-          "command": "solid.box",
-          "params": {
-            "length": 300,
-            "width": 200,
-            "height": 40
-          }
-        },
-        {
-          "command": "solid.shell",
-          "params": {
+      "command": "solid.shell",
+      "params": {
+        "body": "Body1",
+        "faces": [
+          [
+            147,
+            97,
+            37
+          ]
+        ],
+        "thickness": "3 mm"
+      }
+    },
+    {
+      "command": "solid.box",
+      "params": {
+        "length": 100,
+        "width": 80,
+        "height": 37,
+        "corner": [
+          197,
+          117,
+          0
+        ],
+        "operation": "join",
+        "targets": [
+          "Body1"
+        ]
+      }
+    }
+  ],
+  "values": {
+    "sizingMode": "Fill area",
+    "areaWidth": 294,
+    "areaLength": 194,
+    "printBed": "Custom",
+    "bedWidth": 180,
+    "bedLength": 180,
+    "hasMagnetSockets": false,
+    "hasScrewHoles": false
+  },
+  "actions": [
+    {
+      "wait": 0.8
+    },
+    {
+      "pick": {
+        "field": "floor",
+        "value": [
+          {
+            "type": "face",
             "body": "Body1",
-            "faces": [
-              [
-                150,
-                100,
-                40
-              ]
-            ],
-            "thickness": "3 mm"
-          }
-        },
-        {
-          "command": "solid.box",
-          "params": {
-            "length": 100,
-            "width": 80,
-            "height": 37,
-            "corner": [
-              200,
-              120,
-              3
-            ],
-            "operation": "join",
-            "targets": [
-              "Body1"
+            "index": 9,
+            "point": [
+              60.22,
+              105.81,
+              0.0
             ]
           }
-        },
-        {
-          "plugin": "baseplate",
-          "params": {
-            "sizingMode": "Fill area",
-            "printBed": "Custom",
-            "bedWidth": 180,
-            "bedLength": 180,
-            "hasDovetails": true,
-            "floor": [
-              {
-                "type": "face",
-                "body": "Body1",
-                "index": 9,
-                "point": [
-                  63.220155741603456,
-                  108.80541370230529,
-                  3.0
-                ]
-              }
-            ]
-          }
-        }
-      ]
+        ],
+        "text": "1 face"
+      }
+    },
+    {
+      "wait": 1.5
     }
   ]
 }

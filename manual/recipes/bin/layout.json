@@ -1,15 +1,45 @@
 {
-  "description": "Compartments drawn with letters: AAB/CDB, then C made 15 mm deep with its own label",
+  "description": "Compartments drawn with letters: AAB/CDB, then C made 15 mm deep with the label Washers, then D labelled Hex. Label text is empty, so A and B have tabs without labels",
   "kind": "dialog",
-  "size": [640, 520],
+  "size": [
+    640,
+    520
+  ],
   "entry": "bin",
   "zoom": 1.25,
   "pitch": 0.2,
-  "values": {"binWidth": 3, "binLength": 2, "binHeight": 4, "hasScoop": true, "hasTab": true, "labelText": "M3; M4; M5; Nuts", "labelStyle": "Raised body"},
-  "bodies": {"Bin label": "color=#e4572e"},
+  "values": {
+    "binWidth": 3,
+    "binLength": 2,
+    "binHeight": 4,
+    "hasScoop": true,
+    "hasTab": true,
+    "labelStyle": "Raised body"
+  },
+  "bodies": {
+    "Bin label": "color=#e4572e"
+  },
   "actions": [
-    {"type": {"field": "compartmentPockets", "text": "AAB/CDB"}},
-    {"type": {"field": "compartmentPockets", "text": "AAB/CDB; C,15: Washers"}},
-    {"wait": 1.0}
+    {
+      "type": {
+        "field": "compartmentPockets",
+        "text": "AAB/CDB"
+      }
+    },
+    {
+      "type": {
+        "field": "compartmentPockets",
+        "text": "AAB/CDB; C,15: Washers"
+      }
+    },
+    {
+      "type": {
+        "field": "compartmentPockets",
+        "text": "AAB/CDB; C,15: Washers; D: Hex"
+      }
+    },
+    {
+      "wait": 1.0
+    }
   ]
 }

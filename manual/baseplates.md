@@ -24,7 +24,7 @@ In Fill area, the plate fills an area, such as a drawer. The plugin finds the ce
 
 ## Pick a drawer floor
 
-![A fill on a picked rectangular drawer floor, then on the same drawer with a block in its back right corner](assets/baseplate/floor.gif)
+![The Baseplate dialog filling a drawer: the typed area of its inside runs under the block in its back right corner, then the picked L-shaped floor leaves the block free](assets/baseplate/floor.gif)
 
 If the drawer is in the design, you can pick its floor instead of typing the area. The plate takes the floor's size, less the clearance on every side, and sits on the floor. The floor must be flat and face up.
 

@@ -48,7 +48,7 @@ The Label text field labels the compartments. One text labels all of them. Label
 
 ## Compartment layout
 
-![The Bin dialog drawing the compartments AAB/CDB with letters, then making C shallower and labelling D, beside the bin](assets/bin/layout.gif)
+![The Bin dialog drawing the compartments AAB/CDB with letters, then making C 15 mm deep with the label Washers, then labelling D Hex, beside the bin](assets/bin/layout.gif)
 
 The Compartment layout field joins cells into bigger compartments. You can draw the layout with letters or list the compartments with numbers.
 
