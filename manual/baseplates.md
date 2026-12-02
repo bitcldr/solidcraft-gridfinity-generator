@@ -28,14 +28,31 @@ In Fill area, the plate fills an area, such as a drawer. The plugin finds the ce
 
 If the drawer is in the design, you can pick its floor instead of typing the area. The plate takes the floor's size, less the clearance on every side, and sits on the floor. The floor must be flat and face up.
 
-The drawer must be a body in the design, for example one that you modelled or imported. Drawer floor is not a list to choose from. You fill it by a click in the model:
+The drawer must be a body in the design, for example one that you modelled or imported. Drawer floor is not a list to choose from. You fill it with a click in the model.
 
-1. Set Sizing to Fill area.
-2. Click the Drawer floor field. It shows Select until you pick a face.
-3. Click the floor of the drawer in the model. The field then shows the face.
-4. Click Run.
+To model a drawer for a test, start in an empty design. If you already have the drawer, go to the next procedure.
 
-If you change the design while the dialog is open, for example with an undo, SolidCraft clears the pick. Then pick the floor again.
+1. Click New Sketch, select the XY plane, and draw a 300 x 200 mm rectangle. Then click Finish Sketch.
+2. Click Extrude, select the rectangle, and extrude it 40 mm.
+3. Click Shell, select the top face of the box, and set the thickness to 3 mm. Then click OK.
+
+The drawer is now open at the top, and its floor is 294 x 194 mm.
+
+To fill the drawer:
+
+1. Click Baseplate in the ribbon.
+2. Set Sizing to Fill area.
+3. Under Print bed, select your printer. For another printer, select Custom and type the bed size.
+4. Click the Drawer floor field. It shows Select until you pick a face.
+5. Click the floor inside the walls. Do not click a wall top or the outside bottom.
+6. Make sure that the field shows the face.
+7. Click Run.
+
+The plate fills the floor, less the clearance on every side, in pieces that fit your bed.
+
+For an L-shaped floor, add a block in a corner before you open the dialog. For example, sketch a 100 x 80 mm rectangle on the floor, in the back right corner. Extrude it up to the rim, and join it to the drawer. The plugin then leaves out the cells on the block and trims the plate around it.
+
+If you change the design while the dialog is open, for example with an undo, SolidCraft clears the pick. Then pick the floor again. If the dialog says "no whole cell fits on the picked floor", the floor is too small for one cell.
 
 A floor does not have to be a rectangle. It can be an L or a U. It can also have a cut corner or a hole for a pipe. The plate then fills the rectangle around the floor, and the plugin tests each cell against the floor:
 
