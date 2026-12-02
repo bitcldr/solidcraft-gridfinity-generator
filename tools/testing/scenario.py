@@ -58,12 +58,15 @@ def limited(fuel, tmp):
     return package
 
 
-def script_for(scenario, approval_hash, tmp):
+def script_for(scenario, approval_hash, tmp=None):
+    """The CLI script of a scenario's steps. `tmp` holds the package copies that steps with `fuel` run."""
     steps = []
     for step in scenario["steps"]:
         if "plugin" in step:
             package, step_approval = PACKAGE, approval_hash
             if "fuel" in step:
+                if tmp is None:
+                    raise ValueError("a step with `fuel` needs a folder for the package copy")
                 package = limited(step["fuel"], tmp)
                 step_approval = approval(package)
             steps.append({"command": "plugin.run", "params": {"path": str(package), "approval": step_approval, "entry": step["plugin"], "params": step.get("params", {})}})

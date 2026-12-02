@@ -32,6 +32,16 @@ def entry_fields(entry):
     return set(schema.get("properties", {}))
 
 
+class Script(unittest.TestCase):
+    def test_the_scenario_script_takes_a_recipe_without_fuel_steps(self):
+        # make_gifs builds its scripts with the scenario runner's script_for, without a folder.
+        script = mg.script_for({"steps": [{"plugin": "bin", "params": {"binWidth": 2}}, {"command": "inspect.measure"}]}, "hash")
+        self.assertEqual(script[0]["command"], "plugin.run")
+        self.assertEqual(script[0]["params"]["entry"], "bin")
+        self.assertEqual(script[0]["params"]["approval"], "hash")
+        self.assertEqual(script[1], {"command": "inspect.measure", "params": {}})
+
+
 class Recipes(unittest.TestCase):
     def test_every_recipe_names_a_kind_and_known_fields(self):
         recipes = sorted(mg.RECIPES.rglob("*.json"))
