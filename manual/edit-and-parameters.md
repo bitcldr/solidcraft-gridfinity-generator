@@ -26,7 +26,7 @@ Each bin and each baseplate has its own user parameters. Their names start with 
 | `gfBin1_heightUnit` | The size of one height unit, 7 mm by default | At once |
 | `gfBin1_label`, `gfBin1_label2`... | The label texts, one per compartment | At once |
 | `gfPlate1_baseWidth`, `gfPlate1_baseLength` | The size of one cell | At once |
-| `gfPlate1_widthU`, `gfPlate1_lengthU` | A plate's size in cells, in grid units without a custom shape | With Edit Part |
+| `gfPlate1_widthU`, `gfPlate1_lengthU` | A plate's size in cells, in grid units without a custom shape | At once for most plates, see below; else with Edit Part |
 | `gfPlate1_paddingLeft`, `gfPlate1_paddingTop`... | The padding on that side. A side without padding has none. | At once |
 
 At once means that the part changes as soon as you change the parameter. With Edit Part means that the new value shows in the part's dialog, and Run builds the part again with it.
@@ -65,11 +65,13 @@ The bin keeps its place, so a bin that grows can run into the one beside it. The
 
 ### Change a plate's size in cells
 
-A plate in grid units has `gfPlate1_widthU` and `gfPlate1_lengthU`:
+A plate in grid units without a custom shape has `gfPlate1_widthU` and `gfPlate1_lengthU`. Most such plates follow them at once, with their sockets, holes, padding and bottom chamfer. A plate with connection holes or joint origins keeps its size, because these are laid out for one size. To resize such a plate:
 
 1. In the Parameters table, set `gfPlate1_widthU` to the new width.
 2. Click Edit Part and pick the plate.
 3. Click Run.
+
+Give whole numbers of at least 1. The plate keeps its place, so a plate that grows can run into the one beside it.
 
 ## Remembered values
 

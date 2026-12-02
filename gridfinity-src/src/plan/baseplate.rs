@@ -374,6 +374,13 @@ impl BaseplateInput {
         })
     }
 
+    /// Whether the plate's size follows its `widthU` and `lengthU` parameters at once: a
+    /// rectangle in grid units. Connection holes and joint origins are laid out for one size, so
+    /// a plate with them keeps its size, and so do a custom shape and a filled area.
+    pub fn follows_size(&self) -> bool {
+        self.sizing == Sizing::GridUnits && !self.has_custom_shape && !self.has_cut_connection_holes() && !self.has_joint_origins
+    }
+
     /// Whether the connection holes are cut: on a skeletonized plate only, as in Fusion.
     pub fn has_cut_connection_holes(&self) -> bool {
         self.plate_type == PlateType::Skeletonized && self.has_connection_holes
@@ -933,7 +940,22 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
     let cell_start = Dim::length(-c);
     let plate = block(&mut plan, scope, "Socket cell", [&cell_start, &cell_start], [&(w - &clearance), &(l - &clearance)], grid_top, grid_height + grid_top);
     plan.push("Socket cell cut", "solid.combine", json!({"target": plate, "tools": [socket], "operation": "cut", "name": format!("{scope} Socket cell cut")}));
-    if shape.columns > 1 && shape.rows > 1 && shape.columns * shape.rows > LARGE_GRID {
+    // A plate that follows its size parameters: one pattern of the cell, joined, counted by them.
+    // Neighbouring cells share a face, so the pattern joins them into one body at any count.
+    let follows = match (&dims.width_u, &dims.length_u) {
+        (Some(x), Some(y)) if input.follows_size() && shape.pieces.is_none() && shape.cells.is_none() && shape.half_cells == HalfCells::default() => Some((x.clone(), y.clone())),
+        _ => None,
+    };
+    if let Some((count_x, count_y)) = &follows {
+        plan.push(
+            "Socket cell grid",
+            "solid.pattern.rectangular",
+            json!({
+                "bodies": [plate], "dir1": [1, 0, 0], "count1": count_x.number_expr(), "spacing1": w.length_expr(),
+                "dir2": [0, 1, 0], "count2": count_y.number_expr(), "spacing2": l.length_expr(), "join": true, "name": format!("{scope} Socket cell grid"),
+            }),
+        );
+    } else if shape.columns > 1 && shape.rows > 1 && shape.columns * shape.rows > LARGE_GRID {
         // A large grid joins faster a row at a time: one row of cells, then the rows.
         plan.push(
             "Socket cell row",
@@ -981,9 +1003,13 @@ pub fn plan_baseplate(input: &BaseplateInput, existing: &[String]) -> BaseplateP
     let edge = Dim::length(shape.edge_clearance);
     let cells_min_x = if h.left { &Dim::length(-c) - &(w / 2.0) } else { Dim::length(-c) };
     let cells_min_y = if h.bottom { &Dim::length(-c) - &(l / 2.0) } else { Dim::length(-c) };
-    let cells_max_x = &(w * shape.columns as f64) - &clearance;
+    let span = |unit: &Dim, cells: u32, count: Option<&Dim>| match count {
+        Some(count) => unit * count,
+        None => unit * cells as f64,
+    };
+    let cells_max_x = &span(w, shape.columns, follows.as_ref().map(|f| &f.0)) - &clearance;
     let cells_max_x = if h.right { &cells_max_x + &(w / 2.0) } else { cells_max_x };
-    let cells_max_y = &(l * shape.rows as f64) - &clearance;
+    let cells_max_y = &span(l, shape.rows, follows.as_ref().map(|f| &f.1)) - &clearance;
     let cells_max_y = if h.top { &cells_max_y + &(l / 2.0) } else { cells_max_y };
     // A side without padding has a plain 0, never a parameter, and is left out of the expression.
     let low = |at: &Dim, padding: &Dim| {
@@ -1459,6 +1485,25 @@ mod tests {
     }
 
     #[test]
+    fn a_plate_in_grid_units_follows_its_size_parameters() {
+        let grid = |plan: &Plan| plan.steps.iter().find(|s| s.name == "Socket cell grid").map(|s| s.args.clone());
+        let plan = plan_for(json!({"plateWidth": 3, "plateLength": 2, "hasPadding": true, "paddingRight": 4}));
+        let args = grid(&plan).unwrap();
+        assert_eq!((args["count1"].clone(), args["count2"].clone(), args["join"].clone()), (json!("gfPlate1_widthU"), json!("gfPlate1_lengthU"), json!(true)));
+        assert!(!plan.steps.iter().any(|s| s.name == "Socket cells join"));
+        assert_eq!(step(&plan, "Padding right outline").args["p0"][0], "(gfPlate1_baseWidth * gfPlate1_widthU) - 0.25 mm");
+        // A 1x1 plate follows too, with a pattern of one.
+        assert_eq!(grid(&plan_for(json!({"plateWidth": 1, "plateLength": 1}))).unwrap()["count1"], "gfPlate1_widthU");
+        // Laid out for one size: fixed counts and a join, as before.
+        for extra in [json!({"hasCustomShape": true, "shapeCells": "#./##"}), json!({"plateType": "Skeletonized", "hasConnectionHoles": true}), json!({"hasJointOrigins": true})] {
+            let mut params = json!({"plateWidth": 2, "plateLength": 2});
+            params.as_object_mut().unwrap().extend(extra.as_object().unwrap().clone());
+            let plan = plan_for(params);
+            assert!(grid(&plan).is_none_or(|a| a["count1"] == 2), "{extra} follows");
+        }
+    }
+
+    #[test]
     fn a_plate_takes_the_next_plate_prefix() {
         let bin = plan_baseplate(&BaseplateInput::default(), &["gfPlate1_baseWidth".to_string(), "gfBin2_baseWidth".to_string()]);
         assert_eq!(bin.prefix, "gfPlate2");
@@ -1474,7 +1519,7 @@ mod tests {
         assert_eq!(cell.args["distance"], "4.5 mm");
         assert_eq!(step(&plan, "Socket cell sketch").args["offset"], "-0.5 mm");
         let grid = step(&plan, "Socket cell grid");
-        assert_eq!((grid.args["count1"].clone(), grid.args["count2"].clone()), (json!(2), json!(2)));
+        assert_eq!((grid.args["count1"].clone(), grid.args["count2"].clone()), (json!("gfPlate1_widthU"), json!("gfPlate1_lengthU")));
     }
 
     #[test]
@@ -1493,7 +1538,7 @@ mod tests {
     fn the_outline_stops_the_edge_clearance_short_of_the_cells() {
         let plan = plan_for(json!({"plateWidth": 2, "plateLength": 2}));
         let outline = step(&plan, "Plate outline trim outline");
-        assert_eq!(outline.args["p1"], json!(["((gfPlate1_baseWidth * 2) - 0.25 mm) - 0.05 mm", "((gfPlate1_baseLength * 2) - 0.25 mm) - 0.05 mm"]));
+        assert_eq!(outline.args["p1"], json!(["((gfPlate1_baseWidth * gfPlate1_widthU) - 0.25 mm) - 0.05 mm", "((gfPlate1_baseLength * gfPlate1_lengthU) - 0.25 mm) - 0.05 mm"]));
         assert_eq!(outline.args["radius"], "3.75 mm");
     }
 
@@ -1520,7 +1565,7 @@ mod tests {
         assert!(!n.contains(&"Padding right") && !n.contains(&"Padding top"));
         // The left strip runs the plate's full length, the bottom one between the cells' sides.
         assert_eq!(step(&plan, "Padding left outline").args["p0"], json!(["-0.2 mm - gfPlate1_paddingLeft", "-0.2 mm - gfPlate1_paddingBottom"]));
-        assert_eq!(step(&plan, "Padding bottom outline").args["p1"], json!(["(gfPlate1_baseWidth * 2) - 0.25 mm", "-0.25 mm + 0 * gfPlate1_baseWidth"]));
+        assert_eq!(step(&plan, "Padding bottom outline").args["p1"], json!(["(gfPlate1_baseWidth * gfPlate1_widthU) - 0.25 mm", "-0.25 mm + 0 * gfPlate1_baseWidth"]));
         assert_eq!(step(&plan, "Plate outline trim outline").args["p0"], json!(["-0.2 mm - gfPlate1_paddingLeft", "-0.2 mm - gfPlate1_paddingBottom"]));
     }
 

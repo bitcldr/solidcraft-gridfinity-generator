@@ -10,6 +10,8 @@ The size is in bases along X and Y, and the height is in height units of 7 mm. A
 
 A new bin goes on the free grid spot nearest the origin, clear of the other bins. You can also center it on the origin.
 
+To change the size later, set `gfBin1_widthU`, `gfBin1_lengthU` or `gfBin1_heightU` in the Parameters table. Most bins follow at once. See [Change a bin's size in bases](edit-and-parameters.md#change-a-bins-size-in-bases).
+
 ## Shape
 
 ![The Bin dialog making a custom L shape, half bases and an overhang, beside the bin](assets/bin/shapes.gif)

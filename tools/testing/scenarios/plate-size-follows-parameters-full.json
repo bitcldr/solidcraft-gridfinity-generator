@@ -1,0 +1,61 @@
+{
+  "description": "A full 3x2 plate with magnets, screws and padding on the left and top, set to 2 by 4 cells, matches a new 2x4 plate, bottom chamfer and padding included",
+  "steps": [
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 3,
+        "plateLength": 2,
+        "plateType": "Full",
+        "hasMagnetSockets": true,
+        "hasScrewHoles": true,
+        "hasPadding": true,
+        "paddingLeft": 5,
+        "paddingTop": 3
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfPlate1_widthU",
+        "value": 2
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfPlate1_lengthU",
+        "value": 4
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 3,
+      "pointer": "/body_count",
+      "equals": 1
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/volume_mm3",
+      "approx": 108137.324,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/0",
+      "approx": 83.7,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/1",
+      "approx": 170.7,
+      "tolerance": 1e-06
+    }
+  ]
+}

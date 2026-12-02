@@ -1,0 +1,55 @@
+{
+  "description": "A light 2x2 plate set to 4 by 3 cells in the Parameters table grows into one body, the same as a new 4x3 plate",
+  "steps": [
+    {
+      "plugin": "baseplate",
+      "params": {
+        "plateWidth": 2,
+        "plateLength": 2
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfPlate1_widthU",
+        "value": 4
+      }
+    },
+    {
+      "command": "parameters.change",
+      "params": {
+        "name": "gfPlate1_lengthU",
+        "value": 3
+      }
+    },
+    {
+      "command": "inspect.measure",
+      "params": {}
+    }
+  ],
+  "expect": [
+    {
+      "step": 3,
+      "pointer": "/body_count",
+      "equals": 1
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/volume_mm3",
+      "approx": 15682.612,
+      "tolerance": 1e-05
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/0",
+      "approx": 167.7,
+      "tolerance": 1e-06
+    },
+    {
+      "step": 3,
+      "pointer": "/bodies/0/bbox/max/1",
+      "approx": 125.7,
+      "tolerance": 1e-06
+    }
+  ]
+}

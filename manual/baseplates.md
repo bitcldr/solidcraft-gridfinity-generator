@@ -12,6 +12,8 @@ A plate is light, skeletonized or full. A full or skeletonized plate can have ma
 
 In Grid units, you give the cells along X and Y, with optional padding on each side.
 
+To change the size later, set `gfPlate1_widthU` or `gfPlate1_lengthU` in the Parameters table. See [Change a plate's size in cells](edit-and-parameters.md#change-a-plates-size-in-cells).
+
 ![The Baseplate dialog set to a T shape, then Run building the plate feature by feature](assets/baseplate/shape.gif)
 
 A custom shape leaves cells out, for example an L or a T around something in the drawer. It uses the same text as a bin's shape: `###/.#./.#.` is a T. A shaped plate takes no padding.
