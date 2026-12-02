@@ -10,6 +10,9 @@ Actions, in order:
     {"click": "hasScoop"}                                  # a checkbox
     {"type": {"field": "binWidth", "text": "3"}}           # select the field's text, type, Enter
     {"select": {"field": "binType", "item": "Shelled"}}    # open a dropdown, pick by value or title
+    {"pick": {"field": "floor", "value": [{...}], "text": "1 face"}}  # click a selection field, then
+                                                           # the pick in the model: its value as the
+                                                           # plugin gets it, and the field's text
     {"wait": 0.8}                                          # seconds
     {"steps": [...]}                                       # commands run after the plugin from now
                                                            # on, such as a move to part the pieces
@@ -233,6 +236,17 @@ class Recorder:
         self.js("([k, v]) => dlg.set(k, v)", [key, option["const"]])
         self.new_state()
 
+    def pick(self, key, value, text):
+        field = self.field(key)
+        if field["kind"] != "selection":
+            raise KeyError(f"{key} is not a selection field")
+        self.scroll_to(key)
+        self.move(*self.point_at(self.js("k => dlg.box(k)", key), (0.5, 0.5)))
+        self.press()
+        self.shot(0.3)
+        self.js("([k, v, t]) => dlg.pick(k, v, t)", [key, value, text])
+        self.new_state()
+
     def play(self, actions, hold):
         self.hold(hold)
         for action in actions:
@@ -242,6 +256,8 @@ class Recorder:
                 self.type(action["type"]["field"], str(action["type"]["text"]))
             elif "select" in action:
                 self.select(action["select"]["field"], action["select"]["item"])
+            elif "pick" in action:
+                self.pick(action["pick"]["field"], action["pick"]["value"], action["pick"].get("text", "1 face"))
             elif "wait" in action:
                 self.hold(action["wait"])
                 continue

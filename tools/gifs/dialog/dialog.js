@@ -13,6 +13,7 @@
   let editing = null; // {key, text, selected}
   let menu = null; // {key, hover}
   let scrollTop = 0;
+  let picked = {}; // key: what a selection field shows after a pick
 
   const escape = (s) => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
 
@@ -54,7 +55,7 @@
       inner = `<span>${escape(shown(field, values[field.key]))}</span>${ARROW}`;
     } else if (field.kind === "selection") {
       cls += " wide";
-      inner = "";
+      inner = picked[field.key] ? `<span>${escape(picked[field.key])}</span>` : "";
     } else {
       cls += field.kind === "text" ? " wide text" : " number";
       if (focused) {
@@ -141,12 +142,19 @@
       editing = null;
       menu = null;
       scrollTop = 0;
+      picked = {};
       draw();
       return document.fonts.ready.then(() => true);
     },
     values: () => ({ ...values }),
     set(key, value) {
       values[key] = value;
+      draw();
+    },
+    // A selection field after a pick in the model: its value, and the text the field shows.
+    pick(key, value, text) {
+      values[key] = value;
+      picked[key] = text;
       draw();
     },
     // Where a part is, in dialog pixels: the field's box, a checkbox's tick, a menu item, Run.
