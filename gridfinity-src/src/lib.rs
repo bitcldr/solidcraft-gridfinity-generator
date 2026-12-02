@@ -30,6 +30,9 @@ mod component {
         fn run(&mut self, command: &str, args: &str) -> Result<String, String> {
             commands::run(command, args).map_err(|e| match e {
                 PluginError::CommandFailed(f) => f.reason,
+                // A refused input, such as an unknown body, is the step's failure: the plan
+                // names the step and its arguments.
+                PluginError::InvalidInput(f) => format!("{}: {}", f.field, f.reason),
                 other => {
                     let text = format!("{other:?}");
                     self.passthrough = Some(other);
