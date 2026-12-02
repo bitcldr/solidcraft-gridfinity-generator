@@ -1,7 +1,7 @@
 {
   "id": "gridfinity",
   "name": "Gridfinity Generator",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "updates": {
     "github": "bitcldr/solidcraft-gridfinity-generator"
   },
