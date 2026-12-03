@@ -18,7 +18,7 @@ ffmpeg. Steps have the format of the scenarios (see tools/testing/scenario.py): 
       "dpi": 60,                # sheet: pixels per inch of paper, default 60
       "variants": [{"caption": "...", "steps": [...], "bodies": {...}}, ...],  # bodies: as below,
                                 # for this variant in place of the recipe's
-      "size": [640, 400],       # pixels, default 640 by 400
+      "size": [640, 400],       # points, default 640 by 400; the GIF has SCALE pixels a point
       "fps": 12,                # build and turntable frames per second, default 12
       "frames": 48,             # turntable frames, default 48
       "hold": 1.5,              # seconds on each variant and on a build's last frame, default 1.5
@@ -31,6 +31,12 @@ ffmpeg. Steps have the format of the scenarios (see tools/testing/scenario.py): 
       "values": {...},          # dialog: the values it opens with, over the schema defaults
       "actions": [...],         # dialog: clicks, typing and picks (see tools/gifs/dialog_frames.py)
       "before": [...],          # dialog: steps run first in each design, such as a baseplate
+      "after": [...],           # dialog: steps run after the plugin in each design, such as a
+                                # cut that shows the part in section
+      "parameters": [{"name": "gf_bin_1_width_u", "value": 2, "integer": true}, ...],
+                                # dialog: instead of an entry's dialog, the Parameters table with
+                                # these user parameters; "before" makes the part, and each value
+                                # typed in changes its parameter
       "dialog_width": 392,      # dialog: its width in pixels, default 392
       "preview": true,          # dialog: the model follows each change; false leaves it as it was
                                 # until a Run action, as with the dialog's Preview off
@@ -76,6 +82,8 @@ PLUGIN = ROOT / "gridfinity" / "plugin.json"
 RECIPES = ROOT / "manual" / "recipes"
 ASSETS = ROOT / "manual" / "assets"
 CAPTION_FONT = "Arial:bold"
+# Pixels a point in every frame.
+SCALE = 2
 
 
 def font_file(name):
@@ -116,7 +124,10 @@ class Recipe:
         self.tmp = tmp
         self.jobs = jobs
         self.env = dict(os.environ, SOLIDCRAFT_SETTINGS_DIR=str(tmp / "settings"))
-        self.width, self.height = self.data.get("size", [640, 400])
+        # In points; the frames render at SCALE pixels a point, so text and edges stay sharp on
+        # high-density screens.
+        self.points = self.data.get("size", [640, 400])
+        self.width, self.height = (v * SCALE for v in self.points)
         self.names = {}
 
     def cli(self, *args):
@@ -236,16 +247,29 @@ class Recipe:
         model it previews. A Run action then plays the build of the last state."""
         import dialog_frames
 
-        entry = self.data["entry"]
-        values = {**DEFAULTS[entry], **self.data.get("values", {})}
-        plugin = json.loads(PLUGIN.read_text())
+        parameters = self.data.get("parameters")
+        if parameters:
+            # The Parameters table drawn as a dialog: one number field per user parameter.
+            entry = "parameters"
+            values = {p["name"]: p["value"] for p in parameters}
+            properties = {p["name"]: {"type": "integer" if p.get("integer") else "number", "title": p["name"], **({"unit": p["unit"]} if p.get("unit") else {})} for p in parameters}
+            plugin = {"name": "User parameters of the design", "version": "", "runtime": {"entries": [{"name": entry, "slots": [{"kind": "menu", "name": "Parameters"}], "input_schema": {"properties": properties}}]}}
+        else:
+            entry = self.data["entry"]
+            values = {**DEFAULTS[entry], **self.data.get("values", {})}
+            plugin = json.loads(PLUGIN.read_text())
         preview = self.data.get("preview", True)
         width = self.data.get("dialog_width", 392)
         frames, states, run_at = dialog_frames.record(
-            plugin, entry, values, self.data["actions"], self.tmp, width, self.height, self.data.get("fps", 15), self.data.get("hold", 1.2), preview
+            plugin, entry, values, self.data["actions"], self.tmp, width, self.points[1], self.data.get("fps", 15), self.data.get("hold", 1.2), preview,
+            table=bool(parameters), scale=SCALE,
         )
-        before = self.data.get("before", [])
-        steps_of = [before + [{"plugin": entry, "params": v}] + extra for v, extra in states]
+        before, after = self.data.get("before", []), self.data.get("after", [])
+        if parameters:
+            changes = lambda v: [{"command": "parameters.change", "params": {"name": k, "value": x}} for k, x in v.items() if x != values[k]]
+            steps_of = [before + changes(v) + after + extra for v, extra in states]
+        else:
+            steps_of = [before + [{"plugin": entry, "params": v}] + after + extra for v, extra in states]
         # Without a preview the model shows the design as it was, until Run builds the last state.
         shown = steps_of if preview else [before] * len(states)
         keys = [json.dumps(s, sort_keys=True) for s in shown]

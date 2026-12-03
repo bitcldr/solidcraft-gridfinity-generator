@@ -79,7 +79,8 @@
       html += fieldHtml(field);
     }
     // The host's own Preview checkbox ends every dialog.
-    html += `<div class="row"><div class="check"><div class="tick${spec.preview ? " on" : ""}">${spec.preview ? TICK : ""}</div><span class="check-label">Preview</span></div></div>`;
+    // The Parameters table has no Preview: its changes go into the design at once.
+    if (!spec.table) html += `<div class="row"><div class="check"><div class="tick${spec.preview ? " on" : ""}">${spec.preview ? TICK : ""}</div><span class="check-label">Preview</span></div></div>`;
     const content = $("content");
     content.innerHTML = html;
     content.style.top = `${-scrollTop}px`;
@@ -139,6 +140,8 @@
       d.style.setProperty("--height", `${spec.height}px`);
       $("name").textContent = spec.title;
       if (spec.icon) $("icon").src = spec.icon;
+      $("icon").style.display = spec.icon ? "" : "none";
+      if (spec.table) $("footer").innerHTML = '<div class="button cancel close-button">Close</div>';
       editing = null;
       menu = null;
       scrollTop = 0;

@@ -50,7 +50,7 @@ class Recipes(unittest.TestCase):
             recipe = json.loads(path.read_text())
             self.assertIn(recipe["kind"], ("build", "turntable", "variants", "dialog", "sheet"), path.name)
             if recipe["kind"] == "dialog":
-                fields = entry_fields(recipe["entry"])
+                fields = {p["name"] for p in recipe["parameters"]} if "parameters" in recipe else entry_fields(recipe["entry"])
                 unknown = set(recipe.get("values", {})) - fields
                 for action in recipe["actions"]:
                     for kind in ("type", "select", "pick"):

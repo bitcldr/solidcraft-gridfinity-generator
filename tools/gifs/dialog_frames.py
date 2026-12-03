@@ -273,7 +273,7 @@ class Recorder:
         return [(png, seconds, state) for png, seconds, state, _ in self.frames], self.states, self.run_at
 
 
-def record(plugin, entry, values, actions, out_dir, width, height, fps=15, hold=1.2, preview=True):
+def record(plugin, entry, values, actions, out_dir, width, height, fps=15, hold=1.2, preview=True, table=False, scale=1):
     """Plays the actions on the entry's dialog: ([(png, seconds, state)], [(values, steps after) of
     each state], the frame count when Run was clicked, or None)."""
     try:
@@ -282,10 +282,12 @@ def record(plugin, entry, values, actions, out_dir, width, height, fps=15, hold=
         raise RuntimeError(f"dialog GIFs need Playwright: run with `uv run --no-project --with {PLAYWRIGHT} python ...`") from error
     spec = dialog_spec(plugin, entry, values, width, height)
     spec["preview"] = preview
+    # The Parameters table: no icon, no Preview, and Close in place of Cancel and Run.
+    spec["table"] = table
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="chrome")
         try:
-            page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=1)
+            page = browser.new_page(viewport={"width": width, "height": height}, device_scale_factor=scale)
             page.goto(PAGE.as_uri())
             return Recorder(page, spec, out_dir, fps).play(actions, hold)
         finally:
