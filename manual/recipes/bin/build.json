@@ -1,5 +1,5 @@
 {
-  "description": "A 2x2x4 bin with magnet sockets and a label tab: the dialog filled in with the preview off, then Run builds it feature by feature",
+  "description": "A 2x2x4 bin with magnet sockets and a label tab: the dialog filled in, the model following each change as the live preview does, then Run builds it feature by feature",
   "kind": "dialog",
   "size": [
     640,
@@ -7,7 +7,6 @@
   ],
   "entry": "bin",
   "zoom": 1.25,
-  "preview": false,
   "build_fps": 8,
   "actions": [
     {

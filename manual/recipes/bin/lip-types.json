@@ -1,77 +1,55 @@
 {
-  "description": "The two lip types in section, through the top of the left wall of a 1x1x3 bin: the light lip's socket goes straight down into the wall, the full lip's narrows on to its inner tip over a support",
-  "kind": "variants",
+  "description": "The Bin dialog switching the lip from light to full, then trimming its top, beside a section through the top of a 1x1x3 bin's left wall, the inside on the right",
+  "kind": "dialog",
   "size": [
     640,
-    420
+    520
   ],
-  "hold": 2.5,
-  "zoom": 1.0,
+  "entry": "bin",
+  "zoom": 0.9,
   "yaw": 0.785398,
   "pitch": -0.6,
-  "variants": [
+  "grid": false,
+  "values": {
+    "binWidth": 1,
+    "binLength": 1,
+    "binHeight": 3,
+    "isLipTopTrimmed": false
+  },
+  "after": [
     {
-      "caption": "Light lip",
-      "steps": [
-        {
-          "plugin": "bin",
-          "params": {
-            "binWidth": 1,
-            "binLength": 1,
-            "binHeight": 3,
-            "lipType": "Light"
-          }
-        },
-        {
-          "command": "solid.box",
-          "params": {
-            "length": 9,
-            "width": 4,
-            "height": 20,
-            "corner": [
-              -1,
-              19,
-              12
-            ],
-            "operation": "intersect",
-            "targets": [
-              "Gridfinity bin 1x1x3"
-            ]
-          }
-        }
-      ]
-    },
-    {
-      "caption": "Full lip",
-      "steps": [
-        {
-          "plugin": "bin",
-          "params": {
-            "binWidth": 1,
-            "binLength": 1,
-            "binHeight": 3,
-            "lipType": "Full"
-          }
-        },
-        {
-          "command": "solid.box",
-          "params": {
-            "length": 9,
-            "width": 4,
-            "height": 20,
-            "corner": [
-              -1,
-              19,
-              12
-            ],
-            "operation": "intersect",
-            "targets": [
-              "Gridfinity bin 1x1x3"
-            ]
-          }
-        }
-      ]
+      "command": "solid.box",
+      "params": {
+        "length": 9,
+        "width": 4,
+        "height": 20,
+        "corner": [
+          -1,
+          19,
+          12
+        ],
+        "operation": "intersect",
+        "targets": [
+          "Gridfinity bin 1x1x3"
+        ]
+      }
     }
   ],
-  "grid": false
+  "actions": [
+    {
+      "wait": 0.8
+    },
+    {
+      "select": {
+        "field": "lipType",
+        "item": "Full"
+      }
+    },
+    {
+      "click": "isLipTopTrimmed"
+    },
+    {
+      "wait": 1.0
+    }
+  ]
 }

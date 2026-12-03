@@ -2,7 +2,7 @@
 
 The Bin button opens the Bin dialog. Click Run, and the plugin makes one bin in a component of its own.
 
-![The Bin dialog filled in, then Run building the bin feature by feature](assets/bin/build.gif)
+![The Bin dialog filled in, the bin following each change in the preview, then Run building it feature by feature](assets/bin/build.gif)
 
 ## Size
 
@@ -26,7 +26,7 @@ A bin is hollow, shelled or solid. The lip on top is light or full, with an opti
 
 ### Lip types
 
-![The light and the full lip in section, through the top of a bin's left wall, with the inside of the bin on the right](assets/bin/lip-types.gif)
+![The Bin dialog switching Lip type from Light to Full, then turning on Trim lip top, beside a section through the top of a bin's left wall, the inside on the right](assets/bin/lip-types.gif)
 
 The lip is the socket that the feet of a bin stacked on top sit in. Both types take the same feet, so bins with either lip stack on each other.
 
@@ -37,7 +37,7 @@ Trim lip top cuts the sharp top edge of the lip flat, so it does not break off. 
 
 ### Printable holes
 
-![The corner of a foot from below: a magnet socket with a screw hole, with a slot and a square between them, then a magnet socket alone](assets/bin/printable-holes.gif)
+![The Bin dialog turning on Screw holes beside the corner of a foot seen from below: the magnet socket gets a slot and a square under the screw hole](assets/bin/printable-holes.gif)
 
 A bin prints with its feet on the bed, so the ceiling of a magnet socket hangs in the air. A screw hole above the socket puts a hole in that ceiling. The printer cannot bridge a ceiling with a hole in it. So the plugin adds two printable layers, each 0.3 mm thick, between the socket and the screw hole:
 

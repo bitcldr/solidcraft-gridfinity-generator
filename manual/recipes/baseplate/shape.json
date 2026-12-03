@@ -1,5 +1,5 @@
 {
-  "description": "A T-shaped baseplate: the dialog filled in with the preview off, then Run builds it feature by feature",
+  "description": "A T-shaped baseplate: the dialog filled in, the plate following each change as the live preview does, then Run builds it feature by feature",
   "kind": "dialog",
   "size": [
     640,
@@ -7,7 +7,6 @@
   ],
   "entry": "baseplate",
   "zoom": 1.2,
-  "preview": false,
   "values": {
     "plateWidth": 3,
     "plateLength": 3,

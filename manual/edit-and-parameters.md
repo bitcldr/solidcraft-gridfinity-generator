@@ -35,7 +35,7 @@ At once means that the part changes as soon as you change the parameter. With Ed
 
 ### Change a bin's size in bases
 
-![A 2x2 bin with two labelled compartments resized in the Parameters table: gf_bin_1_width_u set to 3 and 4, then gf_bin_1_length_u set to 3, with no plugin run](assets/bin/resize.gif)
+![The Parameters table beside a 2x2 bin with two labelled compartments: gf_bin_1_width_u set to 3 and 4, then gf_bin_1_length_u set to 3, and the bin following each change with no plugin run](assets/bin/resize.gif)
 
 Most bins follow `gf_bin_1_width_u` and `gf_bin_1_length_u` at once. Set `gf_bin_1_width_u` to 4, and the bin grows to 4 bases wide. Its feet, walls, lip and compartments grow with it. You do not run the plugin again.
 

@@ -1,108 +1,81 @@
 {
-  "description": "A 2x2 bin with two labelled compartments resized in the Parameters table: gf_bin_1_width_u to 3 and 4, then gf_bin_1_length_u to 3, with no plugin run",
-  "kind": "variants",
+  "description": "The Parameters table resizing a 2x2 bin with two labelled compartments: gf_bin_1_width_u set to 3 and 4, then gf_bin_1_length_u set to 3; the bin follows each change, with no plugin run",
+  "kind": "dialog",
   "size": [
     640,
-    420
+    520
   ],
-  "hold": 1.6,
   "zoom": 1.0,
-  "variants": [
+  "before": [
     {
-      "caption": "gf_bin_1_width_u = 2",
-      "steps": [
-        {
-          "plugin": "bin",
-          "params": {
-            "binWidth": 2,
-            "binLength": 2,
-            "binHeight": 3,
-            "compartmentsX": 2,
-            "hasTab": true,
-            "labelText": "Nuts; Bolts",
-            "hasScoop": true
-          }
-        }
-      ]
+      "plugin": "bin",
+      "params": {
+        "binWidth": 2,
+        "binLength": 2,
+        "binHeight": 3,
+        "compartmentsX": 2,
+        "hasTab": true,
+        "labelText": "Nuts; Bolts",
+        "hasScoop": true
+      }
+    }
+  ],
+  "parameters": [
+    {
+      "name": "gf_bin_1_base_width",
+      "value": 42,
+      "unit": "mm"
     },
     {
-      "caption": "gf_bin_1_width_u = 3",
-      "steps": [
-        {
-          "plugin": "bin",
-          "params": {
-            "binWidth": 2,
-            "binLength": 2,
-            "binHeight": 3,
-            "compartmentsX": 2,
-            "hasTab": true,
-            "labelText": "Nuts; Bolts",
-            "hasScoop": true
-          }
-        },
-        {
-          "command": "parameters.change",
-          "params": {
-            "name": "gf_bin_1_width_u",
-            "value": 3
-          }
-        }
-      ]
+      "name": "gf_bin_1_base_length",
+      "value": 42,
+      "unit": "mm"
     },
     {
-      "caption": "gf_bin_1_width_u = 4",
-      "steps": [
-        {
-          "plugin": "bin",
-          "params": {
-            "binWidth": 2,
-            "binLength": 2,
-            "binHeight": 3,
-            "compartmentsX": 2,
-            "hasTab": true,
-            "labelText": "Nuts; Bolts",
-            "hasScoop": true
-          }
-        },
-        {
-          "command": "parameters.change",
-          "params": {
-            "name": "gf_bin_1_width_u",
-            "value": 4
-          }
-        }
-      ]
+      "name": "gf_bin_1_width_u",
+      "value": 2,
+      "integer": true
     },
     {
-      "caption": "gf_bin_1_length_u = 3",
-      "steps": [
-        {
-          "plugin": "bin",
-          "params": {
-            "binWidth": 2,
-            "binLength": 2,
-            "binHeight": 3,
-            "compartmentsX": 2,
-            "hasTab": true,
-            "labelText": "Nuts; Bolts",
-            "hasScoop": true
-          }
-        },
-        {
-          "command": "parameters.change",
-          "params": {
-            "name": "gf_bin_1_width_u",
-            "value": 4
-          }
-        },
-        {
-          "command": "parameters.change",
-          "params": {
-            "name": "gf_bin_1_length_u",
-            "value": 3
-          }
-        }
-      ]
+      "name": "gf_bin_1_length_u",
+      "value": 2,
+      "integer": true
+    },
+    {
+      "name": "gf_bin_1_height_u",
+      "value": 3,
+      "integer": true
+    },
+    {
+      "name": "gf_bin_1_height_unit",
+      "value": 7,
+      "unit": "mm"
+    }
+  ],
+  "actions": [
+    {
+      "wait": 0.8
+    },
+    {
+      "type": {
+        "field": "gf_bin_1_width_u",
+        "text": "3"
+      }
+    },
+    {
+      "type": {
+        "field": "gf_bin_1_width_u",
+        "text": "4"
+      }
+    },
+    {
+      "type": {
+        "field": "gf_bin_1_length_u",
+        "text": "3"
+      }
+    },
+    {
+      "wait": 1.0
     }
   ]
 }

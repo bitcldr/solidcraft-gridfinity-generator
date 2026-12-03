@@ -14,7 +14,7 @@ In Grid units, you give the cells along X and Y, with optional padding on each s
 
 To change the size later, set `gf_plate_1_width_u` or `gf_plate_1_length_u` in the Parameters table. See [Change a plate's size in cells](edit-and-parameters.md#change-a-plates-size-in-cells).
 
-![The Baseplate dialog set to a T shape, then Run building the plate feature by feature](assets/baseplate/shape.gif)
+![The Baseplate dialog set to a T shape, the plate following each change in the preview, then Run building it feature by feature](assets/baseplate/shape.gif)
 
 A custom shape leaves cells out, for example an L or a T around something in the drawer. It uses the same text as a bin's shape: `###/.#./.#.` is a T. A shaped plate takes no padding.
 

@@ -1,78 +1,48 @@
 {
-  "description": "The corner of a foot from below: a magnet socket with a screw hole gets two printable layers, a slot and then a square, between them; a socket alone has a flat ceiling",
-  "kind": "variants",
+  "description": "The Bin dialog turning on screw holes beside a foot's corner seen from below: the magnet socket gets two printable layers, a slot and then a square, under the screw hole",
+  "kind": "dialog",
   "size": [
     640,
-    420
+    520
   ],
-  "hold": 2.5,
-  "grid": false,
+  "entry": "bin",
+  "zoom": 1.4,
   "pitch": -1.95,
-  "zoom": 1.6,
-  "variants": [
+  "grid": false,
+  "values": {
+    "binWidth": 1,
+    "binLength": 1,
+    "binHeight": 2,
+    "hasMagnetCutouts": true
+  },
+  "after": [
     {
-      "caption": "Magnet socket and screw hole",
-      "steps": [
-        {
-          "plugin": "bin",
-          "params": {
-            "binWidth": 1,
-            "binLength": 1,
-            "binHeight": 2,
-            "hasMagnetCutouts": true,
-            "hasScrewHoles": true
-          }
-        },
-        {
-          "command": "solid.box",
-          "params": {
-            "length": 17,
-            "width": 17,
-            "height": 5,
-            "corner": [
-              -1,
-              -1,
-              -5.5
-            ],
-            "operation": "intersect",
-            "targets": [
-              "Gridfinity bin 1x1x2"
-            ]
-          }
-        }
-      ]
+      "command": "solid.box",
+      "params": {
+        "length": 17,
+        "width": 17,
+        "height": 5,
+        "corner": [
+          -1,
+          -1,
+          -5.5
+        ],
+        "operation": "intersect",
+        "targets": [
+          "Gridfinity bin 1x1x2"
+        ]
+      }
+    }
+  ],
+  "actions": [
+    {
+      "wait": 0.8
     },
     {
-      "caption": "Magnet socket alone",
-      "steps": [
-        {
-          "plugin": "bin",
-          "params": {
-            "binWidth": 1,
-            "binLength": 1,
-            "binHeight": 2,
-            "hasMagnetCutouts": true,
-            "hasScrewHoles": false
-          }
-        },
-        {
-          "command": "solid.box",
-          "params": {
-            "length": 17,
-            "width": 17,
-            "height": 5,
-            "corner": [
-              -1,
-              -1,
-              -5.5
-            ],
-            "operation": "intersect",
-            "targets": [
-              "Gridfinity bin 1x1x2"
-            ]
-          }
-        }
-      ]
+      "click": "hasScrewHoles"
+    },
+    {
+      "wait": 1.2
     }
   ]
 }
