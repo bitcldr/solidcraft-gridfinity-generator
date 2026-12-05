@@ -25,7 +25,13 @@ error"}. The expectations then check the steps before it.
 A plugin step with "fuel": N runs a copy of the package whose manifest asks for only N fuel, for
 example the 1,000,000 that the host gives a design-changed listener.
 
-Usage: python3 tools/testing/scenario.py [scenario.json ...]   (default: every scenario)
+Every finished plugin run reports what it used, beside its limits (`/usage/fuel_consumed`,
+`/usage/host_calls`, `/usage/memory_peak_bytes`, `/usage/running_ms`), and expectations can
+point at it. A bin or baseplate run also returns `calls`, the host calls budget.rs counted before
+it started. Each scenario fails when a run made more host calls than that count.
+
+Usage: python3 tools/testing/scenario.py [--usage] [scenario.json ...]   (default: every scenario)
+--usage prints the fuel, host calls, memory and time of each plugin step.
 Each scenario runs with its own temporary SOLIDCRAFT_SETTINGS_DIR.
 """
 
@@ -110,7 +116,36 @@ def check(expect, results):
     return problems
 
 
-def run(path, approval_hash):
+def over_budget(results):
+    """Problems for plugin runs that made more host calls than budget.rs counted before them."""
+    problems = []
+    for index, reply in enumerate(results):
+        if not isinstance(reply, dict) or not isinstance(reply.get("result"), dict):
+            continue
+        counted, made = reply["result"].get("calls"), reply.get("usage", {}).get("host_calls")
+        if isinstance(counted, int) and isinstance(made, int) and made > counted:
+            problems.append(f"step {index}: budget.rs counted {counted} host calls, the run made {made}")
+    return problems
+
+
+def usage_lines(scenario, results):
+    """One line per plugin step: the fuel, host calls, memory and time it used."""
+    lines = []
+    for index, (step, reply) in enumerate(zip(scenario["steps"], results)):
+        usage = reply.get("usage") if isinstance(reply, dict) else None
+        if "plugin" not in step or not usage:
+            continue
+        counted = reply.get("result", {}).get("calls") if isinstance(reply.get("result"), dict) else None
+        calls = f"{usage['host_calls']}/{usage['host_calls_limit']}" + (f" (counted {counted})" if counted is not None else "")
+        lines.append(
+            f"step {index} {step['plugin']}: fuel {usage['fuel_consumed']:,}/{usage['fuel_limit']:,}, calls {calls}, "
+            f"memory {usage['memory_peak_bytes'] // 1024:,}/{usage['memory_limit_bytes'] // 1024:,} KiB, "
+            f"time {usage['running_ms']}/{usage['deadline_ms']} ms"
+        )
+    return lines
+
+
+def run(path, approval_hash, show_usage=False):
     scenario = json.loads(path.read_text())
     with tempfile.TemporaryDirectory() as tmp:
         script = pathlib.Path(tmp) / "script.json"
@@ -120,26 +155,31 @@ def run(path, approval_hash):
         try:
             results = json.loads(proc.stdout)
         except json.JSONDecodeError:
-            return [f"run failed: {proc.stderr.strip() or proc.stdout.strip()}"]
+            return [f"run failed: {proc.stderr.strip() or proc.stdout.strip()}"], []
     fails = scenario.get("fails")
-    if isinstance(results, dict) and "error" in results:
-        error = results["error"]
+    error = results.get("error") if isinstance(results, dict) else None
+    replies = results.get("results", []) if isinstance(results, dict) else results
+    usage = usage_lines(scenario, replies) if show_usage else []
+    if error:
         # 1-based in the CLI's reply, like the scenario's steps are 0-based.
         if not fails or error.get("step") != fails["step"] + 1 or fails["contains"] not in error.get("error", ""):
-            return [f"step failed: {json.dumps(error)}"]
-        return check(scenario.get("expect", []), results.get("results", []))
-    if fails:
-        return [f"step {fails['step']}: expected it to fail with {fails['contains']!r}, it ran"]
-    return check(scenario.get("expect", []), results)
+            return [f"step failed: {json.dumps(error)}"], usage
+    elif fails:
+        return [f"step {fails['step']}: expected it to fail with {fails['contains']!r}, it ran"], usage
+    return check(scenario.get("expect", []), replies) + over_budget(replies), usage
 
 
 def main(args):
+    show_usage = "--usage" in args
+    args = [a for a in args if a != "--usage"]
     paths = [pathlib.Path(a) for a in args] or sorted((ROOT / "tools" / "testing" / "scenarios").glob("*.json"))
     approval_hash = approval()
     failed = 0
     for path in paths:
-        problems = run(path, approval_hash)
+        problems, usage = run(path, approval_hash, show_usage)
         print(f"{'pass' if not problems else 'FAIL'}  {path.stem}")
+        for line in usage:
+            print(f"      {line}")
         for p in problems:
             print(f"      {p}")
         failed += bool(problems)

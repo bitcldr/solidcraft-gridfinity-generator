@@ -61,6 +61,12 @@ mod component {
         if entry == "large-baseplate" { JOB_CALLS } else { RUN_CALLS }
     }
 
+    /// The host calls a plan of `steps` steps makes: a command each, and in a long job a progress
+    /// report before each one too.
+    fn plan_calls(entry: &str, steps: usize) -> usize {
+        if entry == "large-baseplate" { 2 * steps } else { steps }
+    }
+
     /// Commands a kept run makes after its plan: the record of the part, the preview check and
     /// the remembered values.
     const AFTER_PLAN: usize = 3;
@@ -273,11 +279,11 @@ mod component {
                     let names = parameter_names()?;
                     let bin = plan_bin(&input, &names);
                     let before = 2 + queries + removed;
-                    let needed = before + bin.plan.steps.len() + AFTER_PLAN;
+                    let needed = before + plan_calls(entry, bin.plan.steps.len()) + AFTER_PLAN;
                     if needed > calls_allowed(entry) {
                         let count = |changed: &Value| {
                             let parsed = BinInput::parse(changed).ok()?;
-                            Some(before + plan_bin(&BinInput { occupied: input.occupied.clone(), spot: input.spot, is_preview: preview, ..parsed }, &names).plan.steps.len() + AFTER_PLAN)
+                            Some(before + plan_calls(entry, plan_bin(&BinInput { occupied: input.occupied.clone(), spot: input.spot, is_preview: preview, ..parsed }, &names).plan.steps.len()) + AFTER_PLAN)
                         };
                         let savings = budget::savings(&params, &crate::settings::fields(entry), needed, count);
                         budget::check("bin", needed, calls_allowed(entry), &savings, None).map_err(to_error)?;
@@ -286,7 +292,7 @@ mod component {
                     if !preview {
                         record(entry, &params, &bin.prefix, &made, bin.spot, replaced.as_ref())?;
                     }
-                    Ok(json!({"prefix": bin.prefix, "commands": made.commands, "folder": made.folder, "component": made.component}).to_string())
+                    Ok(json!({"prefix": bin.prefix, "commands": made.commands, "calls": needed, "folder": made.folder, "component": made.component}).to_string())
                 }
                 "baseplate" | "large-baseplate" => {
                     let preview = is_preview()?;
@@ -301,11 +307,11 @@ mod component {
                     let names = parameter_names()?;
                     let plate = plan_baseplate(&input, &names);
                     let before = 2 + queries + removed + floor_queries;
-                    let needed = before + plate.plan.steps.len() + AFTER_PLAN;
+                    let needed = before + plan_calls(entry, plate.plan.steps.len()) + AFTER_PLAN;
                     if needed > calls_allowed(entry) {
                         let count = |changed: &Value| {
                             let parsed = BaseplateInput::parse(changed).ok()?;
-                            Some(before + plan_baseplate(&BaseplateInput { occupied: input.occupied.clone(), spot: input.spot, is_preview: preview, floor: input.floor, floor_outline: input.floor_outline.clone(), ..parsed }, &names).plan.steps.len() + AFTER_PLAN)
+                            Some(before + plan_calls(entry, plan_baseplate(&BaseplateInput { occupied: input.occupied.clone(), spot: input.spot, is_preview: preview, floor: input.floor, floor_outline: input.floor_outline.clone(), ..parsed }, &names).plan.steps.len()) + AFTER_PLAN)
                         };
                         let savings = budget::savings(&params, &crate::settings::fields(entry), needed, count);
                         let elsewhere = (entry == "baseplate").then_some("make it with Large Baseplate under the Baseplate button, a long job without a preview");
@@ -315,7 +321,7 @@ mod component {
                     if !preview {
                         record(entry, &params, &plate.prefix, &made, plate.spot, replaced.as_ref())?;
                     }
-                    Ok(json!({"prefix": plate.prefix, "commands": made.commands, "folder": made.folder, "component": made.component}).to_string())
+                    Ok(json!({"prefix": plate.prefix, "commands": made.commands, "calls": needed, "folder": made.folder, "component": made.component}).to_string())
                 }
                 _ => Err(to_error(PlanError::invalid("entry", format!("no entry `{entry}`")))),
             }
