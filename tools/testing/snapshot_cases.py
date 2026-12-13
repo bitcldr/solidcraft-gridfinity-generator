@@ -152,6 +152,20 @@ class CaseError(Exception):
 # to fill an area by default, the plugin in grid units.
 FUSION_DEFAULTS = {"baseplate": {"sizingMode": "Fill area"}}
 
+# Fusion's labels are bold Arial. The plugin's default is SolidCraft's built-in font, not bold,
+# because SolidCraft 0.62 cannot read an installed font in a plugin run. A case with text keeps
+# Fusion's font, so it still compares with Fusion's snapshot.
+FUSION_LABEL_FONT = {"labelFont": "Arial", "isLabelBold": True}
+
+
+def draws_text(params):
+    """Whether a bin's tab carries text: a label text, or a compartment's own label."""
+    if not params.get("hasTab"):
+        return False
+    if params.get("labelText", "").strip():
+        return True
+    return any(len(item.split(":")) > 1 and item.split(":")[1].strip() for item in params.get("compartmentPockets", "").split(";"))
+
 
 def shape_text(cells, settings):
     """Fusion's shape cells as the text the plugin takes: a row of # and . per row of feet, from the
@@ -166,7 +180,7 @@ def shape_text(cells, settings):
 def plugin_settings(settings, generator="bin"):
     """Fusion settings as the plugin takes them: a custom compartment layout is text, used only
     when Fusion shows it, and a setting left at a Fusion default the plugin does not share is
-    written out."""
+    written out, Fusion's label font among them when the bin draws text."""
     params = dict(FUSION_DEFAULTS.get(generator, {}), **settings)
     cells = params.pop("shapeCells", None)
     if cells is not None:
@@ -186,6 +200,8 @@ def plugin_settings(settings, generator="bin"):
                 item += f": {icon}"
             items.append(item)
         params["compartmentPockets"] = "; ".join(items)
+    if generator == "bin" and draws_text(params):
+        params = dict(FUSION_LABEL_FONT, **params)
     return params
 
 

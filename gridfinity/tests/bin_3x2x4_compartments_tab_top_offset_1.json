@@ -2,6 +2,8 @@
   "description": "3x2x4 bin with 3x1 compartments and label tabs and dividers 1 mm below the top. From FusionGridfinityGenerator tests/e2e/snapshots/bin_3x2x4_compartments_tab_top_offset_1. No area: Fusion cuts outline labels as walls 1 \u00b5m thin; the plugin splits the tab face along the label instead, the same regions without the walls, so the area is left out and the volume still checked.",
   "entry": "bin",
   "params": {
+    "labelFont": "Arial",
+    "isLabelBold": true,
     "binWidth": 3,
     "binLength": 2,
     "binHeight": 4,

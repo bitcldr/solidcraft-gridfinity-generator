@@ -99,7 +99,8 @@ pub struct BinInput {
     pub label_icon: String,
     pub label_style: LabelStyle,
     pub is_label_bold: bool,
-    /// An installed font family; Fusion's labels use Arial.
+    /// A font family. The default is SolidCraft's built-in Liberation Sans, the one font a plugin
+    /// run can use in SolidCraft 0.62. Fusion's labels use bold Arial.
     pub label_font: String,
 }
 
@@ -381,8 +382,8 @@ impl Default for BinInput {
             label_text: String::new(),
             label_icon: "None".into(),
             label_style: LabelStyle::Outline,
-            is_label_bold: true,
-            label_font: "Arial".into(),
+            is_label_bold: false,
+            label_font: "Liberation Sans".into(),
         }
     }
 }
@@ -835,7 +836,7 @@ pub(crate) mod schema_tests {
                 Value::String(s) if s == "None" && key == "lidType" => json!("Flat"),
                 Value::String(s) if s == "None" => json!("Hex nut"),
                 Value::String(s) if s == "Outline" => json!("Engraved"),
-                Value::String(s) if s == "Arial" => json!("Helvetica"),
+                Value::String(s) if s == "Liberation Sans" => json!("Helvetica"),
                 Value::String(s) if s == "Snap to free spot" => json!("Center on origin"),
                 other => panic!("no change for {key}: {other}"),
             };

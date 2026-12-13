@@ -2,6 +2,8 @@
   "description": "2x1x3 bin with an embossed label of an icon and text. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x1x3_label_icon_text_embossed.",
   "entry": "bin",
   "params": {
+    "labelFont": "Arial",
+    "isLabelBold": true,
     "binLength": 1,
     "binHeight": 3,
     "hasTab": true,

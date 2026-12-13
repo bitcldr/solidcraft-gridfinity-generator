@@ -67,6 +67,15 @@ class ExpectedBodies(unittest.TestCase):
 
 
 class OutlineLabels(unittest.TestCase):
+    def test_a_bin_with_text_keeps_fusions_label_font(self):
+        self.assertEqual(sc.plugin_settings({"hasTab": True, "labelText": "M3"})["labelFont"], "Arial")
+        self.assertIs(sc.plugin_settings({"hasTab": True, "labelText": "M3"})["isLabelBold"], True)
+        pockets = [{"x": 0, "y": 0, "width": 1, "length": 1, "label": "Nuts"}]
+        self.assertIn("labelFont", sc.plugin_settings({"hasTab": True, "compartmentPockets": pockets, "showCompartmentsLayout": True}))
+        self.assertNotIn("labelFont", sc.plugin_settings({"hasTab": True, "labelText": " "}))
+        self.assertNotIn("labelFont", sc.plugin_settings({"hasTab": False, "labelText": "M3"}))
+        self.assertNotIn("labelFont", sc.plugin_settings({"hasTab": True, "labelIcon": "Hex nut"}))
+
     def test_outlined_labels_leave_out_the_area(self):
         self.assertTrue(sc.has_outline_label({"hasTab": True, "labelText": "M3"}))
         self.assertTrue(sc.has_outline_label({"hasTab": True, "labelIcon": "Hex nut"}))

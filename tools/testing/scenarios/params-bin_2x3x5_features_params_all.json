@@ -4,6 +4,8 @@
     {
       "plugin": "bin",
       "params": {
+        "labelFont": "Arial",
+        "isLabelBold": true,
         "hasScrewHoles": true,
         "hasMagnetCutouts": true,
         "hasScoop": true,

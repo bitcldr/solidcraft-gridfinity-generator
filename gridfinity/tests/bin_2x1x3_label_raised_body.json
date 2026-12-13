@@ -2,6 +2,8 @@
   "description": "Labels per compartment with an icon, style Raised body: one Bin label body of its own, the Embossed bin less its label, and the label standing on the tab.",
   "entry": "bin",
   "params": {
+    "labelFont": "Arial",
+    "isLabelBold": true,
     "binWidth": 2,
     "binLength": 1,
     "binHeight": 3,

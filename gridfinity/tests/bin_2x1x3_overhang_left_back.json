@@ -2,6 +2,8 @@
   "description": "A bin whose body reaches 10 mm past its feet on the left and 7.5 mm at the back, over a baseplate's padding: the feet stay on the grid, the compartments and the tab fill the wider body.",
   "entry": "bin",
   "params": {
+    "labelFont": "Arial",
+    "isLabelBold": true,
     "binWidth": 2,
     "binLength": 1,
     "binHeight": 3,

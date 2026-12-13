@@ -156,10 +156,19 @@ fn place_text(args: &Value) -> Result<Value, String> {
     Ok(json!({"link": link, "height": height0 * scale, "at": at}))
 }
 
+/// SolidCraft's built-in font, which a plugin run can always use. It has no bold face.
+pub const BUILT_IN_FONT: &str = "Liberation Sans";
+
+/// Whether `font` names the built-in font: SolidCraft refuses it bold.
+fn is_built_in(font: &str) -> bool {
+    font.is_empty() || font.eq_ignore_ascii_case(BUILT_IN_FONT)
+}
+
 /// Draws the text of a label into the active sketch, sized and placed by a computed step.
 fn draw_text(plan: &mut Plan, input: &LabelInput, parameter: &str, sketch: &str, lay: &Layout, icon_width: f64, gap: f64) {
     let name = input.name;
-    let mut text = json!({"text_expression": parameter, "at": [0, 0], "height": lay.content_height, "bold": input.bold});
+    let bold = input.bold && !is_built_in(input.font);
+    let mut text = json!({"text_expression": parameter, "at": [0, 0], "height": lay.content_height, "bold": bold});
     if !input.font.is_empty() {
         text["font"] = json!(input.font);
     }
@@ -386,6 +395,23 @@ mod tests {
         assert_eq!(plan.steps.iter().find(|s| s.name == "Label extrude 1").unwrap().args["direction"], "negative");
         assert!(plan.steps.iter().any(|s| s.name == "Label placement"));
         assert_eq!(plan.steps.last().unwrap().args["operation"], "cut");
+    }
+
+    #[test]
+    fn the_built_in_font_is_never_asked_for_bold() {
+        let (min, max, back, top) = (Dim::length(1.2), Dim::parameter("x", 82.3), Dim::parameter("b", 40.3), Dim::parameter("t", 15.5));
+        let bold_sent = |font| {
+            let mut plan = Plan::default();
+            label(&mut plan, &LabelInput {
+                scope: "gf_bin_1", name: "Label", text_parameter: Some("gf_bin_1_label"), icon: None, style: LabelStyle::Engraved, bold: true, font,
+                min_x: &min, max_x: &max, back_y: &back, top: &top, tab_width: 13.0, tilt: 0.0, body: &json!("Bin"),
+            });
+            plan.steps.iter().find(|s| s.name == "Label text").unwrap().args["bold"].clone()
+        };
+        assert_eq!(bold_sent("Arial"), json!(true));
+        assert_eq!(bold_sent(BUILT_IN_FONT), json!(false));
+        assert_eq!(bold_sent("liberation sans"), json!(false));
+        assert_eq!(bold_sent(""), json!(false));
     }
 
     #[test]

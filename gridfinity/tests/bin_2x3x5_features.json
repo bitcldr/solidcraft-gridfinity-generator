@@ -2,6 +2,8 @@
   "description": "2x3x5 hollow bin with a scoop, lip, labelled tab, 2 compartments, magnet and screw holes. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x3x5_features. No area: Fusion cuts outline labels as walls 1 \u00b5m thin; the plugin splits the tab face along the label instead, the same regions without the walls, so the area is left out and the volume still checked.",
   "entry": "bin",
   "params": {
+    "labelFont": "Arial",
+    "isLabelBold": true,
     "hasScrewHoles": true,
     "hasMagnetCutouts": true,
     "hasScoop": true,

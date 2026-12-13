@@ -2,6 +2,8 @@
   "description": "2x1x3 bin with an engraved text label. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x1x3_label_text_engraved.",
   "entry": "bin",
   "params": {
+    "labelFont": "Arial",
+    "isLabelBold": true,
     "binLength": 1,
     "binHeight": 3,
     "hasTab": true,

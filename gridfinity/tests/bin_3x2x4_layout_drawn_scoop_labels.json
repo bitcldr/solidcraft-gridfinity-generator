@@ -2,6 +2,8 @@
   "description": "3x2x4 bin with compartments drawn AAB/CDB, C 15 mm deep with its own label, scoops and label tabs. Measured on SolidCraft 0.53; the same bodies as compartmentPockets 0,1,2,1; 2,0,1,2; 0,0,1,1,15: Washers; 1,0,1,1 on 3 by 2 compartments.",
   "entry": "bin",
   "params": {
+    "labelFont": "Arial",
+    "isLabelBold": true,
     "binWidth": 3,
     "binLength": 2,
     "binHeight": 4,

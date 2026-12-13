@@ -2,6 +2,8 @@
   "description": "A bin one base long in three rows, each shallower than the 13 mm tab: the labels shrink to their trimmed tabs, and the outlines split the tab tops",
   "entry": "bin",
   "params": {
+    "labelFont": "Arial",
+    "isLabelBold": true,
     "binWidth": 2,
     "binLength": 1,
     "binHeight": 5,

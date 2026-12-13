@@ -695,7 +695,8 @@
             "isLabelBold": {
               "type": "boolean",
               "title": "Bold",
-              "default": true,
+              "description": "Needs an installed font: the built-in Liberation Sans has no bold face",
+              "default": false,
               "x-solidcraft-enabled-when": {
                 "field": "hasTab",
                 "eq": true
@@ -704,7 +705,7 @@
             "labelFont": {
               "type": "string",
               "title": "Font",
-              "default": "Arial",
+              "default": "Liberation Sans",
               "x-solidcraft-font": true,
               "x-solidcraft-enabled-when": {
                 "field": "hasTab",

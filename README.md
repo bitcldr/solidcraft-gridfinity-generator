@@ -15,6 +15,10 @@ You need SolidCraft 0.53 or later.
 
 The Model tab then has the buttons Bin, Baseplate, Edit Part and Parts in its Plugins group. The Baseplate button opens a menu with Baseplate and Large Baseplate. Parts opens a panel with the parts in the design. SolidCraft offers each new release as an update.
 
+## Known issues
+
+SolidCraft 0.62 cannot read an installed font in a plugin run. A label in an installed font, such as Arial, then fails with "unknown font". SolidCraft 0.55 does not have this problem. The Font field of a bin starts at Liberation Sans, the font built into SolidCraft, which works in every version. If the dialog remembers another font from an earlier bin, set Font to Liberation Sans. Liberation Sans has no bold face. When Bold is on, the plugin still draws it regular.
+
 ## More
 
 - [Manual](manual/README.md): every option of bins and baseplates, with animations.

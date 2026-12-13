@@ -2,6 +2,8 @@
   "description": "2x1x4 bin with a hollow label tab 2 mm below the top, embossed text label. From FusionGridfinityGenerator tests/e2e/snapshots/bin_2x1x4_tab_top_offset_2.",
   "entry": "bin",
   "params": {
+    "labelFont": "Arial",
+    "isLabelBold": true,
     "binLength": 1,
     "binHeight": 4,
     "hasTab": true,

@@ -4,6 +4,8 @@
     {
       "plugin": "bin",
       "params": {
+        "labelFont": "Arial",
+        "isLabelBold": true,
         "binWidth": 2,
         "binLength": 2,
         "binHeight": 4,
