@@ -76,6 +76,7 @@
         "input_schema": {
           "type": "object",
           "x-solidcraft-icon": "icons/bin.svg",
+          "x-solidcraft-submit-label": "Create Bin",
           "x-solidcraft-field-order": "declared",
           "x-solidcraft-sections": "collapsible",
           "properties": {
@@ -812,6 +813,7 @@
         "input_schema": {
           "type": "object",
           "x-solidcraft-icon": "icons/baseplate.svg",
+          "x-solidcraft-submit-label": "Create Baseplate",
           "x-solidcraft-field-order": "declared",
           "x-solidcraft-sections": "collapsible",
           "properties": {
@@ -952,6 +954,7 @@
         "input_schema": {
           "type": "object",
           "x-solidcraft-icon": "icons/baseplate.svg",
+          "x-solidcraft-submit-label": "Create Large Baseplate",
           "x-solidcraft-field-order": "declared",
           "x-solidcraft-sections": "collapsible",
           "properties": {
@@ -1098,6 +1101,7 @@
         "input_schema": {
           "type": "object",
           "x-solidcraft-icon": "icons/edit.svg",
+          "x-solidcraft-submit-label": "Edit",
           "description": "Opens the form of a bin or baseplate this plugin made, with the values it was made with. Run there builds it again in its place.",
           "required": [
             "part"
@@ -1124,7 +1128,8 @@
         "effect": "read",
         "input_schema": {
           "type": "object",
-          "x-solidcraft-icon": "icons/panel.svg"
+          "x-solidcraft-icon": "icons/panel.svg",
+          "x-solidcraft-dialog": false
         },
         "slots": [
           {
