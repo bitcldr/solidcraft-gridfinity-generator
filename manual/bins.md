@@ -69,7 +69,11 @@ Compartments divide the bin in a grid. A scoop rounds the front wall of each com
 
 A label tab can carry a text label, an icon, or both. The label is outlined, engraved or embossed. For a second filament, the label can also be a body of its own, raised on the tab or inlaid flush. All of a bin's labels then make one body, `Bin label`.
 
+The icons are the Fusion add-in's screws, nuts and washer, and two more: Hex bolt and Heat-set insert. Each icon shows the part from the side and from above.
+
 The Font field sets the font of the text. It starts at Liberation Sans, the font built into SolidCraft. An installed font, such as Arial, works in SolidCraft 0.55, but SolidCraft 0.62 refuses it (see Known issues in the [README](../README.md#known-issues)). Bold needs an installed font: Liberation Sans has no bold face, so the plugin draws it regular.
+
+The Text size field sets the size of the letters in mm. At 0, the default, the letters are as big as the tab takes, so a narrow bin gets smaller letters than a wide one. Set a size to give the labels of all your bins the same letters. If a text is too long for the tab at that size, the plugin makes it smaller until it fits.
 
 The Label text field labels the compartments. One text labels all of them. Labels separated by `;` label them one each, in reading order: the back row first, left to right. For example, a bin has 3 by 2 compartments and the labels `M3; M4; M5; Nuts; Washers; Springs`. M3, M4 and M5 go on the back row. Nuts, Washers and Springs go on the front row.
 
@@ -119,3 +123,5 @@ Another example: a bin has 2 by 3 compartments. The layout is `0,0,1,2: L1; 0,2,
 ![The Bin dialog switching the lid to flat and stackable, beside the bin](assets/bin/lids.gif)
 
 The plugin builds the lid beside the bin. A flat lid is a hollow plug that sits in the lip, under a 2 mm plate. A stackable lid also has a light baseplate's sockets on top, so bins stand on it. A lid needs the lip and a rectangular bin. A stackable lid needs whole bases.
+
+Lid fit sets the extra room around the plug on each side, from -0.15 to 0.5 mm. At 0, the default, the plug fits the lip as the feet of a stacked bin do. If your lid is too tight, set a larger fit, for example 0.2 mm. If it is too loose, set a fit below 0. The plate then grows with the plug, so it still covers it.

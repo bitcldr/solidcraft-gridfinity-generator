@@ -292,6 +292,22 @@
                 "eq": true
               }
             },
+            "lidFit": {
+              "type": "number",
+              "title": "Lid fit",
+              "description": "Extra room round the lid's plug on each side. More for a looser lid, less for a tighter one",
+              "default": 0,
+              "minimum": -0.15,
+              "maximum": 0.5,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {
+                "field": "lidType",
+                "in": [
+                  "Flat",
+                  "Stackable"
+                ]
+              }
+            },
             "generateBase": {
               "type": "boolean",
               "title": "Base",
@@ -589,6 +605,14 @@
                   "title": "None"
                 },
                 {
+                  "const": "Heat-set insert",
+                  "title": "Heat-set insert"
+                },
+                {
+                  "const": "Hex bolt",
+                  "title": "Hex bolt"
+                },
+                {
                   "const": "Hex locknut",
                   "title": "Hex locknut"
                 },
@@ -687,6 +711,18 @@
                   "description": "Cut into the tab and filled flush by a body of its own, for a second filament"
                 }
               ],
+              "x-solidcraft-enabled-when": {
+                "field": "hasTab",
+                "eq": true
+              }
+            },
+            "labelTextSize": {
+              "type": "number",
+              "title": "Text size",
+              "description": "The size of the letters. 0 makes them as big as the tab takes. A text too long for the tab still shrinks to fit",
+              "default": 0,
+              "minimum": 0,
+              "unit": "mm",
               "x-solidcraft-enabled-when": {
                 "field": "hasTab",
                 "eq": true

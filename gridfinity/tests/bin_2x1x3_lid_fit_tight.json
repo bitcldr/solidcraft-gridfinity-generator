@@ -1,0 +1,53 @@
+{
+  "description": "The stackable lid of bin_2x1x3_lid_stackable with a lid fit of -0.15 mm: the plug's sides move 0.15 mm out, and the plate grows with them to cover it. Measured from this build on SolidCraft 0.62.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 2,
+    "binLength": 1,
+    "binHeight": 3,
+    "lidType": "Stackable",
+    "lidFit": -0.15
+  },
+  "expect": {
+    "model": {
+      "body_count": 2,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x2x3",
+          "volume_mm3": 24136.218175,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              83.5,
+              41.5,
+              19.8
+            ]
+          },
+          "area_mm2": 16904.618469
+        },
+        {
+          "name": "Gridfinity lid 1x2x3",
+          "volume_mm3": 12366.873346,
+          "bbox": {
+            "min": [
+              83.85,
+              -0.15,
+              0.0
+            ],
+            "max": [
+              167.65,
+              41.65,
+              11.5
+            ]
+          },
+          "area_mm2": 11271.755623
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

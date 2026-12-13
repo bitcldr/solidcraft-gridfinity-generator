@@ -73,6 +73,8 @@ pub const ICONS: &[Icon] = &[
     Icon { name: "Countersunk self tapping screw", svg: include_str!("../../assets/label-icons/countersunk-self-tapping-screw.svg") },
     Icon { name: "Countersunk slotted screw", svg: include_str!("../../assets/label-icons/countersunk-slotted-screw.svg") },
     Icon { name: "Grub screw", svg: include_str!("../../assets/label-icons/grub-screw.svg") },
+    Icon { name: "Heat-set insert", svg: include_str!("../../assets/label-icons/heat-set-insert.svg") },
+    Icon { name: "Hex bolt", svg: include_str!("../../assets/label-icons/hex-bolt.svg") },
     Icon { name: "Hex locknut", svg: include_str!("../../assets/label-icons/hex-locknut.svg") },
     Icon { name: "Hex nut", svg: include_str!("../../assets/label-icons/hex-nut.svg") },
     Icon { name: "Socket head screw", svg: include_str!("../../assets/label-icons/socket-head-screw.svg") },
@@ -94,7 +96,7 @@ mod tests {
         let hex = icon("Hex nut").unwrap();
         assert!(hex.svg.contains("<svg"));
         assert!(icon("None").is_none());
-        assert_eq!(ICONS.len(), 16);
+        assert_eq!(ICONS.len(), 18);
     }
 
     #[test]
@@ -108,5 +110,10 @@ mod tests {
         assert!((hex.aspect() - 1.154734).abs() < 1e-5);
         assert!((icon("Grub screw").unwrap().aspect() - 1.444444).abs() < 1e-5);
         assert!((icon("Washer").unwrap().aspect() - 1.0).abs() < 1e-9);
+        // The icons drawn for this plugin: a side view and a top view.
+        assert_eq!(icon("Hex bolt").unwrap().shapes().len(), 2);
+        let insert = icon("Heat-set insert").unwrap().shapes();
+        assert!(matches!(&insert[0], Shape::Polygon(p) if p.len() == 22));
+        assert_eq!(insert[2], Shape::Circle { center: [66.5, 50.0], radius: 11.0 });
     }
 }

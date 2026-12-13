@@ -1,0 +1,53 @@
+{
+  "description": "The flat lid of bin_2x1x3_lid_flat with a lid fit of 0.3 mm: the plug's sides move 0.3 mm further in, the plate keeps the bin's size. Measured from this build on SolidCraft 0.62.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 2,
+    "binLength": 1,
+    "binHeight": 3,
+    "lidType": "Flat",
+    "lidFit": 0.3
+  },
+  "expect": {
+    "model": {
+      "body_count": 2,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x2x3",
+          "volume_mm3": 24136.218175,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              83.5,
+              41.5,
+              19.8
+            ]
+          },
+          "area_mm2": 16904.618469
+        },
+        {
+          "name": "Gridfinity lid 1x2x3",
+          "volume_mm3": 9449.700084,
+          "bbox": {
+            "min": [
+              84.0,
+              0.0,
+              0.0
+            ],
+            "max": [
+              167.5,
+              41.5,
+              7.0
+            ]
+          },
+          "area_mm2": 9222.006898
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

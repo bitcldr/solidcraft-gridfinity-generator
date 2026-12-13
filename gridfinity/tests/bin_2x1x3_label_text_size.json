@@ -1,0 +1,38 @@
+{
+  "description": "The bin of bin_2x1x3_label_built_in_font with a text size of 5 mm, smaller than the 7.9 mm the tab takes: a thinner engraving, 34.9 mm3 more volume. Measured from this build on SolidCraft 0.62.",
+  "entry": "bin",
+  "params": {
+    "binLength": 1,
+    "binHeight": 3,
+    "hasTab": true,
+    "tabLength": 2,
+    "labelText": "M3 screws",
+    "labelStyle": "Engraved",
+    "labelTextSize": 5
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 1x2x3",
+          "volume_mm3": 32448.529886,
+          "bbox": {
+            "min": [
+              0.0,
+              0.0,
+              -5.0
+            ],
+            "max": [
+              83.5,
+              41.5,
+              19.8
+            ]
+          },
+          "area_mm2": 18317.251328
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

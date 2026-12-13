@@ -73,6 +73,11 @@ pub struct BinInput {
     pub has_lip_notches: bool,
     /// A lid built beside the bin, for a bin with a lip.
     pub lid_type: super::lid::LidType,
+    /// Extra room round the lid's plug, over the bin's clearance, in mm.
+    pub lid_fit: f64,
+    /// The text's size in mm, as the font size; zero makes it as big as the tab takes. A text
+    /// too long for the tab still shrinks to fit.
+    pub label_text_size: f64,
     /// The body past the feet, over a baseplate's padding; zero when off.
     pub overhang: Overhang,
     pub is_shell_rounded: bool,
@@ -362,6 +367,8 @@ impl Default for BinInput {
             is_lip_top_trimmed: true,
             has_lip_notches: false,
             lid_type: super::lid::LidType::None,
+            lid_fit: 0.0,
+            label_text_size: 0.0,
             overhang: Overhang::default(),
             is_shell_rounded: true,
             holes: super::holes::Holes { screws: false, screw_diameter: 3.0, magnets: false, magnet_tabs: false, magnet_diameter: 6.5, magnet_depth: 2.4 },
@@ -510,6 +517,15 @@ impl BinInput {
                 use super::lid::LidType;
                 r.choice("lidType", d.lid_type, &[("None", LidType::None), ("Flat", LidType::Flat), ("Stackable", LidType::Stackable)])?
             },
+            lid_fit: {
+                use super::lid::{LID_FIT_MAX, LID_FIT_MIN};
+                let fit = r.number("lidFit", d.lid_fit)?;
+                if !(LID_FIT_MIN..=LID_FIT_MAX).contains(&fit) {
+                    return Err(PlanError::invalid("lidFit", format!("must be from {LID_FIT_MIN} to {LID_FIT_MAX} mm, got {fit}")));
+                }
+                fit
+            },
+            label_text_size: at_least("labelTextSize", r.number("labelTextSize", d.label_text_size)?, 0.0)?,
             overhang: if r.boolean("hasOverhang", false)? {
                 let side = |key: &str| -> Result<f64, PlanError> {
                     let v = at_least(key, r.number(key, 0.0)?, 0.0)?;

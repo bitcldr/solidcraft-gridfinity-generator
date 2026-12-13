@@ -24,6 +24,8 @@ pub struct LabelInput<'a> {
     pub style: LabelStyle,
     pub bold: bool,
     pub font: &'a str,
+    /// The text's size in mm; zero makes it as big as the label takes.
+    pub text_size: f64,
     /// The tab between these x, its back top corner at `back_y` and `top`.
     pub min_x: &'a Dim,
     pub max_x: &'a Dim,
@@ -133,7 +135,12 @@ fn place_text(args: &Value) -> Result<Value, String> {
     let (height0, content_w, content_h, min_x, min_y) = (f("drawn_height"), f("content_width"), f("content_height"), f("content_min_x"), f("content_min_y"));
     let (icon_w, gap, icon_min_y) = (f("icon_width"), f("gap"), f("icon_min_y"));
     let has_icon = args["layout"]["has_icon"].as_bool().unwrap_or(false);
-    let scale = (content_h * BIN_LABEL_TEXT_HEIGHT_RATIO / h).min((content_w - icon_w - gap).max(0.0) / w);
+    let mut scale = (content_h * BIN_LABEL_TEXT_HEIGHT_RATIO / h).min((content_w - icon_w - gap).max(0.0) / w);
+    // A set size, unless the text does not fit the label at it.
+    let text_size = f("text_size");
+    if text_size > 0.0 && height0 > 0.0 {
+        scale = scale.min(text_size / height0);
+    }
     // The text was drawn at the origin; its curves scale about it.
     let at = if has_icon {
         // After the icon and the gap, standing on the icon's bottom.
@@ -183,7 +190,7 @@ fn draw_text(plan: &mut Plan, input: &LabelInput, parameter: &str, sketch: &str,
             "layout": {
                 "drawn_height": lay.content_height, "content_width": lay.content_width, "content_height": lay.content_height,
                 "content_min_x": lay.content_min_x, "content_min_y": lay.content_min_y,
-                "icon_width": icon_width, "gap": gap, "icon_min_y": lay.icon_min_y, "has_icon": input.icon.is_some(),
+                "icon_width": icon_width, "gap": gap, "icon_min_y": lay.icon_min_y, "has_icon": input.icon.is_some(), "text_size": input.text_size,
                 "x_expr": input.min_x.length_expr(), "x_value": input.min_x.value,
                 "y_expr": input.back_y.length_expr(), "y_value": input.back_y.value,
             },
@@ -389,7 +396,7 @@ mod tests {
         let mut plan = Plan::default();
         let (min, max, back, top) = (Dim::length(1.2), Dim::parameter("x", 82.3), Dim::parameter("b", 40.3), Dim::parameter("t", 15.5));
         label(&mut plan, &LabelInput {
-            scope: "gf_bin_1", name: "Label", text_parameter: Some("gf_bin_1_label"), icon: None, style: LabelStyle::Engraved, bold: true, font: "Arial",
+            scope: "gf_bin_1", name: "Label", text_parameter: Some("gf_bin_1_label"), icon: None, style: LabelStyle::Engraved, bold: true, font: "Arial", text_size: 0.0,
             min_x: &min, max_x: &max, back_y: &back, top: &top, tab_width: 13.0, tilt: 0.0, body: &json!("Bin"),
         });
         assert_eq!(plan.steps.iter().find(|s| s.name == "Label extrude 1").unwrap().args["direction"], "negative");
@@ -403,7 +410,7 @@ mod tests {
         let bold_sent = |font| {
             let mut plan = Plan::default();
             label(&mut plan, &LabelInput {
-                scope: "gf_bin_1", name: "Label", text_parameter: Some("gf_bin_1_label"), icon: None, style: LabelStyle::Engraved, bold: true, font,
+                scope: "gf_bin_1", name: "Label", text_parameter: Some("gf_bin_1_label"), icon: None, style: LabelStyle::Engraved, bold: true, font, text_size: 0.0,
                 min_x: &min, max_x: &max, back_y: &back, top: &top, tab_width: 13.0, tilt: 0.0, body: &json!("Bin"),
             });
             plan.steps.iter().find(|s| s.name == "Label text").unwrap().args["bold"].clone()
@@ -428,7 +435,7 @@ mod tests {
         let run = |style| {
             let mut plan = Plan::default();
             let bodies = label(&mut plan, &LabelInput {
-                scope: "gf_bin_1", name: "Label", text_parameter: Some("gf_bin_1_label"), icon: icon("Hex nut"), style, bold: true, font: "Arial",
+                scope: "gf_bin_1", name: "Label", text_parameter: Some("gf_bin_1_label"), icon: icon("Hex nut"), style, bold: true, font: "Arial", text_size: 0.0,
                 min_x: &min, max_x: &max, back_y: &back, top: &top, tab_width: 13.0, tilt: 0.0, body: &json!("Bin"),
             });
             (plan, bodies)
@@ -501,12 +508,30 @@ mod tests {
     }
 
     #[test]
+    fn a_text_size_is_kept_unless_the_text_does_not_fit() {
+        let args = |size: f64, end_x: f64| {
+            json!({
+                "text": {"link": "j1"},
+                "curves": [{"start_at": [1.0, 0.0], "end_at": [end_x, 10.0]}],
+                "layout": {"drawn_height": 11.0, "content_width": 77.5, "content_height": 11.0, "content_min_x": 3.0, "content_min_y": 28.3, "icon_width": 0.0, "gap": 0.0, "icon_min_y": 0.0, "has_icon": false, "text_size": size},
+            })
+        };
+        let height = |size, end_x| place_text(&args(size, end_x)).unwrap()["height"].as_f64().unwrap();
+        // Smaller than the tab takes: kept.
+        assert!((height(5.0, 21.0) - 5.0).abs() < 1e-9);
+        // Larger than the tab takes: as big as fits, as with no size.
+        assert!((height(20.0, 21.0) - 11.0 * 0.79).abs() < 1e-9);
+        // A long text still shrinks to the tab's width.
+        assert!((height(5.0, 201.0) - 11.0 * 77.5 / 200.0).abs() < 1e-9);
+    }
+
+    #[test]
     fn an_outline_label_splits_the_tab_top() {
         let mut plan = Plan::default();
         let (min, max, back, top) = (Dim::length(1.2), Dim::parameter("x", 82.3), Dim::parameter("b", 40.3), Dim::parameter("t", 15.5));
         let body = json!("Bin");
         outline_labels(&mut plan, "gf_bin_1", &[LabelInput {
-            scope: "gf_bin_1", name: "Label", text_parameter: Some("gf_bin_1_label"), icon: icon("Hex nut"), style: LabelStyle::Outline, bold: true, font: "Arial",
+            scope: "gf_bin_1", name: "Label", text_parameter: Some("gf_bin_1_label"), icon: icon("Hex nut"), style: LabelStyle::Outline, bold: true, font: "Arial", text_size: 0.0,
             min_x: &min, max_x: &max, back_y: &back, top: &top, tab_width: 13.0, tilt: 0.0, body: &body,
         }], &body);
         let splits: Vec<&str> = plan.steps.iter().filter(|s| s.command == "solid.split_face").map(|s| s.name.as_str()).collect();

@@ -5,7 +5,7 @@
 
 use super::consts::{BIN_BASE_HEIGHT, BIN_CORNER_FILLET_RADIUS};
 use super::dim::{Dim, format_number};
-use super::foot::{FootShape, cut_outside_rounded_rectangle, flatten_targets, foot_body};
+use super::foot::{FootShape, cut_outside_rounded_rectangle, cut_outside_rounded_rectangle_at, flatten_targets, foot_body};
 use super::{Plan, reply_ref};
 use serde_json::{Value, json};
 
@@ -35,11 +35,23 @@ pub struct LidInput<'a> {
     pub columns: f64,
     pub rows: f64,
     pub xy_clearance: f64,
+    /// Extra room round the plug on each side, over the bin's clearance, in mm: more for a looser
+    /// lid, less than zero for a tighter one.
+    pub fit: f64,
 }
+
+/// The lid fit range, in mm.
+pub const LID_FIT_MIN: f64 = -0.15;
+pub const LID_FIT_MAX: f64 = 0.5;
 
 /// The lid's height above the bin's bottom plane: the plug, the plate and, stackable, the sockets.
 pub fn lid_height(lid_type: LidType) -> f64 {
     BIN_BASE_HEIGHT + LID_PLATE_THICKNESS + if lid_type == LidType::Stackable { BIN_BASE_HEIGHT - SOCKET_TOP_ABOVE_WALLS } else { 0.0 }
+}
+
+/// `d` less `by` mm, as `d` itself when `by` is zero.
+fn less(d: &Dim, by: f64) -> Dim {
+    if by == 0.0 { d.clone() } else { d - &Dim::length(by) }
 }
 
 /// A rectangle from `p0` to `p1` across, its corners `radius` round (0: square), extruded up from `z` by `height`, as a new body.
@@ -72,28 +84,33 @@ pub fn lid(plan: &mut Plan, input: &LidInput) -> Option<Value> {
     let size_x = &(w * input.columns) - &Dim::length(c * 2.0);
     let size_y = &(l * input.rows) - &Dim::length(c * 2.0);
     let radius = BIN_CORNER_FILLET_RADIUS - c;
-    let zero = Dim::length(0.0);
-
-    // The plug: a foot over the whole grid, as tall as a foot, trimmed to the bin outline.
     let start = Dim::length(-c);
+    // The plug: a foot over the whole grid, as tall as a foot, trimmed to the bin outline. A lid
+    // fit moves its sides in by that much, taper and all.
+    let e = input.fit;
+    let plug_start = Dim::length(e - c);
     let plug_top = Dim::length(BIN_BASE_HEIGHT);
     let plug = foot_body(plan, &FootShape {
         scope,
         name: "Lid plug",
-        x: &start,
-        y: &start,
-        width: &(w * input.columns),
-        length: &(l * input.rows),
+        x: &plug_start,
+        y: &plug_start,
+        width: &less(&(w * input.columns), 2.0 * e),
+        length: &less(&(l * input.rows), 2.0 * e),
         z_top: Some(&plug_top),
-        radius: BIN_CORNER_FILLET_RADIUS,
+        radius: BIN_CORNER_FILLET_RADIUS - e,
         bottom_chamfer: true,
     });
-    cut_outside_rounded_rectangle(plan, scope, "Lid plug trim", &size_x, &size_y, radius, vec![plug.clone()]);
+    let low = Dim::length(e);
+    cut_outside_rounded_rectangle_at(plan, scope, "Lid plug trim", [&low, &low, &less(&size_x, e), &less(&size_y, e)], radius - e, vec![plug.clone()]);
     let inset = Dim::length(LID_HOLLOW_INSET);
     let hollow = rounded_block(plan, scope, "Lid hollow", [&inset, &inset], [&(&size_x - &inset), &(&size_y - &inset)], LID_HOLLOW_RADIUS, 0.0, BIN_BASE_HEIGHT);
     plan.push("Lid hollow cut", "solid.combine", json!({"target": plug, "tools": [hollow], "operation": "cut", "name": format!("{scope} Lid hollow cut")}));
 
-    let plate = rounded_block(plan, scope, "Lid plate", [&zero, &zero], [&size_x, &size_y], radius, BIN_BASE_HEIGHT, LID_PLATE_THICKNESS);
+    // The plate has the bin's outline, or a tighter lid's wider plug.
+    let over = e.min(0.0);
+    let plate_low = Dim::length(over);
+    let plate = rounded_block(plan, scope, "Lid plate", [&plate_low, &plate_low], [&less(&size_x, over), &less(&size_y, over)], radius - over, BIN_BASE_HEIGHT, LID_PLATE_THICKNESS);
     let mut tools = vec![plug];
 
     if input.lid_type == LidType::Stackable {
@@ -149,7 +166,7 @@ mod tests {
     fn plan_of(lid_type: LidType) -> (Plan, Option<Value>) {
         let (w, l, lid_type) = input(lid_type);
         let mut plan = Plan::default();
-        let body = lid(&mut plan, &LidInput { scope: "gf_bin_1", lid_type, name: "Gridfinity lid 3x2", cell_width: &w, cell_length: &l, columns: 2.0, rows: 3.0, xy_clearance: 0.25 });
+        let body = lid(&mut plan, &LidInput { scope: "gf_bin_1", lid_type, name: "Gridfinity lid 3x2", cell_width: &w, cell_length: &l, columns: 2.0, rows: 3.0, xy_clearance: 0.25, fit: 0.0 });
         (plan, body)
     }
 
@@ -172,6 +189,20 @@ mod tests {
         let outline = plan.steps.iter().find(|s| s.name == "Lid plug rectangle").unwrap();
         assert_eq!(outline.args["p1"][0], "-0.25 mm + (gf_bin_1_base_width * 2)");
         assert_eq!(lid_height(LidType::Flat), 7.0);
+    }
+
+    #[test]
+    fn a_lid_fit_moves_the_plug_in() {
+        let (w, l, _) = input(LidType::Flat);
+        let mut plan = Plan::default();
+        lid(&mut plan, &LidInput { scope: "gf_bin_1", lid_type: LidType::Flat, name: "Lid", cell_width: &w, cell_length: &l, columns: 2.0, rows: 3.0, xy_clearance: 0.25, fit: 0.2 });
+        let step = |name: &str| plan.steps.iter().find(|s| s.name == name).unwrap().args.clone();
+        // The plug's foot starts 0.2 mm further in and is 0.4 mm narrower.
+        assert_eq!(step("Lid plug rectangle")["p0"][0], "-0.05 mm");
+        assert_eq!(step("Lid plug rectangle")["p1"][0], "-0.05 mm + ((gf_bin_1_base_width * 2) - 0.4 mm)");
+        assert_eq!(step("Lid plug trim outline")["p0"][0], "0.2 mm");
+        // The plate stays the bin's size.
+        assert_eq!(step("Lid plate outline")["p0"][0], "0 mm");
     }
 
     #[test]

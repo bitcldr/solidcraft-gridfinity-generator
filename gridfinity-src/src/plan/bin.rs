@@ -459,6 +459,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
                     style: input.label_style,
                     bold: input.is_label_bold,
                     font: &input.label_font,
+                    text_size: input.label_text_size,
                     min_x,
                     max_x,
                     back_y,
@@ -611,6 +612,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         columns: grid.columns,
         rows: grid.rows,
         xy_clearance: input.xy_clearance,
+        fit: input.lid_fit,
     });
     let lid_shift = &grid.cell_width * grid.columns;
     if let Some(body) = &lid_body {
