@@ -22,7 +22,7 @@
   ],
   "fails": {
     "step": 1,
-    "contains": "interactive_required: opening gridfinity.baseplate"
+    "contains": "interactive_required: opening gridfinity-generator.baseplate"
   },
   "expect": [
     {
