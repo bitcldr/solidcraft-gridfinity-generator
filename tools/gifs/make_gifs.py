@@ -78,7 +78,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1] / "testing"))
 from scenario import CLI, approval, script_for  # noqa: E402
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PLUGIN = ROOT / "gridfinity" / "plugin.json"
+PLUGIN = ROOT / "gridfinity-generator" / "plugin.json"
 RECIPES = ROOT / "manual" / "recipes"
 ASSETS = ROOT / "manual" / "assets"
 CAPTION_FONT = "Arial:bold"

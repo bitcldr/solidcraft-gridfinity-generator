@@ -21,7 +21,7 @@
     {
       "command": "storage.get",
       "params": {
-        "plugin": "gridfinity"
+        "plugin": "gridfinity-generator"
       }
     }
   ],

@@ -17,7 +17,7 @@ mise tasks          # all the tasks
 
 CI runs the same tasks on every push, with the toolchain from `mise.lock`.
 
-The plugin cases in `gridfinity/tests/` come from the Fusion add-in's snapshots: `python3 tools/testing/snapshot_cases.py --all` writes them again. The entry icons in `gridfinity/icons/` come from `tools/build/make_icons.py`.
+The plugin cases in `gridfinity-generator/tests/` come from the Fusion add-in's snapshots: `python3 tools/testing/snapshot_cases.py --all` writes them again. The entry icons in `gridfinity-generator/icons/` come from `tools/build/make_icons.py`.
 
 A scenario's plugin step can give `fuel`, the limit on the plugin's work. The step then runs a copy of the package that asks for only that much. SolidCraft gives a design-changed listener 1,000,000 fuel. The `panel-listener-budget` scenario checks that the panel's refresh fits in it.
 
@@ -25,7 +25,7 @@ The scripts in `tools/` are grouped by use. `tools/build/` builds and packages t
 
 ## Release
 
-1. Set `version` in `gridfinity/plugin.json`.
+1. Set `version` in `gridfinity-generator/plugin.json`.
 2. Commit, then tag the commit `v<version>`, for example `v0.2.0`.
 3. Push the commit and the tag.
 

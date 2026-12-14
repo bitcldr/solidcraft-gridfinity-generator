@@ -707,7 +707,7 @@ mod tests {
 
     #[test]
     fn the_outside_size_is_the_bounding_box_of_every_bin_case() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gridfinity/tests");
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../gridfinity-generator/tests");
         let mut checked = 0;
         for entry in std::fs::read_dir(dir).unwrap() {
             let case: Value = serde_json::from_str(&std::fs::read_to_string(entry.unwrap().path()).unwrap()).unwrap();

@@ -2,7 +2,7 @@
 
 Each Fusion case is tests/e2e/cases/<case>.json (the settings that differ from the defaults, and
 the user parameters changed after the build) and tests/e2e/snapshots/<case>/fingerprint.json
-(volume, area and bounding box of each body). This script writes gridfinity/tests/<case>.json:
+(volume, area and bounding box of each body). This script writes gridfinity-generator/tests/<case>.json:
 
 - params: the settings, with the parameters folded in (gfBin1_baseWidth: 40 becomes baseWidth: 40;
   the Fusion test run found the same body both ways)
@@ -326,7 +326,7 @@ def check_lists(fusion):
 def main(argv):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--fusion", type=pathlib.Path, default=DEFAULT_FUSION)
-    parser.add_argument("--out", type=pathlib.Path, default=ROOT / "gridfinity" / "tests")
+    parser.add_argument("--out", type=pathlib.Path, default=ROOT / "gridfinity-generator" / "tests")
     parser.add_argument("--all", action="store_true")
     parser.add_argument("--scenarios", action="store_true", help="write tools/testing/scenarios/params-<case>.json for the named cases")
     parser.add_argument("cases", nargs="*")

@@ -44,7 +44,7 @@ import sys
 import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-PACKAGE = ROOT / "gridfinity"
+PACKAGE = ROOT / "gridfinity-generator"
 CLI = os.environ.get("SOLIDCRAFT_CLI", "solidcraft-cli")
 
 

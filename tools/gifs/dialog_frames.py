@@ -74,7 +74,7 @@ def dialog_spec(plugin, entry_name, values, width, height):
     icon = schema.get("x-solidcraft-icon")
     return {
         "title": title,
-        "icon": (ROOT / "gridfinity" / icon).as_uri() if icon else None,
+        "icon": (ROOT / "gridfinity-generator" / icon).as_uri() if icon else None,
         "about": f"{plugin['name']} {plugin['version']} · {plugin.get('description', '')}".strip(" ·"),
         "fields": fields,
         "values": values,

@@ -83,6 +83,6 @@ Label text, Compartment layout and Shape start empty every time. A part's labels
 
 ## Scripts
 
-A script cannot open a dialog. To edit a part, a script reads the stored values with `storage.get {"plugin": "gridfinity"}`. Then it runs `bin` or `baseplate` with the changed values and `"replace"` set to the part's prefix, for example `"gf_bin_2"`.
+A script cannot open a dialog. To edit a part, a script reads the stored values with `storage.get {"plugin": "gridfinity-generator"}`. Then it runs `bin` or `baseplate` with the changed values and `"replace"` set to the part's prefix, for example `"gf_bin_2"`.
 
 SolidCraft fills remembered values into scripts and MCP calls too. If a call leaves a field out, it gets the last used value, not the schema default. To get the same result every time, a script gives every field it depends on.

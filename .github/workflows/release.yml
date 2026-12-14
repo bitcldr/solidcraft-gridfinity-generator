@@ -17,9 +17,9 @@ jobs:
 
       - name: The tag names the manifest version
         run: |
-          version=$(python3 -c "import json; print(json.load(open('gridfinity/plugin.json'))['version'])")
+          version=$(python3 -c "import json; print(json.load(open('gridfinity-generator/plugin.json'))['version'])")
           if [ "${GITHUB_REF_NAME}" != "v${version}" ]; then
-            echo "The tag ${GITHUB_REF_NAME} does not match version ${version} in gridfinity/plugin.json" >&2
+            echo "The tag ${GITHUB_REF_NAME} does not match version ${version} in gridfinity-generator/plugin.json" >&2
             exit 1
           fi
 

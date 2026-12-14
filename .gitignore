@@ -1,5 +1,5 @@
 target/
-gridfinity/gridfinity.wasm
+gridfinity-generator/gridfinity.wasm
 *.zip
 .DS_Store
 __pycache__/

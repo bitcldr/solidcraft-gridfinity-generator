@@ -94,7 +94,7 @@ fn panel(p: &Value) -> String {
 }
 
 fn main() {
-    let path = "../gridfinity/plugin.json";
+    let path = "../gridfinity-generator/plugin.json";
     println!("cargo:rerun-if-changed={path}");
     let manifest: Value = serde_json::from_str(&std::fs::read_to_string(path).expect("the manifest")).expect("the manifest is JSON");
     let ui = &manifest["runtime"]["ui"];

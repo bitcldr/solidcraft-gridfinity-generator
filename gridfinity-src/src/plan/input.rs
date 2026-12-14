@@ -811,7 +811,7 @@ pub(crate) mod schema_tests {
 
     /// The defaults of an entry's input schema, with `$ref`s to the top-level `$defs` resolved.
     pub(crate) fn schema_defaults(entry: &str) -> Map<String, Value> {
-        let manifest: Value = serde_json::from_str(include_str!("../../../gridfinity/plugin.json")).unwrap();
+        let manifest: Value = serde_json::from_str(include_str!("../../../gridfinity-generator/plugin.json")).unwrap();
         let entry = manifest["runtime"]["entries"].as_array().unwrap().iter().find(|e| e["name"] == entry).unwrap();
         let mut defaults = Map::new();
         for (key, property) in entry["input_schema"]["properties"].as_object().unwrap() {

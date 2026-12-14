@@ -6,7 +6,7 @@ import unittest
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
 import dialog_frames as df  # noqa: E402
 
-PLUGIN = json.loads((pathlib.Path(__file__).resolve().parents[2] / "gridfinity" / "plugin.json").read_text())
+PLUGIN = json.loads((pathlib.Path(__file__).resolve().parents[2] / "gridfinity-generator" / "plugin.json").read_text())
 
 
 class Spec(unittest.TestCase):
@@ -14,7 +14,7 @@ class Spec(unittest.TestCase):
         spec = df.dialog_spec(PLUGIN, "bin", {"binWidth": 2}, 392, 500)
         self.assertEqual(spec["title"], "Gridfinity Bin")
         self.assertTrue(spec["about"].startswith(f"Gridfinity Generator {PLUGIN['version']} · "))
-        self.assertTrue(spec["icon"].endswith("gridfinity/icons/bin.svg"))
+        self.assertTrue(spec["icon"].endswith("gridfinity-generator/icons/bin.svg"))
         by_key = {f["key"]: f for f in spec["fields"]}
         self.assertEqual(spec["fields"][0]["key"], "binWidth")
         # A $ref field keeps the section set beside the reference.

@@ -10,7 +10,7 @@
 use serde_json::{Map, Value, json};
 
 /// The manifest, for the entries' fields and their schemas.
-const MANIFEST: &str = include_str!("../../gridfinity/plugin.json");
+const MANIFEST: &str = include_str!("../../gridfinity-generator/plugin.json");
 
 /// An entry's fields with their schemas, `$ref`s to the top-level `$defs` resolved.
 pub fn fields(entry: &str) -> Map<String, Value> {
