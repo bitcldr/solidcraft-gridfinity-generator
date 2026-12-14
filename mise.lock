@@ -40,6 +40,7 @@ backend = "core:rust"
 specifiers = ["1.100.0"]
 
 [tools.rust.options]
+components = "clippy,rustfmt"
 targets = "wasm32-unknown-unknown"
 
 [[tools.shellcheck]]

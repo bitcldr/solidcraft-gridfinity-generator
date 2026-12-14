@@ -2,12 +2,13 @@
 
 ## Toolchain
 
-The toolchain is pinned in `mise.toml` and `mise.lock`: Rust with the `wasm32-unknown-unknown` target, `wasm-tools`, Python, `actionlint` and `shellcheck`. Install [mise](https://mise.jdx.dev), then run `mise install` in the repository. You also need `solidcraft-cli` 0.53.0, which comes with SolidCraft. The label cases need the Arial font.
+The toolchain is pinned in `mise.toml` and `mise.lock`: Rust with the `wasm32-unknown-unknown` target, `wasm-tools`, Python, `actionlint` and `shellcheck`. Install [mise](https://mise.jdx.dev), then run `mise install` in the repository. Without mise, `rust-toolchain.toml` gives rustup the same Rust, with clippy and rustfmt. You also need `solidcraft-cli` 0.53.0, which comes with SolidCraft. The label cases need the Arial font.
 
 ## Build and test
 
 ```sh
 mise run check      # everything CI runs, about 10 minutes
+mise run clippy     # clippy on both targets, every warning an error
 mise run package    # build, zip to dist/ and check the zip
 mise run unit       # unit tests
 mise run cases      # every plugin case on the real host
@@ -15,7 +16,7 @@ mise run scenarios  # runs that change parameters or run twice
 mise tasks          # all the tasks
 ```
 
-CI runs the same tasks on every push, with the toolchain from `mise.lock`.
+CI runs the same tasks on every push and pull request, with the toolchain from `mise.lock`. A pull request into `main` can merge only when the `clippy` and `test` jobs pass.
 
 The plugin cases in `gridfinity-generator/tests/` come from the Fusion add-in's snapshots: `python3 tools/testing/snapshot_cases.py --all` writes them again. The entry icons in `gridfinity-generator/icons/` come from `tools/build/make_icons.py`.
 

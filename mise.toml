@@ -3,7 +3,8 @@
 # 0.55.0, which brings it (CI takes it from the Linux release tarball).
 
 [tools]
-rust = { version = "1.100.0", targets = "wasm32-unknown-unknown" }
+# Keep Rust the same as rust-toolchain.toml.
+rust = { version = "1.100.0", targets = "wasm32-unknown-unknown", components = "clippy,rustfmt" }
 wasm-tools = "1.263.0"
 python = "3.14.10"
 actionlint = "1.7.12"
@@ -21,6 +22,13 @@ run = "tools/build/package.sh"
 [tasks.unit]
 description = "Unit tests"
 run = "cargo test --manifest-path gridfinity-src/Cargo.toml"
+
+[tasks.clippy]
+description = "Clippy on the native and the WebAssembly target, every warning an error"
+run = [
+  "cargo clippy --manifest-path gridfinity-src/Cargo.toml --all-targets -- -D warnings",
+  "cargo clippy --manifest-path gridfinity-src/Cargo.toml --target wasm32-unknown-unknown --lib -- -D warnings",
+]
 
 [tasks.generator]
 description = "Case generator, GIF script and dialog tests"
@@ -48,6 +56,7 @@ run = "actionlint"
 [tasks.check]
 description = "Everything CI runs, in its order"
 run = [
+  { task = "clippy" },
   { task = "unit" },
   { task = "generator" },
   { task = "package" },

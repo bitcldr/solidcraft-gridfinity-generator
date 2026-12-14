@@ -120,7 +120,8 @@ pub fn open_cutter(plan: &mut Plan, input: &PocketInput, jx: &Dim, jy: &Dim, ope
             );
             cones.push(reply_ref(&step, "/created_bodies/0"));
         }
-        if (0 * 2 - 1, 0 * 2 - 1) == open {
+        // The first cone, at i = 0 and j = 0, is on the side (-1, -1).
+        if (-1, -1) == open {
             // The first cone is on the open side: its copies are made, then it goes.
             cones.retain(|c| c != &cone);
             plan.push(format!("{name} open cone remove"), "solid.remove", json!({"bodies": [cone.clone()], "name": format!("{scope} {name} open cone remove")}));

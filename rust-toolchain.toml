@@ -1,0 +1,7 @@
+# The Rust toolchain for cargo and rustup outside mise. Keep the version the same as `rust` in
+# mise.toml: mise sets RUSTUP_TOOLCHAIN to its own version, which wins over this file.
+[toolchain]
+channel = "1.100.0"
+targets = ["wasm32-unknown-unknown"]
+components = ["clippy", "rustfmt"]
+profile = "minimal"

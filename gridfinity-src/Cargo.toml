@@ -5,6 +5,12 @@ edition = "2024"
 
 [workspace]
 
+# CI runs clippy with every warning an error. A plan step builder takes many plain arguments,
+# and a computed step's closure type is long: both on purpose.
+[lints.clippy]
+too_many_arguments = "allow"
+type_complexity = "allow"
+
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"

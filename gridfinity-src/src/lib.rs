@@ -133,11 +133,10 @@ mod component {
         if let Some(folder) = part.folder {
             count += 1;
             // A folder the user took apart already is no reason to stop.
-            if let Err(e) = commands::run("timeline.ungroup", &json!({"group": folder}).to_string()) {
-                if !matches!(&e, PluginError::CommandFailed(f) if f.reason.contains("no timeline folder")) {
+            if let Err(e) = commands::run("timeline.ungroup", &json!({"group": folder}).to_string())
+                && !matches!(&e, PluginError::CommandFailed(f) if f.reason.contains("no timeline folder")) {
                     return Err(e);
                 }
-            }
         }
         commands::run("component.delete", &json!({"component": part.component}).to_string())?;
         let mut left = parts::own_parameters(&parameter_names()?, &part.prefix);

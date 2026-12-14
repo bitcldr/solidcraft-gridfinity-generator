@@ -146,7 +146,7 @@ fn compartment_cavities(
             if input.is_tab_hollow {
                 // A single compartment's hollow tab opens through the bin's outer walls; with more
                 // compartments the hollows stay closed.
-                let openings = (pockets.len() == 1).then(|| TabOpenings {
+                let openings = (pockets.len() == 1).then_some(TabOpenings {
                     depth: input.wall_thickness * 2.0,
                     back: true,
                     min_x_side: input.is_tab_open_through_sides,
@@ -423,7 +423,7 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         // A shelled bin is shelled once its feet and pockets are in; its lip joins after that.
         if !is_shelled {
             let mut tools: Vec<serde_json::Value> = lip_body.iter().cloned().collect();
-            tools.extend(merges.drain(..));
+            tools.append(&mut merges);
             if !tools.is_empty() {
                 plan.push("lip join", "solid.combine", json!({"target": body, "tools": flatten_targets(tools), "operation": "join", "name": format!("{prefix} Bin body lip join")}));
             }
@@ -712,7 +712,7 @@ mod tests {
         for entry in std::fs::read_dir(dir).unwrap() {
             let case: Value = serde_json::from_str(&std::fs::read_to_string(entry.unwrap().path()).unwrap()).unwrap();
             let bodies = &case["expect"]["model"]["bodies"];
-            if case["entry"] != "bin" || bodies.as_array().map_or(true, |b| b.len() != 1) {
+            if case["entry"] != "bin" || bodies.as_array().is_none_or(|b| b.len() != 1) {
                 continue;
             }
             let input = BinInput::parse(&case["params"]).unwrap();

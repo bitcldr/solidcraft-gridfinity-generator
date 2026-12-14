@@ -123,8 +123,8 @@ impl Plan {
                     }
                 }
             }
-            if command == "sketch.line" {
-                if let Some(Value::Array(points)) = args.get("points") {
+            if command == "sketch.line"
+                && let Some(Value::Array(points)) = args.get("points") {
                     let fixed: Vec<Value> = points
                         .iter()
                         .map(|p| match p {
@@ -134,7 +134,6 @@ impl Plan {
                         .collect();
                     args["points"] = Value::Array(fixed);
                 }
-            }
         }
         self.steps.push(Step::new(name, command, args));
     }

@@ -51,26 +51,22 @@ pub fn fits(schema: &Value, value: &Value) -> bool {
     if !typed {
         return false;
     }
-    if let Some(options) = schema["oneOf"].as_array() {
-        if !options.iter().any(|o| &o["const"] == value) {
+    if let Some(options) = schema["oneOf"].as_array()
+        && !options.iter().any(|o| &o["const"] == value) {
             return false;
         }
-    }
-    if let Some(options) = schema["enum"].as_array() {
-        if !options.contains(value) {
+    if let Some(options) = schema["enum"].as_array()
+        && !options.contains(value) {
             return false;
         }
-    }
-    if let Some(n) = value.as_f64() {
-        if schema["minimum"].as_f64().is_some_and(|m| n < m) || schema["maximum"].as_f64().is_some_and(|m| n > m) {
+    if let Some(n) = value.as_f64()
+        && (schema["minimum"].as_f64().is_some_and(|m| n < m) || schema["maximum"].as_f64().is_some_and(|m| n > m)) {
             return false;
         }
-    }
-    if let (Some(s), Some(max)) = (value.as_str(), schema["maxLength"].as_u64()) {
-        if s.chars().count() as u64 > max {
+    if let (Some(s), Some(max)) = (value.as_str(), schema["maxLength"].as_u64())
+        && s.chars().count() as u64 > max {
             return false;
         }
-    }
     true
 }
 

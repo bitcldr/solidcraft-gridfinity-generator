@@ -21,7 +21,7 @@ impl Icon {
         let d = self.svg.split(" d=\"").nth(1).and_then(|s| s.split('"').next()).unwrap_or("");
         d.split('M')
             .filter(|s| !s.trim().is_empty())
-            .filter_map(|sub| {
+            .map(|sub| {
                 let numbers: Vec<f64> = sub
                     .split(|c: char| c.is_ascii_alphabetic() || c == ',' || c.is_whitespace())
                     .filter(|s| !s.is_empty())
@@ -30,9 +30,9 @@ impl Icon {
                 if sub.contains('A') {
                     // M start, A rx ry rotation large sweep end, A ... back to the start.
                     let (start, radius, end) = ([numbers[0], numbers[1]], numbers[2], [numbers[7], numbers[8]]);
-                    Some(Shape::Circle { center: [(start[0] + end[0]) / 2.0, (start[1] + end[1]) / 2.0], radius })
+                    Shape::Circle { center: [(start[0] + end[0]) / 2.0, (start[1] + end[1]) / 2.0], radius }
                 } else {
-                    Some(Shape::Polygon(numbers.chunks(2).filter(|c| c.len() == 2).map(|c| [c[0], c[1]]).collect()))
+                    Shape::Polygon(numbers.chunks(2).filter(|c| c.len() == 2).map(|c| [c[0], c[1]]).collect())
                 }
             })
             .collect()
