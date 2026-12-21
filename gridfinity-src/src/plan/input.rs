@@ -105,7 +105,7 @@ pub struct BinInput {
     pub label_style: LabelStyle,
     pub is_label_bold: bool,
     /// A font family. The default is SolidCraft's built-in Liberation Sans, the one font a plugin
-    /// run can use in SolidCraft 0.62. Fusion's labels use bold Arial.
+    /// run can use in SolidCraft 0.62 (0.68 reads installed fonts again). Fusion's labels use bold Arial.
     pub label_font: String,
 }
 

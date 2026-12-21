@@ -71,7 +71,7 @@ A label tab can carry a text label, an icon, or both. The label is outlined, eng
 
 The icons are the Fusion add-in's screws, nuts and washer, and two more: Hex bolt and Heat-set insert. Each icon shows the part from the side and from above.
 
-The Font field sets the font of the text. It starts at Liberation Sans, the font built into SolidCraft. An installed font, such as Arial, works in SolidCraft 0.55, but SolidCraft 0.62 refuses it (see Known issues in the [README](../README.md#known-issues)). Bold needs an installed font: Liberation Sans has no bold face, so the plugin draws it regular.
+The Font field sets the font of the text. It starts at Liberation Sans, the font built into SolidCraft. An installed font, such as Arial, works in SolidCraft 0.55 and 0.68, but SolidCraft 0.62 refuses it (see Known issues in the [README](../README.md#known-issues)). Bold needs an installed font: Liberation Sans has no bold face, so the plugin draws it regular.
 
 The Text size field sets the size of the letters in mm. At 0, the default, the letters are as big as the tab takes, so a narrow bin gets smaller letters than a wide one. Set a size to give the labels of all your bins the same letters. If a text is too long for the tab at that size, the plugin makes it smaller until it fits.
 

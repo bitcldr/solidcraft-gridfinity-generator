@@ -33,7 +33,7 @@ jobs:
   test:
     runs-on: ubuntu-24.04
     env:
-      SOLIDCRAFT_VERSION: 0.55.0
+      SOLIDCRAFT_VERSION: 0.68.0
     steps:
       - uses: actions/checkout@v5
 

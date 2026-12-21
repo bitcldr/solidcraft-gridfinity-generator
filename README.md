@@ -17,7 +17,7 @@ The Model tab then has the buttons Bin, Baseplate, Edit Part and Parts in its Pl
 
 ## Known issues
 
-SolidCraft 0.62 cannot read an installed font in a plugin run. A label in an installed font, such as Arial, then fails with "unknown font". SolidCraft 0.55 does not have this problem. The Font field of a bin starts at Liberation Sans, the font built into SolidCraft, which works in every version. If the dialog remembers another font from an earlier bin, set Font to Liberation Sans. Liberation Sans has no bold face. When Bold is on, the plugin still draws it regular.
+SolidCraft 0.62 cannot read an installed font in a plugin run. A label in an installed font, such as Arial, then fails with "unknown font". SolidCraft 0.55 and 0.68 do not have this problem. The Font field of a bin starts at Liberation Sans, the font built into SolidCraft, which works in every version. If the dialog remembers another font from an earlier bin, set Font to Liberation Sans. Liberation Sans has no bold face. When Bold is on, the plugin still draws it regular.
 
 ## More
 

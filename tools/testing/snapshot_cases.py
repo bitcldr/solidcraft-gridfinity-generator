@@ -153,7 +153,7 @@ class CaseError(Exception):
 FUSION_DEFAULTS = {"baseplate": {"sizingMode": "Fill area"}}
 
 # Fusion's labels are bold Arial. The plugin's default is SolidCraft's built-in font, not bold,
-# because SolidCraft 0.62 cannot read an installed font in a plugin run. A case with text keeps
+# because SolidCraft 0.62 cannot read an installed font in a plugin run (0.55 and 0.68 can). A case with text keeps
 # Fusion's font, so it still compares with Fusion's snapshot.
 FUSION_LABEL_FONT = {"labelFont": "Arial", "isLabelBold": True}
 
