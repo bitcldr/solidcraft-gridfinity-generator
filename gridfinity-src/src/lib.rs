@@ -173,10 +173,10 @@ mod component {
     fn with_floor(params: &Value) -> Result<(Value, Option<[f64; 3]>, Option<crate::plan::baseplate::FloorOutline>, usize), PluginError> {
         use crate::plan::floor;
         let fill = params.get("sizingMode").and_then(Value::as_str) == Some("Fill area");
-        let Some((body, index)) = floor::picked_face(params).filter(|_| fill) else { return Ok((params.clone(), None, None, 0)) };
-        let faces = query("model.faces", json!({"body": body}))?;
-        let edges = query("model.edges", json!({"body": body}))?;
-        let found = floor::floor_extent(&faces, &edges, index).map_err(|e| to_error(PlanError::invalid("floor", e)))?;
+        let Some(pick) = floor::picked_face(params).filter(|_| fill) else { return Ok((params.clone(), None, None, 0)) };
+        let faces = query("model.faces", json!({"body": pick.body}))?;
+        let edges = query("model.edges", json!({"body": pick.body}))?;
+        let found = floor::floor_extent(&faces, &edges, &pick).map_err(|e| to_error(PlanError::invalid("floor", e)))?;
         let clearance = params.get("xyClearance").and_then(Value::as_f64).unwrap_or(crate::plan::consts::BIN_XY_CLEARANCE);
         let (width, length, [x, y]) = floor::fill_area(&found, clearance);
         let mut params = params.clone();
@@ -197,7 +197,7 @@ mod component {
         let mut results = vec![];
         let mut calls = 2;
         for batch in points.chunks(256) {
-            let reply = query("inspect.classify_points", json!({"body": body, "points": batch}))?;
+            let reply = query("inspect.classify_points", json!({"body": pick.body, "points": batch}))?;
             results.extend(reply["results"].as_array().cloned().unwrap_or_default());
             calls += 1;
         }
@@ -206,12 +206,8 @@ mod component {
         if kept.is_empty() {
             return Err(to_error(PlanError::invalid("floor", "no whole cell fits on the picked floor")));
         }
-        let point = faces["faces"].as_array().and_then(|f| f.iter().find(|f| f["index"].as_u64() == Some(index))).and_then(|f| {
-            let p = f["point"].as_array()?;
-            Some([p[0].as_f64()?, p[1].as_f64()?, p[2].as_f64()?])
-        });
-        let outline = point.map(|point| crate::plan::baseplate::FloorOutline { body, point, kept });
-        Ok((params, Some([x, y, found.z]), outline, calls))
+        let outline = crate::plan::baseplate::FloorOutline { body: pick.body, point: found.point, kept };
+        Ok((params, Some([x, y, found.z]), Some(outline), calls))
     }
 
     /// The `edit` entry: opens the form of the part that holds the picked body, filled with the

@@ -1,6 +1,6 @@
 # The toolchain, the same on every machine and in CI (`mise install`), and the project's tasks
 # (`mise run <task>`; `mise tasks` lists them). solidcraft-cli is not here: install SolidCraft
-# 0.55.0, which brings it (CI takes it from the Linux release tarball).
+# 0.68.0, which brings it (CI takes it from the Linux release tarball).
 
 [tools]
 # Keep Rust the same as rust-toolchain.toml.
