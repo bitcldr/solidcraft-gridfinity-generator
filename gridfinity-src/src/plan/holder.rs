@@ -1,5 +1,5 @@
-//! Holders: a solid bin with a pocket for each battery, card or bit, as many as fit. An idea from
-//! tharje's plugin; the Fusion add-in has none.
+//! Holders: a solid bin with a pocket for each battery, card or bit, as many as fit. The
+//! Fusion add-in has none.
 //!
 //! The pockets stand on one even grid, drawn as one pocket and one sketch pattern, so a bin of
 //! many pockets takes no more host calls than a bin of two. A custom shape keeps only the pockets
