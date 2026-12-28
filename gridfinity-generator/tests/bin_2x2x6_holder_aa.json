@@ -1,0 +1,38 @@
+{
+  "description": "A solid 2x2x6 bin with 16 pockets for AA batteries, 25 mm deep, over magnet sockets and screw holes. The volume is that of the bin without a holder less 16 x 4417.86 mm3. Not in Fusion.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 2,
+    "binLength": 2,
+    "binHeight": 6,
+    "binType": "Solid",
+    "hasMagnetCutouts": true,
+    "hasScrewHoles": true,
+    "holder": "AA batteries"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 2x2x6",
+          "volume_mm3": 216386.213105,
+          "area_mm2": 50125.74264,
+          "bbox": {
+            "max": [
+              83.50000015263626,
+              83.50000015263623,
+              40.8
+            ],
+            "min": [
+              -1.5263625184266938e-07,
+              -1.5263625047570728e-07,
+              -5.000000000000055
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

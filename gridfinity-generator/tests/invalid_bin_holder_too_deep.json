@@ -1,0 +1,14 @@
+{
+  "description": "Pockets may not go through the floor: refused with the most the bin takes.",
+  "entry": "bin",
+  "params": {
+    "binHeight": 3,
+    "binType": "Solid",
+    "holder": "AA batteries",
+    "holderDepth": 20
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "at most 15 mm"
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "description": "A pocket wider than every part of a custom shape is refused, not cut in half.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 2,
+    "binLength": 2,
+    "binType": "Solid",
+    "hasCustomShape": true,
+    "shapeCells": "#./##",
+    "holder": "Round pocket",
+    "holderWidth": 45
+  },
+  "expect": {
+    "error": "invalid_input",
+    "message": "wholly inside the shape"
+  }
+}

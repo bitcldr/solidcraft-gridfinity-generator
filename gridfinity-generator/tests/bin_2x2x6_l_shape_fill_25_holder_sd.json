@@ -1,0 +1,39 @@
+{
+  "description": "An L filled to 25 mm with 23 SD card slots, 16 mm deep from the fill: less 23 x 1062.72 mm3 (and 0.2 mm3 where a slot meets the rounded edge of the space). Not in Fusion.",
+  "entry": "bin",
+  "params": {
+    "binWidth": 2,
+    "binLength": 2,
+    "binHeight": 6,
+    "binType": "Solid",
+    "hasCustomShape": true,
+    "shapeCells": "#./##",
+    "solidFillHeight": 25,
+    "holder": "SD cards"
+  },
+  "expect": {
+    "model": {
+      "body_count": 1,
+      "bodies": [
+        {
+          "name": "Gridfinity bin 2x2x6",
+          "volume_mm3": 110293.227481,
+          "area_mm2": 51442.158751,
+          "bbox": {
+            "max": [
+              83.50000000000014,
+              83.50000000000009,
+              40.8
+            ],
+            "min": [
+              -1.5263624952507882e-07,
+              -1.5263624879649496e-07,
+              -5.000000000000024
+            ]
+          }
+        }
+      ]
+    },
+    "tolerance": 1e-05
+  }
+}

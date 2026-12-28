@@ -293,6 +293,8 @@ fn shape_lip_input<'a>(prefix: &'a str, input: &BinInput, shape: &'a ShapeOutlin
 
 /// `existing` is the names of the design's parameters, from `parameters.list`.
 pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
+    // A solid bin filled part way is built as a hollow one, so its pockets come from the input as given.
+    let given = input;
     let built = input.as_built();
     let input = &built;
     let creases = input.crease_sides();
@@ -589,6 +591,9 @@ pub fn plan_bin(input: &BinInput, existing: &[String]) -> BinPlan {
         if let (false, Some(folds)) = (creases.is_empty(), &fold_input) {
             crease_walls(&mut plan, folds, &creases, body);
         }
+    }
+    if let (true, Some(body), Some(top)) = (given.holder_pocket().is_some(), &bin_body, &body_top) {
+        super::holder::cut_pockets(&mut plan, &prefix, given, top, body);
     }
     let mut moved = match bin_body {
         Some(body) if input.generate_base => {

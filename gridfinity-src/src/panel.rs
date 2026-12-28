@@ -221,6 +221,10 @@ pub fn details(part: &Part, row: &Row) -> Vec<(&'static str, String)> {
             if bin.bin_type == BinType::Solid && bin.fill_height > 0.0 {
                 compartments = format!("Filled to {} mm", format_number(bin.fill_height));
             }
+            if let (Some(_), Ok(pockets)) = (bin.holder_pocket(), crate::plan::holder::layout(&bin)) {
+                let what = part.params["holder"].as_str().unwrap_or_default();
+                compartments = [compartments, format!("{what}, {} pockets", pockets.kept.len())].into_iter().filter(|s| !s.is_empty()).collect::<Vec<_>>().join("; ");
+            }
             lip = if bin.has_lip { format!("{:?}", bin.lip_type) } else { "None".into() };
             holes = match (bin.holes.magnets, bin.holes.screws) {
                 (true, true) => "Magnets and screws",
@@ -386,6 +390,20 @@ mod tests {
         let bare = json!({"document": {"parts": {"gf_bin_2": {"entry": "bin", "prefix": "gf_bin_2", "component": 7}}}});
         let bare = table_rows(&bare.to_string(), &list().to_string()).unwrap();
         assert_eq!((bare[0].kind.as_str(), bare[0].size.as_str(), bare[0].height.as_str()), ("Bin", "2 x 3", "5 u"));
+    }
+
+    #[test]
+    fn a_holder_shows_what_it_holds_and_how_many() {
+        let shown = |params: Value| {
+            let part = Part { entry: "bin".into(), prefix: "gf_bin_1".into(), component: 1, folder: None, params, spot: None };
+            details(&part, &row(&part, "Bin")).into_iter().find(|(k, _)| *k == "compartments").unwrap().1
+        };
+        let mut params = json!({"binWidth": 2, "binLength": 2, "binHeight": 6, "binType": "Solid", "holder": "AA batteries"});
+        assert_eq!(shown(params.clone()), "AA batteries, 16 pockets");
+        params["solidFillHeight"] = json!(20);
+        assert_eq!(shown(params.clone()), "Filled to 20 mm; AA batteries, 16 pockets");
+        params["binType"] = json!("Hollow");
+        assert_eq!(shown(params), "1 x 1");
     }
 
     #[test]

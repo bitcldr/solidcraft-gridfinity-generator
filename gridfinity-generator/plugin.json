@@ -66,7 +66,8 @@
       "parameters.delete",
       "component.list",
       "model.faces",
-      "model.edges"
+      "model.edges",
+      "sketch.pattern.rectangular"
     ],
     "entries": [
       {
@@ -138,10 +139,7 @@
               "title": "Shape",
               "description": "A row of # (a cell) and . (no cell) per row of feet, from the back row to the front, rows separated by /. An L: #../#../###",
               "default": "",
-              "x-solidcraft-enabled-when": {
-                "field": "hasCustomShape",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasCustomShape", "eq": true}
             },
             "baseWidth": {
               "$ref": "#/$defs/baseWidth",
@@ -189,10 +187,63 @@
               "default": 0,
               "minimum": 0,
               "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "binType",
-                "eq": "Solid"
-              }
+              "x-solidcraft-enabled-when": {"field": "binType", "eq": "Solid"}
+            },
+            "holder": {
+              "type": "string",
+              "title": "Holder",
+              "description": "Fills a solid bin with pockets, as many as fit. A custom shape keeps the pockets wholly inside it",
+              "default": "None",
+              "enum": [
+                "None",
+                "AA batteries",
+                "AAA batteries",
+                "C batteries",
+                "D batteries",
+                "18650 cells",
+                "CR2032 coin cells",
+                "SD cards",
+                "microSD cards",
+                "Hex bits (1/4 in)",
+                "Round pocket",
+                "Rectangular pocket"
+              ],
+              "x-solidcraft-enabled-when": {"field": "binType", "eq": "Solid"}
+            },
+            "holderWidth": {
+              "type": "number",
+              "title": "Pocket width",
+              "description": "A round pocket's diameter, or a rectangular one's size along X",
+              "default": 15,
+              "minimum": 1,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {"all": [{"field": "binType", "eq": "Solid"}, {"field": "holder", "in": ["Round pocket", "Rectangular pocket"]}]}
+            },
+            "holderLength": {
+              "type": "number",
+              "title": "Pocket length",
+              "default": 15,
+              "minimum": 1,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {"all": [{"field": "binType", "eq": "Solid"}, {"field": "holder", "in": ["Rectangular pocket"]}]}
+            },
+            "holderDepth": {
+              "type": "number",
+              "title": "Pocket depth",
+              "description": "0 takes a depth that suits the holder, 15 mm for your own pocket",
+              "default": 0,
+              "minimum": 0,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {"all": [{"field": "binType", "eq": "Solid"}, {"not": {"field": "holder", "eq": "None"}}]}
+            },
+            "holderWall": {
+              "type": "number",
+              "title": "Pocket wall",
+              "description": "The least wall between two pockets",
+              "default": 2,
+              "minimum": 0.8,
+              "unit": "mm",
+              "x-solidcraft-enabled-when": {"all": [{"field": "binType", "eq": "Solid"}, {"not": {"field": "holder", "eq": "None"}}]}
             },
             "wallThickness": {
               "type": "number",
@@ -200,14 +251,7 @@
               "default": 1.2,
               "minimum": 0.1,
               "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "binType",
-                "in": [
-                  "Hollow",
-                  "Shelled",
-                  "Solid"
-                ]
-              },
+              "x-solidcraft-enabled-when": {"field": "binType", "in": ["Hollow", "Shelled", "Solid"]},
               "description": "On a solid bin, the walls above its fill height"
             },
             "isShellRounded": {
@@ -215,10 +259,7 @@
               "title": "Rounded shell",
               "description": "Round the inside corners of a shelled bin",
               "default": true,
-              "x-solidcraft-enabled-when": {
-                "field": "binType",
-                "eq": "Shelled"
-              }
+              "x-solidcraft-enabled-when": {"field": "binType", "eq": "Shelled"}
             },
             "hasLip": {
               "type": "boolean",
@@ -242,30 +283,21 @@
                   "description": "The original Gridfinity profile, with a support under its inner tip"
                 }
               ],
-              "x-solidcraft-enabled-when": {
-                "field": "hasLip",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasLip", "eq": true}
             },
             "isLipTopTrimmed": {
               "type": "boolean",
               "title": "Trim lip top",
               "description": "Cut the sharp top of the lip flat",
               "default": true,
-              "x-solidcraft-enabled-when": {
-                "field": "hasLip",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasLip", "eq": true}
             },
             "hasLipNotches": {
               "type": "boolean",
               "title": "Lip notches",
               "description": "Leave the lip standing where the feet of a stacked bin meet, so stacked bins do not slide",
               "default": false,
-              "x-solidcraft-enabled-when": {
-                "field": "hasLip",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasLip", "eq": true}
             },
             "lidType": {
               "type": "string",
@@ -287,10 +319,7 @@
                   "description": "A flat lid with baseplate sockets on top, so bins stand on it"
                 }
               ],
-              "x-solidcraft-enabled-when": {
-                "field": "hasLip",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasLip", "eq": true}
             },
             "lidFit": {
               "type": "number",
@@ -300,13 +329,7 @@
               "minimum": -0.15,
               "maximum": 0.5,
               "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "lidType",
-                "in": [
-                  "Flat",
-                  "Stackable"
-                ]
-              }
+              "x-solidcraft-enabled-when": {"field": "lidType", "in": ["Flat", "Stackable"]}
             },
             "generateBase": {
               "type": "boolean",
@@ -333,10 +356,7 @@
               "default": 2,
               "minimum": 0.1,
               "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "hasCreases",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasCreases", "eq": true}
             },
             "creaseMinLength": {
               "type": "number",
@@ -344,10 +364,7 @@
               "description": "In bases",
               "default": 2.85,
               "minimum": 0.5,
-              "x-solidcraft-enabled-when": {
-                "field": "hasCreases",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasCreases", "eq": true}
             },
             "creaseMaxPanelLength": {
               "type": "number",
@@ -355,10 +372,7 @@
               "description": "In bases",
               "default": 4.75,
               "minimum": 0.5,
-              "x-solidcraft-enabled-when": {
-                "field": "hasCreases",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasCreases", "eq": true}
             },
             "creaseMinHeight": {
               "type": "number",
@@ -366,10 +380,7 @@
               "description": "In height units",
               "default": 10,
               "minimum": 0,
-              "x-solidcraft-enabled-when": {
-                "field": "hasCreases",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasCreases", "eq": true}
             },
             "hasMagnetCutouts": {
               "type": "boolean",
@@ -383,10 +394,7 @@
               "default": 6.5,
               "minimum": 0.1,
               "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "hasMagnetCutouts",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasMagnetCutouts", "eq": true}
             },
             "magnetCutoutDepth": {
               "type": "number",
@@ -394,20 +402,14 @@
               "default": 2.4,
               "minimum": 0.1,
               "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "hasMagnetCutouts",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasMagnetCutouts", "eq": true}
             },
             "hasMagnetCutoutsTabs": {
               "type": "boolean",
               "title": "Magnet pull tabs",
               "description": "A notch beside each magnet socket to lever the magnet out",
               "default": false,
-              "x-solidcraft-enabled-when": {
-                "field": "hasMagnetCutouts",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasMagnetCutouts", "eq": true}
             },
             "hasJointOrigins": {
               "type": "boolean",
@@ -426,10 +428,7 @@
               "default": 3.0,
               "minimum": 0.1,
               "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "hasScrewHoles",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasScrewHoles", "eq": true}
             },
             "hasScoop": {
               "type": "boolean",
@@ -437,10 +436,7 @@
               "description": "A rounded front wall in each compartment, to scoop small parts out",
               "default": false,
               "x-solidcraft-section": "Scoop",
-              "x-solidcraft-enabled-when": {
-                "field": "binType",
-                "eq": "Hollow"
-              }
+              "x-solidcraft-enabled-when": {"field": "binType", "eq": "Hollow"}
             },
             "scoopMaxRadius": {
               "type": "number",
@@ -449,10 +445,7 @@
               "default": 25,
               "minimum": 0.1,
               "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "hasScoop",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasScoop", "eq": true}
             },
             "compartmentsX": {
               "type": "integer",
@@ -461,10 +454,7 @@
               "minimum": 1,
               "maximum": 64,
               "x-solidcraft-section": "Compartments",
-              "x-solidcraft-enabled-when": {
-                "field": "binType",
-                "eq": "Hollow"
-              }
+              "x-solidcraft-enabled-when": {"field": "binType", "eq": "Hollow"}
             },
             "compartmentsY": {
               "type": "integer",
@@ -472,10 +462,7 @@
               "default": 1,
               "minimum": 1,
               "maximum": 64,
-              "x-solidcraft-enabled-when": {
-                "field": "binType",
-                "eq": "Hollow"
-              }
+              "x-solidcraft-enabled-when": {"field": "binType", "eq": "Hollow"}
             },
             "compartmentPockets": {
               "type": "string",
@@ -483,20 +470,14 @@
               "description": "Compartments that merge cells. Draw them with letters, a row at a time from the back: AAB/CDB. Then, after a ';' each, a letter's depth in mm from the top, label and icon: C,15: Washers: Hex nut. Or list x,y,width,length items: 0,0,2,1; 2,0,1,2,10. A drawing sets the compartments along X and Y",
               "default": "",
               "maxLength": 2000,
-              "x-solidcraft-enabled-when": {
-                "field": "binType",
-                "eq": "Hollow"
-              }
+              "x-solidcraft-enabled-when": {"field": "binType", "eq": "Hollow"}
             },
             "hasTab": {
               "type": "boolean",
               "title": "Label tab",
               "default": false,
               "x-solidcraft-section": "Label tab",
-              "x-solidcraft-enabled-when": {
-                "field": "binType",
-                "eq": "Hollow"
-              }
+              "x-solidcraft-enabled-when": {"field": "binType", "eq": "Hollow"}
             },
             "tabLength": {
               "type": "number",
@@ -505,10 +486,7 @@
               "default": 1,
               "minimum": 0.5,
               "multipleOf": 0.5,
-              "x-solidcraft-enabled-when": {
-                "field": "hasTab",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasTab", "eq": true}
             },
             "tabWidth": {
               "type": "number",
@@ -516,10 +494,7 @@
               "default": 13,
               "minimum": 1,
               "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "hasTab",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasTab", "eq": true}
             },
             "tabPosition": {
               "type": "number",
@@ -528,10 +503,7 @@
               "default": 0,
               "minimum": 0,
               "multipleOf": 0.5,
-              "x-solidcraft-enabled-when": {
-                "field": "hasTab",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasTab", "eq": true}
             },
             "tabOverhangAngle": {
               "type": "number",
@@ -540,10 +512,7 @@
               "minimum": 10,
               "maximum": 80,
               "unit": "deg",
-              "x-solidcraft-enabled-when": {
-                "field": "hasTab",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasTab", "eq": true}
             },
             "tabTopAngle": {
               "type": "number",
@@ -553,10 +522,7 @@
               "minimum": 0,
               "maximum": 60,
               "unit": "deg",
-              "x-solidcraft-enabled-when": {
-                "field": "hasTab",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasTab", "eq": true}
             },
             "tabTopOffset": {
               "type": "number",
@@ -570,29 +536,20 @@
               "type": "boolean",
               "title": "Hollow tab",
               "default": false,
-              "x-solidcraft-enabled-when": {
-                "field": "hasTab",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasTab", "eq": true}
             },
             "isTabOpenThroughSides": {
               "type": "boolean",
               "title": "Open through the sides",
               "default": false,
-              "x-solidcraft-enabled-when": {
-                "field": "isTabHollow",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "isTabHollow", "eq": true}
             },
             "labelText": {
               "type": "string",
               "title": "Label text",
               "default": "",
               "maxLength": 200,
-              "x-solidcraft-enabled-when": {
-                "field": "hasTab",
-                "eq": true
-              },
+              "x-solidcraft-enabled-when": {"field": "hasTab", "eq": true},
               "description": "Labels the compartments without a label of their own: one text for all, or one each separated by ';', in reading order, back row first, left to right. Example: M3; M4; Nuts"
             },
             "labelIcon": {
@@ -677,10 +634,7 @@
                   "title": "Washer"
                 }
               ],
-              "x-solidcraft-enabled-when": {
-                "field": "hasTab",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasTab", "eq": true}
             },
             "labelStyle": {
               "type": "string",
@@ -711,10 +665,7 @@
                   "description": "Cut into the tab and filled flush by a body of its own, for a second filament"
                 }
               ],
-              "x-solidcraft-enabled-when": {
-                "field": "hasTab",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasTab", "eq": true}
             },
             "labelTextSize": {
               "type": "number",
@@ -723,30 +674,21 @@
               "default": 0,
               "minimum": 0,
               "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "hasTab",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasTab", "eq": true}
             },
             "isLabelBold": {
               "type": "boolean",
               "title": "Bold",
               "description": "Needs an installed font: the built-in Liberation Sans has no bold face",
               "default": false,
-              "x-solidcraft-enabled-when": {
-                "field": "hasTab",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasTab", "eq": true}
             },
             "labelFont": {
               "type": "string",
               "title": "Font",
               "default": "Liberation Sans",
               "x-solidcraft-font": true,
-              "x-solidcraft-enabled-when": {
-                "field": "hasTab",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasTab", "eq": true}
             },
             "hasOverhang": {
               "type": "boolean",
@@ -763,10 +705,7 @@
               "minimum": 0,
               "maximum": 42,
               "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "hasOverhang",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasOverhang", "eq": true}
             },
             "overhangRight": {
               "type": "number",
@@ -776,10 +715,7 @@
               "minimum": 0,
               "maximum": 42,
               "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "hasOverhang",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasOverhang", "eq": true}
             },
             "overhangFront": {
               "type": "number",
@@ -789,10 +725,7 @@
               "minimum": 0,
               "maximum": 42,
               "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "hasOverhang",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasOverhang", "eq": true}
             },
             "overhangBack": {
               "type": "number",
@@ -802,10 +735,7 @@
               "minimum": 0,
               "maximum": 42,
               "unit": "mm",
-              "x-solidcraft-enabled-when": {
-                "field": "hasOverhang",
-                "eq": true
-              }
+              "x-solidcraft-enabled-when": {"field": "hasOverhang", "eq": true}
             },
             "replace": {
               "type": "string",
@@ -814,9 +744,7 @@
               "maxLength": 64,
               "description": "The part this run builds again in its place, set by Edit Part. Empty: a new part",
               "x-solidcraft-section": "Edit",
-              "x-solidcraft-enabled-when": {
-                "any": []
-              }
+              "x-solidcraft-enabled-when": {"any": []}
             }
           }
         },
@@ -1551,10 +1479,7 @@
       "default": 2,
       "minimum": 1,
       "maximum": 100,
-      "x-solidcraft-enabled-when": {
-        "field": "sizingMode",
-        "eq": "Grid units"
-      }
+      "x-solidcraft-enabled-when": {"field": "sizingMode", "eq": "Grid units"}
     },
     "plate_plateLength": {
       "type": "integer",
@@ -1563,10 +1488,7 @@
       "default": 3,
       "minimum": 1,
       "maximum": 100,
-      "x-solidcraft-enabled-when": {
-        "field": "sizingMode",
-        "eq": "Grid units"
-      }
+      "x-solidcraft-enabled-when": {"field": "sizingMode", "eq": "Grid units"}
     },
     "plate_areaWidth": {
       "type": "number",
@@ -1575,10 +1497,7 @@
       "default": 400,
       "minimum": 1,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "field": "sizingMode",
-        "eq": "Fill area"
-      }
+      "x-solidcraft-enabled-when": {"field": "sizingMode", "eq": "Fill area"}
     },
     "plate_areaLength": {
       "type": "number",
@@ -1587,20 +1506,14 @@
       "default": 300,
       "minimum": 1,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "field": "sizingMode",
-        "eq": "Fill area"
-      }
+      "x-solidcraft-enabled-when": {"field": "sizingMode", "eq": "Fill area"}
     },
     "plate_alignmentX": {
       "type": "string",
       "title": "Grid position, X",
       "description": "The side the grid is pushed to; the padding fills the rest",
       "default": "Center",
-      "x-solidcraft-enabled-when": {
-        "field": "sizingMode",
-        "eq": "Fill area"
-      },
+      "x-solidcraft-enabled-when": {"field": "sizingMode", "eq": "Fill area"},
       "oneOf": [
         {
           "const": "Left",
@@ -1621,10 +1534,7 @@
       "title": "Grid position, Y",
       "description": "The side the grid is pushed to; the padding fills the rest",
       "default": "Center",
-      "x-solidcraft-enabled-when": {
-        "field": "sizingMode",
-        "eq": "Fill area"
-      },
+      "x-solidcraft-enabled-when": {"field": "sizingMode", "eq": "Fill area"},
       "oneOf": [
         {
           "const": "Front",
@@ -1645,20 +1555,14 @@
       "title": "Fill gaps with half cells",
       "description": "Where the space left past the grid fits a row of half cells, adds one instead of padding",
       "default": true,
-      "x-solidcraft-enabled-when": {
-        "field": "sizingMode",
-        "eq": "Fill area"
-      }
+      "x-solidcraft-enabled-when": {"field": "sizingMode", "eq": "Fill area"}
     },
     "plate_printBed": {
       "type": "string",
       "title": "Printer",
       "default": "Custom",
       "x-solidcraft-section": "Print bed",
-      "x-solidcraft-enabled-when": {
-        "field": "sizingMode",
-        "eq": "Fill area"
-      },
+      "x-solidcraft-enabled-when": {"field": "sizingMode", "eq": "Fill area"},
       "oneOf": [
         {
           "const": "Custom",
@@ -1757,18 +1661,7 @@
       "default": 256,
       "minimum": 10,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "all": [
-          {
-            "field": "sizingMode",
-            "eq": "Fill area"
-          },
-          {
-            "field": "printBed",
-            "eq": "Custom"
-          }
-        ]
-      }
+      "x-solidcraft-enabled-when": {"all": [{"field": "sizingMode", "eq": "Fill area"}, {"field": "printBed", "eq": "Custom"}]}
     },
     "plate_bedLength": {
       "type": "number",
@@ -1776,18 +1669,7 @@
       "default": 256,
       "minimum": 10,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "all": [
-          {
-            "field": "sizingMode",
-            "eq": "Fill area"
-          },
-          {
-            "field": "printBed",
-            "eq": "Custom"
-          }
-        ]
-      }
+      "x-solidcraft-enabled-when": {"all": [{"field": "sizingMode", "eq": "Fill area"}, {"field": "printBed", "eq": "Custom"}]}
     },
     "plate_bedMargin": {
       "type": "number",
@@ -1796,10 +1678,7 @@
       "default": 5,
       "minimum": 0,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "field": "sizingMode",
-        "eq": "Fill area"
-      }
+      "x-solidcraft-enabled-when": {"field": "sizingMode", "eq": "Fill area"}
     },
     "plate_plateType": {
       "type": "string",
@@ -1834,13 +1713,7 @@
       "type": "boolean",
       "title": "Magnet sockets",
       "default": true,
-      "x-solidcraft-enabled-when": {
-        "field": "plateType",
-        "in": [
-          "Full",
-          "Skeletonized"
-        ]
-      }
+      "x-solidcraft-enabled-when": {"field": "plateType", "in": ["Full", "Skeletonized"]}
     },
     "plate_magnetSocketSize": {
       "type": "number",
@@ -1848,21 +1721,7 @@
       "default": 6.5,
       "minimum": 0.1,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "all": [
-          {
-            "field": "plateType",
-            "in": [
-              "Full",
-              "Skeletonized"
-            ]
-          },
-          {
-            "field": "hasMagnetSockets",
-            "eq": true
-          }
-        ]
-      }
+      "x-solidcraft-enabled-when": {"all": [{"field": "plateType", "in": ["Full", "Skeletonized"]}, {"field": "hasMagnetSockets", "eq": true}]}
     },
     "plate_magnetSocketDepth": {
       "type": "number",
@@ -1870,34 +1729,14 @@
       "default": 2.4,
       "minimum": 0.1,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "all": [
-          {
-            "field": "plateType",
-            "in": [
-              "Full",
-              "Skeletonized"
-            ]
-          },
-          {
-            "field": "hasMagnetSockets",
-            "eq": true
-          }
-        ]
-      }
+      "x-solidcraft-enabled-when": {"all": [{"field": "plateType", "in": ["Full", "Skeletonized"]}, {"field": "hasMagnetSockets", "eq": true}]}
     },
     "plate_hasScrewHoles": {
       "type": "boolean",
       "title": "Screw holes",
       "description": "Countersunk from below",
       "default": true,
-      "x-solidcraft-enabled-when": {
-        "field": "plateType",
-        "in": [
-          "Full",
-          "Skeletonized"
-        ]
-      }
+      "x-solidcraft-enabled-when": {"field": "plateType", "in": ["Full", "Skeletonized"]}
     },
     "plate_screwHoleSize": {
       "type": "number",
@@ -1905,21 +1744,7 @@
       "default": 3.2,
       "minimum": 0.1,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "all": [
-          {
-            "field": "plateType",
-            "in": [
-              "Full",
-              "Skeletonized"
-            ]
-          },
-          {
-            "field": "hasScrewHoles",
-            "eq": true
-          }
-        ]
-      }
+      "x-solidcraft-enabled-when": {"all": [{"field": "plateType", "in": ["Full", "Skeletonized"]}, {"field": "hasScrewHoles", "eq": true}]}
     },
     "plate_screwHeadSize": {
       "type": "number",
@@ -1927,21 +1752,7 @@
       "default": 6,
       "minimum": 0.1,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "all": [
-          {
-            "field": "plateType",
-            "in": [
-              "Full",
-              "Skeletonized"
-            ]
-          },
-          {
-            "field": "hasScrewHoles",
-            "eq": true
-          }
-        ]
-      }
+      "x-solidcraft-enabled-when": {"all": [{"field": "plateType", "in": ["Full", "Skeletonized"]}, {"field": "hasScrewHoles", "eq": true}]}
     },
     "plate_hasPadding": {
       "type": "boolean",
@@ -1949,10 +1760,7 @@
       "description": "Widens the plate past the cells, to fill a drawer",
       "default": false,
       "x-solidcraft-section": "Padding",
-      "x-solidcraft-enabled-when": {
-        "field": "sizingMode",
-        "eq": "Grid units"
-      }
+      "x-solidcraft-enabled-when": {"field": "sizingMode", "eq": "Grid units"}
     },
     "plate_paddingLeft": {
       "type": "number",
@@ -1960,18 +1768,7 @@
       "default": 0,
       "minimum": 0,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "all": [
-          {
-            "field": "sizingMode",
-            "eq": "Grid units"
-          },
-          {
-            "field": "hasPadding",
-            "eq": true
-          }
-        ]
-      }
+      "x-solidcraft-enabled-when": {"all": [{"field": "sizingMode", "eq": "Grid units"}, {"field": "hasPadding", "eq": true}]}
     },
     "plate_paddingRight": {
       "type": "number",
@@ -1979,18 +1776,7 @@
       "default": 0,
       "minimum": 0,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "all": [
-          {
-            "field": "sizingMode",
-            "eq": "Grid units"
-          },
-          {
-            "field": "hasPadding",
-            "eq": true
-          }
-        ]
-      }
+      "x-solidcraft-enabled-when": {"all": [{"field": "sizingMode", "eq": "Grid units"}, {"field": "hasPadding", "eq": true}]}
     },
     "plate_paddingTop": {
       "type": "number",
@@ -1998,18 +1784,7 @@
       "default": 0,
       "minimum": 0,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "all": [
-          {
-            "field": "sizingMode",
-            "eq": "Grid units"
-          },
-          {
-            "field": "hasPadding",
-            "eq": true
-          }
-        ]
-      }
+      "x-solidcraft-enabled-when": {"all": [{"field": "sizingMode", "eq": "Grid units"}, {"field": "hasPadding", "eq": true}]}
     },
     "plate_paddingBottom": {
       "type": "number",
@@ -2017,18 +1792,7 @@
       "default": 0,
       "minimum": 0,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "all": [
-          {
-            "field": "sizingMode",
-            "eq": "Grid units"
-          },
-          {
-            "field": "hasPadding",
-            "eq": true
-          }
-        ]
-      }
+      "x-solidcraft-enabled-when": {"all": [{"field": "sizingMode", "eq": "Grid units"}, {"field": "hasPadding", "eq": true}]}
     },
     "plate_hasConnectionHoles": {
       "type": "boolean",
@@ -2036,10 +1800,7 @@
       "description": "Holes along the edges without padding, to screw plates side by side together",
       "default": false,
       "x-solidcraft-section": "Connection",
-      "x-solidcraft-enabled-when": {
-        "field": "plateType",
-        "eq": "Skeletonized"
-      }
+      "x-solidcraft-enabled-when": {"field": "plateType", "eq": "Skeletonized"}
     },
     "plate_connectionHoleSize": {
       "type": "number",
@@ -2047,18 +1808,7 @@
       "default": 3.2,
       "minimum": 0.1,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "all": [
-          {
-            "field": "plateType",
-            "eq": "Skeletonized"
-          },
-          {
-            "field": "hasConnectionHoles",
-            "eq": true
-          }
-        ]
-      }
+      "x-solidcraft-enabled-when": {"all": [{"field": "plateType", "eq": "Skeletonized"}, {"field": "hasConnectionHoles", "eq": true}]}
     },
     "plate_extraBottomThickness": {
       "type": "number",
@@ -2067,13 +1817,7 @@
       "default": 6.4,
       "minimum": 0.1,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "field": "plateType",
-        "in": [
-          "Full",
-          "Skeletonized"
-        ]
-      },
+      "x-solidcraft-enabled-when": {"field": "plateType", "in": ["Full", "Skeletonized"]},
       "x-solidcraft-section": "Advanced"
     },
     "plate_verticalClearance": {
@@ -2099,47 +1843,28 @@
       "maxLength": 64,
       "description": "The part this run builds again in its place, set by Edit Part. Empty: a new part",
       "x-solidcraft-section": "Edit",
-      "x-solidcraft-enabled-when": {
-        "any": []
-      }
+      "x-solidcraft-enabled-when": {"any": []}
     },
     "plate_hasCustomShape": {
       "type": "boolean",
       "title": "Custom shape",
       "description": "Leave cells out, an L or T shape round something in the drawer for example",
       "default": false,
-      "x-solidcraft-enabled-when": {
-        "field": "sizingMode",
-        "eq": "Grid units"
-      }
+      "x-solidcraft-enabled-when": {"field": "sizingMode", "eq": "Grid units"}
     },
     "plate_shapeCells": {
       "type": "string",
       "title": "Shape",
       "description": "A row of # (a cell) and . (no cell) per row of cells, from the back row to the front, rows separated by /. An L: #../#../###",
       "default": "",
-      "x-solidcraft-enabled-when": {
-        "all": [
-          {
-            "field": "sizingMode",
-            "eq": "Grid units"
-          },
-          {
-            "field": "hasCustomShape",
-            "eq": true
-          }
-        ]
-      }
+      "x-solidcraft-enabled-when": {"all": [{"field": "sizingMode", "eq": "Grid units"}, {"field": "hasCustomShape", "eq": true}]}
     },
     "plate_hasDovetails": {
       "type": "boolean",
       "title": "Dovetails",
       "description": "Lock the pieces together with dovetails low in the walls along each seam",
       "default": false,
-      "x-solidcraft-enabled-when": {
-        "field": "sizingMode",
-        "eq": "Fill area"
-      }
+      "x-solidcraft-enabled-when": {"field": "sizingMode", "eq": "Fill area"}
     },
     "plate_dovetailClearance": {
       "type": "number",
@@ -2149,28 +1874,14 @@
       "minimum": 0,
       "maximum": 1,
       "unit": "mm",
-      "x-solidcraft-enabled-when": {
-        "all": [
-          {
-            "field": "sizingMode",
-            "eq": "Fill area"
-          },
-          {
-            "field": "hasDovetails",
-            "eq": true
-          }
-        ]
-      }
+      "x-solidcraft-enabled-when": {"all": [{"field": "sizingMode", "eq": "Fill area"}, {"field": "hasDovetails", "eq": true}]}
     },
     "plate_hasLayoutSheet": {
       "type": "boolean",
       "title": "Layout sheet",
       "description": "Also makes a drawing of the pieces from above, each with its name and size, to lay them in the drawer in order",
       "default": true,
-      "x-solidcraft-enabled-when": {
-        "field": "sizingMode",
-        "eq": "Fill area"
-      }
+      "x-solidcraft-enabled-when": {"field": "sizingMode", "eq": "Fill area"}
     },
     "plate_floor": {
       "type": "array",

@@ -13,6 +13,7 @@ pub mod dovetail;
 pub mod floor;
 pub mod foot;
 pub mod grid;
+pub mod holder;
 pub mod holes;
 pub mod icons;
 pub mod label;

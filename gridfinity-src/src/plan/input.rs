@@ -66,6 +66,16 @@ pub struct BinInput {
     /// How high a solid bin is filled, in mm from the bottom of its feet; zero fills it to the top.
     /// Above it the bin is hollow, with its walls and lip.
     pub fill_height: f64,
+    /// The pockets cut in a solid bin; see `holder_pocket`, which leaves them out of other bins.
+    pub holder: Option<super::holder::Holder>,
+    /// A custom pocket's diameter, or its size along X.
+    pub holder_width: f64,
+    /// A custom rectangular pocket's size along Y.
+    pub holder_length: f64,
+    /// How deep the pockets are; zero takes the holder's own depth.
+    pub holder_depth: f64,
+    /// The least wall between two pockets.
+    pub holder_wall: f64,
     pub has_lip: bool,
     pub wall_thickness: f64,
     pub lip_type: LipType,
@@ -321,6 +331,17 @@ impl BinInput {
         (self.bin_type == BinType::Solid && self.fill_height > 0.0 && self.generate_body).then(|| self.wall_top_height() - self.fill_height)
     }
 
+    /// The pocket of a holder, for a solid bin that is one.
+    pub fn holder_pocket(&self) -> Option<super::holder::Pocket> {
+        use super::holder::{Holder, Pocket};
+        let holder = self.holder.filter(|_| self.bin_type == BinType::Solid && self.generate_body)?;
+        Some(match holder {
+            Holder::Preset(preset) => preset.pocket,
+            Holder::Round => Pocket::Round(self.holder_width),
+            Holder::Rectangle => Pocket::Rectangle(self.holder_width, self.holder_length),
+        })
+    }
+
     pub fn hollow_tab_skin(&self) -> f64 {
         if self.label_style == LabelStyle::Engraved {
             self.wall_thickness.max(super::consts::BIN_LABEL_DEPTH + super::consts::BIN_TAB_HOLLOW_MIN_SKIN)
@@ -361,6 +382,11 @@ impl Default for BinInput {
             is_preview: false,
             bin_type: BinType::Hollow,
             fill_height: 0.0,
+            holder: None,
+            holder_width: 15.0,
+            holder_length: 15.0,
+            holder_depth: 0.0,
+            holder_wall: 2.0,
             has_lip: true,
             wall_thickness: 1.2,
             lip_type: LipType::Light,
@@ -508,6 +534,11 @@ impl BinInput {
             is_preview: false,
             bin_type: r.choice("binType", d.bin_type, &[("Hollow", BinType::Hollow), ("Shelled", BinType::Shelled), ("Solid", BinType::Solid)])?,
             fill_height: at_least("solidFillHeight", r.number("solidFillHeight", d.fill_height)?, 0.0)?,
+            holder: super::holder::Holder::parse(&r.text("holder", "None")?)?,
+            holder_width: positive("holderWidth", r.number("holderWidth", d.holder_width)?)?,
+            holder_length: positive("holderLength", r.number("holderLength", d.holder_length)?)?,
+            holder_depth: at_least("holderDepth", r.number("holderDepth", d.holder_depth)?, 0.0)?,
+            holder_wall: at_least("holderWall", r.number("holderWall", d.holder_wall)?, super::holder::MIN_WALL)?,
             has_lip: r.boolean("hasLip", d.has_lip)?,
             wall_thickness: r.number("wallThickness", d.wall_thickness)?,
             lip_type: r.choice("lipType", d.lip_type, &[("Light", LipType::Light), ("Full", LipType::Full)])?,
@@ -630,6 +661,10 @@ impl BinInput {
         }
         if input.xy_clearance * 2.0 >= input.base_width.min(input.base_length) {
             return Err(PlanError::invalid("xyClearance", "leaves no room for the bin"));
+        }
+        if input.holder_pocket().is_some() {
+            super::holder::pocket_depth(&input)?;
+            super::holder::layout(&input)?;
         }
         Ok(input)
     }
@@ -849,6 +884,7 @@ pub(crate) mod schema_tests {
                 Value::String(s) if s == "Hollow" => json!("Solid"),
                 Value::String(s) if s == "Light" => json!("Full"),
                 Value::String(s) if s.is_empty() => json!("0,0,1,1,5"),
+                Value::String(s) if s == "None" && key == "holder" => json!("AA batteries"),
                 Value::String(s) if s == "None" && key == "lidType" => json!("Flat"),
                 Value::String(s) if s == "None" => json!("Hex nut"),
                 Value::String(s) if s == "Outline" => json!("Engraved"),
